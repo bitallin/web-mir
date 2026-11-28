@@ -2351,6 +2351,24 @@ tick p50 2.39ms / p95 12.17ms / p99 18.10ms（仍高于 10ms 目标，与上一�
   主题：`feat(alpha-03): extend the main quest chain into the ruins`
 - 压测脚本 teardown 有界：`697edec`
   主题：`fix(alpha-03): bound the load scenario teardown`
+- Alpha 0.3 S4-D 到达目标世界标记：`4d7db09`
+  主题：`feat(alpha-03): mark arrival quest targets in the world`
+- Alpha 0.3 S4-E 队伍在场感与最近同玩：`0c834ab`
+  主题：`feat(alpha-03): show party presence and recent teammates`
+- Alpha 0.3 S5-A 行会最小闭环：`0dfebf4`
+  主题：`feat(alpha-03): add persistent guilds with invites and guild chat`
+- Alpha 0.3 S5-B 行会目录与申请：`8100200`
+  主题：`feat(alpha-03): add a guild directory and join applications`
+- 压测脚本传送与退出修复：`5b765d2`
+  主题：`fix(game-server): keep load bots off the portal and exit cleanly`
+- Alpha 0.3 S5-C 面对面交易：`4f50f2b`
+  主题：`feat(alpha-03): add face-to-face player trading`
+- Alpha 0.3 S6-A 三人副本：`c2f68f3`
+  主题：`feat(alpha-03): add instanced three-player dungeons`
+- Alpha 0.3 S6-B 副本日常化：`7859093`
+  主题：`feat(alpha-03): add dungeon daily entries and clear rewards`
+- Alpha 0.3 S7-A 区服排行榜：`88fa20f`
+  主题：`feat(alpha-03): add realm rankings for level, wealth and guilds`
 
 ## 11. 当前环境事实
 

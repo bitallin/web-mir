@@ -5302,4 +5302,5 @@ LOAD_PLAYERS=50 LOAD_ATTACKERS=10 LOAD_DURATION_MS=120000 \
 
 ### 提交
 
-- 本切片功能提交与文档提交见 `docs/PROJECT_STATUS.md` §10。
+- `88fa20f` `feat(alpha-03): add realm rankings for level, wealth and guilds`；
+  文档提交即本提交。
