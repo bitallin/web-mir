@@ -18,7 +18,12 @@ import { encodePng, Raster, rgb, type Rgba } from './raster';
 
 const ICON_SIZE = 32;
 const COLUMNS = 8;
-const ROWS = 6;
+/**
+ * 8×8 cells: the first atlas shipped with 6 rows and filled up as boss and
+ * dungeon loot arrived; the extra rows leave room for the next content release
+ * without touching the layout code.
+ */
+const ROWS = 8;
 const SHADOW: Rgba = [0, 0, 0, 70];
 const CLEAR: Rgba = [0, 0, 0, 0];
 
@@ -85,7 +90,19 @@ const ITEM_ICONS: Record<string, Spec> = {
   large_hp_potion: spec('potion', 0xf06a5a, 0xffd8c8, 0x8a3a3a),
   small_mp_potion: spec('potion', 0x5b8ee0, 0xc4dcff, 0x35507a),
   large_mp_potion: spec('potion', 0x6aa8f0, 0xd0e8ff, 0x35507a),
+  // World boss and dungeon trophies.
+  warrior_ashen_greatblade: spec('sword', 0xe0603f, 0xffb46b, 0x7d2b18),
+  mage_ashen_scepter: spec('staff', 0xe06a3f, 0xffb890, 0x6d2a18),
+  taoist_ashen_blade: spec('sword', 0xd95a3f, 0xffb07a, 0x6d2a18),
+  ashen_colossus_plate: spec('armor', 0xb4513a, 0xffb08a, 0x5e2418),
+  colossus_heart: spec('crystal', 0xff7a3f, 0xffd8b0, 0x8a3218),
+  altar_cinder: spec('crystal', 0xe09b4f, 0xffe0b0, 0x7a4a20),
+  warrior_altar_blade: spec('sword', 0xa46be0, 0xf0d0ff, 0x4c2f7a),
+  mage_altar_staff: spec('staff', 0x9b5be0, 0xe6ccff, 0x46266e),
+  taoist_altar_sword: spec('sword', 0x8f6be0, 0xe0d0ff, 0x3f2a75),
+  altar_warden_plate: spec('armor', 0x8a5fc0, 0xd8c0ff, 0x3d2560),
   // Materials.
+  enhance_stone: spec('crystal', 0x7fd0ff, 0xe8f8ff, 0x356f96),
   slime_gel: spec('gel', 0x8fc46b, 0xdaf5b0, 0x4f7a35),
   wolf_pelt: spec('pelt', 0xa89274, 0xe0cfae, 0x6a563c),
   alpha_pelt: spec('pelt', 0xc9b28a, 0xfff0c8, 0x7a6440),
