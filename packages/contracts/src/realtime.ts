@@ -63,6 +63,7 @@ export const CLIENT_MESSAGES = {
   dungeonEnter: 'dungeon.enter',
   dungeonLeave: 'dungeon.leave',
   dungeonStatus: 'dungeon.status',
+  rankingList: 'ranking.list',
 } as const;
 
 export const SERVER_MESSAGES = {
@@ -97,6 +98,7 @@ export const SERVER_MESSAGES = {
   tradeInvite: 'trade.invite',
   tradeState: 'trade.state',
   dungeonSnapshot: 'dungeon.snapshot',
+  rankingSnapshot: 'ranking.snapshot',
 } as const;
 
 /**

@@ -700,6 +700,115 @@ body {
   cursor: not-allowed;
 }
 
+/* Realm rankings (ADR-053). Read-only board in the same right dock. */
+.ranking-tabs {
+  display: flex;
+  flex: 0 0 auto;
+  gap: 6px;
+  padding: 8px 16px 4px;
+}
+
+.ranking-tab {
+  padding: 3px 12px;
+  border: 1px solid #2b323a;
+  background: transparent;
+  color: var(--muted);
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.ranking-tab.active {
+  border-color: var(--gold-dim);
+  background: rgba(200, 170, 100, 0.1);
+  color: var(--gold);
+}
+
+.ranking-list {
+  flex: 1 1 auto;
+  min-height: 48px;
+  margin: 0;
+  padding: 4px 0;
+  overflow-y: auto;
+  list-style: none;
+}
+
+.ranking-row {
+  display: grid;
+  grid-template-columns: 28px minmax(0, 1fr) auto;
+  gap: 8px;
+  align-items: center;
+  padding: 5px 16px;
+  font-size: 12px;
+}
+
+.ranking-row + .ranking-row {
+  border-top: 1px solid rgba(43, 50, 58, 0.5);
+}
+
+.ranking-rank {
+  color: var(--muted);
+  font-family: var(--mono);
+  text-align: center;
+}
+
+.ranking-rank.top {
+  color: var(--gold);
+  font-weight: 600;
+}
+
+.ranking-main {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  overflow: hidden;
+}
+
+.ranking-main strong {
+  overflow: hidden;
+  font-weight: 500;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ranking-main em {
+  overflow: hidden;
+  color: var(--muted);
+  font-size: 10px;
+  font-style: normal;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ranking-value {
+  color: var(--gold-dim);
+  font-family: var(--mono);
+  font-size: 11px;
+  white-space: nowrap;
+}
+
+.ranking-online {
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  margin-left: 6px;
+  border-radius: 50%;
+  background: var(--ok);
+  vertical-align: middle;
+}
+
+.ranking-self {
+  flex: 0 0 auto;
+  margin: 0;
+  padding: 8px 16px;
+  border-top: 1px solid #2b323a;
+  color: var(--gold);
+  font-size: 12px;
+}
+
+.ranking-panel .shop-hint {
+  flex: 0 0 auto;
+}
+
 .friend-actions button.active {
   border-color: var(--gold-dim);
   color: var(--gold);

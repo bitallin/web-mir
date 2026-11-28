@@ -30,6 +30,7 @@ import {
   questNavigationSchema,
   questSnapshotSchema,
   questUpdateSchema,
+  rankingSnapshotSchema,
   sessionKickedSchema,
   sessionTransferSchema,
   shopCatalogSchema,
@@ -66,6 +67,8 @@ import {
   type QuestNavigationPurpose,
   type QuestSnapshot,
   type QuestUpdate,
+  type RankingBoard,
+  type RankingSnapshot,
   type SessionKicked,
   type ShopCatalog,
   type SystemNotice,
@@ -175,6 +178,7 @@ export type WorldClientCallbacks = {
   onTradeInvite: (invite: TradeInviteView) => void;
   onTradeState: (state: TradeState) => void;
   onDungeonSnapshot: (snapshot: DungeonSnapshot) => void;
+  onRankingSnapshot: (snapshot: RankingSnapshot) => void;
   onAssetResult: (result: AssetResult) => void;
   onProgress: (progress: CharacterProgress) => void;
   onLevelUp: (levelUp: LevelUp) => void;
@@ -565,6 +569,10 @@ export class WorldClient {
 
   sendDungeonStatus(npcId: string): boolean {
     return this.sendSocialCommand(CLIENT_MESSAGES.dungeonStatus, { npcId });
+  }
+
+  sendRankingList(board: RankingBoard): boolean {
+    return this.sendSocialCommand(CLIENT_MESSAGES.rankingList, { board });
   }
 
   sendFriendRequest(targetPlayerId: string): boolean {
@@ -1045,6 +1053,15 @@ export class WorldClient {
         const parsed = dungeonSnapshotSchema.safeParse(payload);
         if (parsed.success) {
           this.options.callbacks.onDungeonSnapshot(parsed.data);
+        }
+      }),
+    );
+
+    this.unsubscribers.push(
+      room.onMessage(SERVER_MESSAGES.rankingSnapshot, (payload: unknown) => {
+        const parsed = rankingSnapshotSchema.safeParse(payload);
+        if (parsed.success) {
+          this.options.callbacks.onRankingSnapshot(parsed.data);
         }
       }),
     );

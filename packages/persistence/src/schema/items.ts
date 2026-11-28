@@ -126,7 +126,11 @@ export const wallets = pgTable(
     version: integer('version').notNull().default(0),
     updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
   },
-  (table) => [check('wallets_balance_non_negative', sql`${table.balance} >= 0`)],
+  (table) => [
+    check('wallets_balance_non_negative', sql`${table.balance} >= 0`),
+    // Wealth board orders by balance across a realm (ADR-053).
+    index('wallets_balance_idx').on(table.balance),
+  ],
 );
 
 export type Wallet = typeof wallets.$inferSelect;

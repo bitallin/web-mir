@@ -50,6 +50,8 @@ export const characters = pgTable(
   (table) => [
     uniqueIndex('characters_realm_name_unique').on(table.realmId, table.nameNormalized),
     index('characters_account_id_idx').on(table.accountId),
+    // Realm level board scans this prefix and reads both sort columns (ADR-053).
+    index('characters_realm_level_idx').on(table.realmId, table.level, table.exp),
   ],
 );
 

@@ -79,6 +79,8 @@ export type SessionRecord = {
   recentTrade: Map<string, true>;
   /** Dungeon entry command ids already applied by this session (ADR-051). */
   recentDungeon: Map<string, true>;
+  /** Ranking request ids already answered by this session (ADR-053). */
+  recentRanking: Map<string, true>;
   hp: number;
   mp: number;
   /** Set by a moderator disconnect; such a session never enters the grace window. */

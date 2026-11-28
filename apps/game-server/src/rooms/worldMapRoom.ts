@@ -93,6 +93,8 @@ import {
   questNavigationSchema,
   questSnapshotSchema,
   questUpdateSchema,
+  rankingListCommandSchema,
+  rankingSnapshotSchema,
   sessionTransferSchema,
   shopBuySchema,
   shopCatalogSchema,
@@ -139,6 +141,7 @@ import {
   type QuestSnapshot,
   type QuestUpdate,
   type QuestView,
+  type RankingBoard,
   type SessionTransfer,
   type ShopCatalog,
   type ShopMerchant,
@@ -165,6 +168,7 @@ import {
   DungeonRunService,
   FriendsService,
   GuildService,
+  RankingService,
   SocialError,
   type DeathPenaltyInput,
   type DeathPenaltyOutcome,
@@ -482,6 +486,8 @@ export class WorldMapRoom extends Room<{ state: WorldStateInstance }> {
   private friends!: FriendsService;
   private guilds!: GuildService;
   private guildInvites!: GuildInviteService;
+  /** Read-only realm boards (ADR-053); queries never run inside the tick. */
+  private rankings!: RankingService;
   /** Daily entry counters and clear rewards (ADR-052). */
   private dungeonRuns!: DungeonRunService;
   /** Trades are face-to-face, so the table is scoped to this map room. */
@@ -557,6 +563,7 @@ export class WorldMapRoom extends Room<{ state: WorldStateInstance }> {
       new PartyService({ directory: this.directory, maxMembers: this.partyRule.maxMembers });
     this.friends = new FriendsService(options.database);
     this.guilds = new GuildService(options.database);
+    this.rankings = new RankingService(options.database);
     this.dungeonRuns = new DungeonRunService(options.database, this.content.bundle);
     this.guildInvites =
       options.guildInviteService ?? new GuildInviteService({ directory: this.directory });
@@ -816,6 +823,9 @@ export class WorldMapRoom extends Room<{ state: WorldStateInstance }> {
     this.onMessage<unknown>(CLIENT_MESSAGES.dungeonStatus, (client, message) => {
       this.handleDungeonStatus(client, message);
     });
+    this.onMessage<unknown>(CLIENT_MESSAGES.rankingList, (client, message) => {
+      this.handleRankingList(client, message);
+    });
 
     this.clock.setInterval(() => {
       void this.refreshLeases();
@@ -1019,6 +1029,7 @@ export class WorldMapRoom extends Room<{ state: WorldStateInstance }> {
       recentGuild: new Map(),
       recentTrade: new Map(),
       recentDungeon: new Map(),
+      recentRanking: new Map(),
       hp: combatPlayer.hp,
       mp: combatPlayer.mp,
       terminated: null,
@@ -2060,6 +2071,103 @@ export class WorldMapRoom extends Room<{ state: WorldStateInstance }> {
         'dungeon status failed',
       );
     }
+  }
+
+  /**
+   * Realm board request (ADR-053). Read-only and answered outside the tick; the
+   * caller's placement and realm come from its committed character row.
+   */
+  private handleRankingList(client: Client, raw: unknown): void {
+    const parsed = rankingListCommandSchema.safeParse(raw);
+    if (!parsed.success) {
+      this.sendRejection(client, extractCommandMeta(raw), 'INVALID_PAYLOAD');
+      return;
+    }
+    const command = parsed.data;
+    const opened = this.openSocialCommand(
+      client,
+      command,
+      (session) =>
+        this.combat.getPlayer(session.playerId) === undefined ? 'INVALID_SESSION' : null,
+      (session) => session.recentRanking,
+      (session) => {
+        void this.sendRankingSnapshot(session, command.board, null);
+      },
+    );
+    if (opened === null) {
+      return;
+    }
+    void this.sendRankingSnapshot(opened.session, command.board, opened);
+  }
+
+  private async sendRankingSnapshot(
+    session: SessionRecord,
+    board: RankingBoard,
+    opened: OpenSocialCommand | null,
+  ): Promise<void> {
+    try {
+      const parsed = rankingSnapshotSchema.safeParse(
+        await this.buildRankingSnapshot(session.playerId, board),
+      );
+      if (!parsed.success) {
+        this.options.logger.error(
+          { roomId: this.roomId, board, issues: parsed.error.issues },
+          'ranking snapshot failed validation',
+        );
+        if (opened !== null) {
+          this.failRankingCommand(opened, new Error('invalid ranking snapshot'));
+        }
+        return;
+      }
+      session.client.send(SERVER_MESSAGES.rankingSnapshot, parsed.data);
+      if (opened !== null) {
+        this.completePartyCommand();
+      }
+    } catch (error) {
+      if (opened === null) {
+        this.options.logger.error(
+          { err: error, roomId: this.roomId, board },
+          'ranking request failed',
+        );
+        return;
+      }
+      this.failRankingCommand(opened, error);
+    }
+  }
+
+  private async buildRankingSnapshot(playerId: string, board: RankingBoard): Promise<unknown> {
+    const serverTime = Date.now();
+    if (board === 'guild') {
+      const record = await this.rankings.guildBoard(playerId);
+      return { board, entries: record.entries, self: record.self, serverTime };
+    }
+    const record =
+      board === 'level'
+        ? await this.rankings.levelBoard(playerId)
+        : await this.rankings.wealthBoard(playerId);
+    return {
+      board,
+      entries: record.entries.map((row) => ({
+        ...row,
+        online: this.directory.presenceOf(row.playerId) !== undefined,
+      })),
+      self: record.self,
+      serverTime,
+    };
+  }
+
+  private failRankingCommand(opened: OpenSocialCommand, error: unknown): void {
+    opened.recent?.delete(opened.commandId);
+    const meta = { commandId: opened.commandId, clientSequence: opened.clientSequence };
+    if (error instanceof SocialError) {
+      this.sendRejection(opened.session.client, meta, error.code, { message: error.message });
+      return;
+    }
+    this.options.logger.error(
+      { err: error, roomId: this.roomId, commandId: opened.commandId },
+      'ranking command failed',
+    );
+    this.sendRejection(opened.session.client, meta, 'SERVICE_UNAVAILABLE');
   }
 
   /** Returns the character to the entrance; the instance disposes when empty. */

@@ -5217,3 +5217,89 @@ LOAD_PLAYERS=50 LOAD_ATTACKERS=10 LOAD_DURATION_MS=120000 \
 
 - `7859093` `feat(alpha-03): add dungeon daily entries and clear rewards`；
   文档提交即本提交。
+
+## 2026-11-28 Alpha 0.3 S7-A：区服排行榜最小版
+
+### 目标
+
+S6-B 之后玩家有每日目标与协作空间，但看不到自己在区服中的位置。本切片交付
+路线图“排行榜与荣誉”的最小项：等级、财富、行会三张只读榜单，前 50 名加本人
+名次，数据直接来自已提交的角色、钱包与行会关系。
+
+### 实际改动
+
+1. **ADR / 契约**：新增 ADR-053；`packages/contracts/src/ranking.ts` 定义
+   `ranking.list`/`ranking.snapshot`、三张按 `board` 判别的快照、条目与本人
+   名次；`RANKING_ENTRY_LIMIT = 50`，所有对象 `strict()`。
+2. **持久化**：新增 `repositories/rankings.ts`（等级/财富/行会查询与两个
+   “前面还有多少人”计数）；迁移 `0015` 为 `characters(realm_id, level, exp)`
+   与 `wallets(balance)` 建索引。
+3. **应用**：新增 `RankingService`——从调用者角色读取区服与本人状态；玩家
+   名次用同序计数得出，财富为 0 与未入会返回 `self: null`。
+4. **服务端**：Room 注册 `ranking.list`，复用统一命令门禁并在 tick 之外异步
+   查询；玩家榜在线状态由 `PlayerDirectory` 合并；发送前用契约校验，失败
+   记录具体 issues。
+5. **客户端**：HUD「排行」入口与右侧停靠面板（三页签、前 50、本人名次、在线
+   点、行会会长/人数/总等级）；与其他右侧面板互斥，不遮挡玩家。
+6. **测试**：新增契约 4 条、真实 PostgreSQL 应用集成 4 条与
+   `tests/e2e/ranking.spec.ts`。
+7. **文档**：ADR-053、切片报告、状态、日志、债务（TD-SRV-21、TD-ECO-09）与
+   经验（EL-053）同步。
+
+### 命令与结果
+
+```bash
+pnpm format:check
+pnpm lint
+pnpm typecheck
+pnpm test
+pnpm exec playwright test tests/e2e/ranking.spec.ts --workers=1
+pnpm test:e2e
+pnpm build
+pnpm db:migrate
+pnpm verify:invariants docs/phase-reports/alpha-03/ranking/database-invariants.txt
+LOAD_PLAYERS=50 LOAD_ATTACKERS=10 LOAD_DURATION_MS=120000 \
+  LOAD_OUTPUT=docs/phase-reports/alpha-03/ranking/load-50p2a.json \
+  pnpm --filter @web-legend/game-server load:scenario
+```
+
+- 格式 / lint / 类型 / 构建：通过（本容器实际 Node v24.22.2）。
+- 单元/集成：99 文件、**719 测试**通过（新增 8）。
+- 排行榜 E2E 1/1；全量 **56/56 通过（6.5 分钟，2 worker）**。
+- 容量：50 人 × 2 分钟 50/50、接受率 98.8%、186 击杀、0 资产失败；tick
+  p50 1.34ms / p95 **3.75ms** / p99 5.34ms、资产事务 p95 46.46ms
+  （`ranking/load-50p2a.json`）。
+- 资产不变量：7/7 为 0（`ranking/database-invariants.txt`）。
+- 迁移 `0015` 已应用到开发库；无内容发布；协议版本不变。
+- 开发栈：84–87 已重启到本切片代码，4 个服务健康；8584 真实 Chromium 验证
+  等级榜 50 行、本人第 4,499 名、财富榜第 445 名（50 金）、行会榜 3 个行会
+  且本人未入会（`ranking/dev-8584-ranking.png`）。
+
+### 遇到的问题及解决方法
+
+1. **快照被服务端校验拒绝**：浏览器停在“正在读取排行榜…”。服务端日志显示
+   玩家榜条目缺少 `rank`——应用服务按位置排序却没有把名次写进记录。修复为
+   映射时写入 `rank`，集成测试补 `[1,2,3,4,5]` 断言；校验日志改为记录具体
+   `issues`，一次定位。沉淀 EL-053。
+2. **Zod 判别联合与 JSX 收窄**：快照按 `board` 判别，直接在 `entries.map`
+   里按外层 `board` 分支会让 TypeScript 看到两个条目类型的联合；改为按
+   `board` 分别渲染两个列表。
+3. **契约测试不能引入 Node 类型**：`packages/contracts` 同时被浏览器导入，
+   测试不能 `import 'node:crypto'`；改用固定 UUID 常量，与其他契约测试一致。
+
+### 尚未解决
+
+- 多玩家榜单名次变化的真人试玩；击杀/首杀/赛季榜（TD-ECO-09）。
+- 榜单每次请求实时聚合、行会榜扫描全区服（TD-SRV-21）；面板成为热点时
+  再加缓存或物化视图。
+- 远端 CI（本环境无 `gh`）。
+
+### 下一步计划
+
+1. 双浏览器试玩排行榜：升级、买卖、创建行会后观察名次与在线点变化。
+2. 按反馈在副本断线回填/门票、行会公告/职位/经济、交易迭代或排行榜深化之间
+   选择下一片。
+
+### 提交
+
+- 本切片功能提交与文档提交见 `docs/PROJECT_STATUS.md` §10。

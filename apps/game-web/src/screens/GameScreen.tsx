@@ -15,6 +15,7 @@ import {
   type ItemQuality,
   type ItemView,
   type QuestView,
+  type RankingBoard,
   type ShopOffer,
   type SkillView,
 } from '@web-legend/contracts';
@@ -186,6 +187,8 @@ export function GameScreen({ character, onExit }: GameScreenProps) {
   const seenWhisperIdRef = useRef<string | null>(null);
   const [friendsOpen, setFriendsOpen] = useState(false);
   const [guildOpen, setGuildOpen] = useState(false);
+  const [rankingOpen, setRankingOpen] = useState(false);
+  const [rankingBoard, setRankingBoard] = useState<RankingBoard>('level');
   const [guildDraft, setGuildDraft] = useState('');
   const [now, setNow] = useState(() => Date.now());
   const [bagOpen, setBagOpen] = useState(false);
@@ -246,6 +249,7 @@ export function GameScreen({ character, onExit }: GameScreenProps) {
     disbandGuild,
     refreshGuild,
     refreshGuildDirectory,
+    requestRanking,
     applyToGuild,
     acceptGuildApplication,
     declineGuildApplication,
@@ -517,6 +521,7 @@ export function GameScreen({ character, onExit }: GameScreenProps) {
     setFriendsOpen(false);
     setGuildOpen(false);
     setDungeonOpen(false);
+    setRankingOpen(false);
   };
   const reviveSeconds =
     state.reviveAt === null ? null : Math.max(0, Math.ceil((state.reviveAt - now) / 1_000));
@@ -724,6 +729,30 @@ export function GameScreen({ character, onExit }: GameScreenProps) {
     }
   }, [guildOpen, state.guild, refreshGuild, refreshGuildDirectory]);
 
+  // Boards are realm-wide and read-only; each tab asks once when shown.
+  useEffect(() => {
+    if (rankingOpen) {
+      requestRanking(rankingBoard);
+    }
+  }, [rankingOpen, rankingBoard, requestRanking]);
+
+  const rankingSnapshot = state.ranking?.board === rankingBoard ? state.ranking : null;
+  let rankingSelfLabel = '正在读取排行榜…';
+  if (rankingSnapshot !== null) {
+    if (rankingSnapshot.board === 'guild') {
+      rankingSelfLabel =
+        rankingSnapshot.self === null
+          ? '尚未加入行会，无法参与行会榜'
+          : `我的行会「${rankingSnapshot.self.guildName}」第 ${rankingSnapshot.self.rank} 名 · 总等级 ${rankingSnapshot.self.totalLevel}`;
+    } else if (rankingSnapshot.self === null) {
+      rankingSelfLabel = rankingBoard === 'wealth' ? '还没有金币，暂未上榜' : '暂未上榜';
+    } else if (rankingBoard === 'level') {
+      rankingSelfLabel = `我的排名：第 ${rankingSnapshot.self.rank} 名 · ${rankingSnapshot.self.value} 经验`;
+    } else {
+      rankingSelfLabel = `我的财富：第 ${rankingSnapshot.self.rank} 名 · ${rankingSnapshot.self.value} 金`;
+    }
+  }
+
   const friendIds = useMemo(
     () => new Set(state.friends?.friends.map((friend) => friend.playerId) ?? []),
     [state.friends],
@@ -802,6 +831,7 @@ export function GameScreen({ character, onExit }: GameScreenProps) {
     setShopTab('buy');
     setShopOpen(true);
     setQuestOpen(false);
+    setRankingOpen(false);
   }, [state.shopRequest, nearbyMerchant]);
 
   useEffect(() => {
@@ -813,6 +843,7 @@ export function GameScreen({ character, onExit }: GameScreenProps) {
     setQuestOpen(true);
     setShopOpen(false);
     setBagOpen(false);
+    setRankingOpen(false);
   }, [state.questRequest]);
 
   useEffect(() => {
@@ -827,6 +858,7 @@ export function GameScreen({ character, onExit }: GameScreenProps) {
     setBagOpen(false);
     setFriendsOpen(false);
     setGuildOpen(false);
+    setRankingOpen(false);
     requestDungeonStatus(request.npcId);
   }, [state.dungeonRequest, requestDungeonStatus]);
 
@@ -915,6 +947,7 @@ export function GameScreen({ character, onExit }: GameScreenProps) {
                     setFriendsOpen(false);
                     setGuildOpen(false);
                     setDungeonOpen(false);
+                    setRankingOpen(false);
                   }
                 }}
               >
@@ -971,6 +1004,7 @@ export function GameScreen({ character, onExit }: GameScreenProps) {
                     setQuestOpen(false);
                     setBagOpen(false);
                     setGuildOpen(false);
+                    setRankingOpen(false);
                   }
                 }}
               >
@@ -994,6 +1028,7 @@ export function GameScreen({ character, onExit }: GameScreenProps) {
                     setQuestOpen(false);
                     setBagOpen(false);
                     setFriendsOpen(false);
+                    setRankingOpen(false);
                   }
                 }}
               >
@@ -1003,6 +1038,25 @@ export function GameScreen({ character, onExit }: GameScreenProps) {
                     邀
                   </em>
                 ) : null}
+              </button>
+              <button
+                type="button"
+                className="bag-toggle"
+                data-testid="ranking-toggle"
+                aria-expanded={rankingOpen}
+                onClick={() => {
+                  const next = !rankingOpen;
+                  setRankingOpen(next);
+                  if (next) {
+                    setShopOpen(false);
+                    setQuestOpen(false);
+                    setBagOpen(false);
+                    setFriendsOpen(false);
+                    setGuildOpen(false);
+                  }
+                }}
+              >
+                排行
               </button>
               {nearbyMerchant !== null ? (
                 <button
@@ -1019,6 +1073,7 @@ export function GameScreen({ character, onExit }: GameScreenProps) {
                       setQuestOpen(false);
                       setFriendsOpen(false);
                       setGuildOpen(false);
+                      setRankingOpen(false);
                     }
                   }}
                 >
@@ -3034,6 +3089,129 @@ export function GameScreen({ character, onExit }: GameScreenProps) {
               </p>
             </>
           )}
+        </aside>
+      ) : null}
+
+      {rankingOpen ? (
+        <aside
+          className="hud friend-panel ranking-panel"
+          data-testid="ranking-panel"
+          aria-label="排行榜"
+        >
+          <div className="panel-heading">
+            <h2>排行榜</h2>
+            <span>本区服</span>
+            <button
+              type="button"
+              className="panel-close"
+              data-testid="ranking-close"
+              onClick={() => {
+                setRankingOpen(false);
+              }}
+            >
+              关闭
+            </button>
+          </div>
+          <div className="ranking-tabs" role="tablist" aria-label="排行榜分类">
+            {(
+              [
+                { board: 'level', label: '等级' },
+                { board: 'wealth', label: '财富' },
+                { board: 'guild', label: '行会' },
+              ] as const
+            ).map((tab) => (
+              <button
+                key={tab.board}
+                type="button"
+                role="tab"
+                aria-selected={rankingBoard === tab.board}
+                className={`ranking-tab${rankingBoard === tab.board ? ' active' : ''}`}
+                data-testid={`ranking-tab-${tab.board}`}
+                onClick={() => {
+                  setRankingBoard(tab.board);
+                }}
+              >
+                {tab.label}
+              </button>
+            ))}
+          </div>
+          {rankingSnapshot === null ? (
+            <p className="target-empty">正在读取排行榜…</p>
+          ) : rankingSnapshot.board === 'guild' ? (
+            <ol className="ranking-list" data-testid="ranking-list">
+              {rankingSnapshot.entries.length === 0 ? (
+                <li className="empty">本区服还没有行会</li>
+              ) : null}
+              {rankingSnapshot.entries.map((entry) => (
+                <li
+                  key={entry.guildId}
+                  className="ranking-row"
+                  data-testid="ranking-row"
+                  data-name={entry.name}
+                  data-rank={entry.rank}
+                >
+                  <span
+                    className={`ranking-rank${entry.rank <= 3 ? ' top' : ''}`}
+                    data-rank={entry.rank}
+                  >
+                    {entry.rank}
+                  </span>
+                  <span className="ranking-main">
+                    <strong>{entry.name}</strong>
+                    <em>
+                      会长 {entry.leaderName} · {entry.memberCount} 人
+                    </em>
+                  </span>
+                  <span className="ranking-value">总等级 {entry.totalLevel}</span>
+                </li>
+              ))}
+            </ol>
+          ) : (
+            <ol className="ranking-list" data-testid="ranking-list">
+              {rankingSnapshot.entries.length === 0 ? (
+                <li className="empty">还没有人上榜</li>
+              ) : null}
+              {rankingSnapshot.entries.map((entry) => (
+                <li
+                  key={entry.playerId}
+                  className="ranking-row"
+                  data-testid="ranking-row"
+                  data-name={entry.displayName}
+                  data-rank={entry.rank}
+                >
+                  <span
+                    className={`ranking-rank${entry.rank <= 3 ? ' top' : ''}`}
+                    data-rank={entry.rank}
+                  >
+                    {entry.rank}
+                  </span>
+                  <span className="ranking-main">
+                    <strong>
+                      {entry.displayName}
+                      {entry.online ? (
+                        <i className="ranking-online" aria-label="在线" title="在线" />
+                      ) : null}
+                    </strong>
+                    <em>
+                      Lv.{entry.level} · {CHARACTER_CLASS_CATALOG[entry.classId].name}
+                      {entry.guildName === null ? '' : ` · ${entry.guildName}`}
+                    </em>
+                  </span>
+                  <span className="ranking-value">
+                    {rankingSnapshot.board === 'level'
+                      ? `${entry.value} 经验`
+                      : `${entry.value} 金`}
+                  </span>
+                </li>
+              ))}
+            </ol>
+          )}
+          <p className="ranking-self" data-testid="ranking-self">
+            {rankingSelfLabel}
+          </p>
+          <p className="shop-hint">
+            等级榜按等级与经验排序；财富榜按金币排序；行会榜按成员等级总和排序。榜单来自已保存的角色数据，不包含未建立角色。
+          </p>
         </aside>
       ) : null}
 

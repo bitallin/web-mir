@@ -28,6 +28,8 @@ import type {
   PartyInviteView,
   PartyView,
   QuestNavigation,
+  RankingBoard,
+  RankingSnapshot,
   QuestNavigationPurpose,
   QuestNavigationReason,
   QuestView,
@@ -133,6 +135,8 @@ export type SessionState = {
   trade: TradeState | null;
   /** An unanswered trade invitation addressed to the local player. */
   tradeInvite: TradeInviteView | null;
+  /** Last realm board delivered by the server (ADR-053). */
+  ranking: RankingSnapshot | null;
   levelUpNotice: LevelUp | null;
   /** Transient toasts; each removes itself after a few seconds (TD-CLI-02). */
   notices: SessionNotice[];
@@ -213,6 +217,7 @@ function initialState(character: CharacterView): SessionState {
     guildApplications: [],
     trade: null,
     tradeInvite: null,
+    ranking: null,
     levelUpNotice: null,
     notices: [],
     autoAttack: null,
@@ -918,6 +923,9 @@ class WorldSession {
         onDungeonSnapshot: (snapshot) => {
           this.updateState((previous) => ({ ...previous, dungeonStatus: snapshot }));
         },
+        onRankingSnapshot: (snapshot) => {
+          this.updateState((previous) => ({ ...previous, ranking: snapshot }));
+        },
         onAssetResult: (result) => {
           this.inventory = result.snapshot;
           if (import.meta.env.DEV) {
@@ -1577,6 +1585,11 @@ class WorldSession {
     return this.client?.sendGuildDirectory() ?? false;
   }
 
+  /** Read-only board refresh; the server names the realm from the character. */
+  requestRanking(board: RankingBoard): boolean {
+    return this.client?.sendRankingList(board) ?? false;
+  }
+
   applyToGuild(guildId: string): boolean {
     if (this.guild !== null) {
       return false;
@@ -2162,6 +2175,7 @@ export type WorldSessionControls = {
   disbandGuild: () => boolean;
   refreshGuild: () => boolean;
   refreshGuildDirectory: () => boolean;
+  requestRanking: (board: RankingBoard) => boolean;
   applyToGuild: (guildId: string) => boolean;
   acceptGuildApplication: (applicationId: string) => boolean;
   declineGuildApplication: (applicationId: string) => boolean;
@@ -2338,6 +2352,10 @@ export function useWorldSession(
     () => sessionRef.current?.refreshGuildDirectory() ?? false,
     [],
   );
+  const requestRanking = useCallback(
+    (board: RankingBoard) => sessionRef.current?.requestRanking(board) ?? false,
+    [],
+  );
   const applyToGuild = useCallback(
     (guildId: string) => sessionRef.current?.applyToGuild(guildId) ?? false,
     [],
@@ -2429,6 +2447,7 @@ export function useWorldSession(
     disbandGuild,
     refreshGuild,
     refreshGuildDirectory,
+    requestRanking,
     applyToGuild,
     acceptGuildApplication,
     declineGuildApplication,
