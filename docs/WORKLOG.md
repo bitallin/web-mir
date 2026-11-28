@@ -5579,5 +5579,5 @@ pnpm verify:invariants docs/phase-reports/alpha-03/auto-combat/database-invarian
 
 ### 提交
 
-- 本轮功能提交见本轮 `feat(alpha-03): cast class skills from auto attack`；
-  文档提交即本提交。
+- `e963c7e` `feat(alpha-03): cast class skills from server-owned auto attack`；
+  文档 `410354b` `docs(alpha-03): record the auto combat skill rotation slice`。
