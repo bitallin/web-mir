@@ -5392,3 +5392,97 @@ pnpm verify:invariants docs/phase-reports/alpha-03/economic-gate/database-invari
 
 - `39cb4e3` `test(alpha-03): gate the economy with 1,000 real trade settlements`；
   文档提交即本提交。
+
+## 2026-11-28 Alpha 0.3 S8-A：装备强化
+
+### 目标
+
+Alpha 0.3 的工程切片已齐，剩下的门禁需要真人数据。本轮独立判断，补上玩家
+12 级以后最缺的个人成长层：用金币与材料把已有装备强化到 +5。它同时为金币
+与材料建立稳定消耗端，并让强化石成为副本、首领与日常之外的新产出目标。
+
+### 实际改动
+
+1. **契约**：`rules.enhancement`；`itemView.enhancementLevel`；快照
+   `enhancement` 规则；`inventory.enhance` 命令、`inventory.enhance.result`
+   消息、`inventory_enhance` 资产种类与 4 个拒绝码；`enhancementResultSchema`。
+2. **内容**：新增 `enhance_stone`；12 张掉落表加入强化石；6 条任务奖励强化石；
+   基线规则 +1 80 金/1 石至 +5 1,800 金/8 石，每级 +15%（每项至少 +1）。
+   内容校验覆盖档数、材料存在/类型/可堆叠、零成本与商店可购买告警。
+3. **持久化**：迁移 `0016` 增加 `item_instances.enhancement_level`（默认 0，
+   0..10 检查）。
+4. **领域**：`enhancedItemBonus`、`enhancedEquipmentBonuses`、
+   `enhancementCost`；`equipmentBonusesFor` 统一 6 处装备属性入口。
+5. **应用**：`AssetService.enhance` 单事务完成角色行锁、幂等命令、条件扣金、
+   `currency_ledger(reason=enhancement)`、最早槽位扣材料、等级 +1、读回快照；
+   `consumeCollectItems` 更名为 `consumeInventoryItems`，任务与强化共用。
+6. **服务端**：Room 注册 `inventory.enhance`，提交后更新战斗属性、发送
+   `inventory.enhance.result` 与资产快照。
+7. **客户端**：`worldClient.sendEnhance`、会话 `enhance` 与结果 toast；背包/
+   装备槽显示 `+N`、下一级成本与禁用状态；`planEnhancement` 纯函数。
+8. **测试**：新增领域 4、契约 4、内容 3、应用 3、服务端 1、客户端 2 共 17 个
+   单元/集成，以及 `tests/e2e/enhancement.spec.ts` 2 条。
+9. **文档**：ADR-054、切片报告、执行计划、路线图、状态、债务、演进与经验
+   （EL-055）同步。
+
+### 命令与结果
+
+```bash
+pnpm format && pnpm lint
+pnpm typecheck
+pnpm test
+pnpm build
+pnpm db:migrate
+pnpm test:e2e
+LOAD_PLAYERS=50 LOAD_ATTACKERS=10 LOAD_DURATION_MS=120000 \
+  LOAD_OUTPUT=docs/phase-reports/alpha-03/enhancement/load-50p2a.json \
+  pnpm load:scenario
+pnpm verify:invariants docs/phase-reports/alpha-03/enhancement/database-invariants.txt
+```
+
+- 格式/lint/类型/构建：全部通过（本容器 Node v24.22.2）。
+- 单元/集成：99 文件、**736 测试**通过（新增 17）；其中应用集成 50 条含强化
+  事务/幂等/回滚/装备属性，服务端真实 Room 用例覆盖 socket 与重登。
+- 浏览器 E2E：**58/58 通过（6.7 分钟，2 worker）**；强化 2/2。
+- 迁移：`0016` 已应用到开发库。
+- 内容：`2026.11.28.3` 发布并激活（checksum `40f6d973…`，新增 2、变更 18）；
+  Game Server 日志在 20:58:59 确认 `content release refreshed`。
+- 容量：50 人 × 2 分钟 50/50、接受率 98.8%、191 击杀、0 资产失败；tick
+  p50 1.44ms / p95 **4.17ms** / p99 5.5ms、资产事务 p95 50.84ms。
+- 资产不变量：7/7 为 0。
+- 8584 实测：真实 Chromium 新角色 +1，攻击 18 → 19、金币 500 → 420，
+  截图 `docs/phase-reports/alpha-03/enhancement/dev-8584-enhanced.png`。
+
+### 遇到的问题及解决方法
+
+1. **低基础装备前几级没有可见变化**：最初的“总量乘算向下取整”让铁剑 +1
+   仍然是 6 攻击。改为“每级取自身属性的一份、最低 1 点”，并补领域测试
+   锁定低基础与零基础两种边界（EL-055 的配套决策）。
+2. **强化只加在部分路径**：`equipmentBonuses` 在 `AssetService` 有 6 处调用，
+   只改登录或装备路径会让击杀/任务/交易继续用旧属性。先把调用收口为
+   `equipmentBonusesFor`，再让强化参与，TypeScript 与 grep 共同保证没有遗漏。
+3. **掉落表一变，旧测试的精确断言失效**：加入强化石后 `wild_slime` 少一次
+   “两个条目”的假设，掉落测试的 RNG 序列与击杀奖励的掉落集合断言都需要
+   更新；这是内容变化的预期影响，未降低断言。
+4. **E2E 重写历史截图**：全量 E2E 会覆盖 `docs/phase-reports/` 下的旧 PNG；
+   提交时只暂存本切片 `alpha-03/enhancement/` 下的新图与代码文件。
+
+### 尚未解决
+
+- 强化石产出、金币成本与属性增量的真人试玩校准（TD-ECO-10）。
+- 强化后出售价不变（TD-ECO-11）；无铁匠 NPC、强化动画/音效、确认弹窗与
+  失败保护（TD-CLI-26）。
+- 远端 CI 首次 verify/e2e；5 人试玩与 30 天留存。
+
+### 下一步计划
+
+1. 多角色试玩强化，记录强化石/金币产出、第一件 +5 的时间与强化率。
+2. 按反馈在强化经济校准/铁匠体验、副本断线回填、行会经济与交易迭代之间
+   选择下一片。
+3. 任何新的装备修正来源（附魔、宝石、临时 buff）先复用统一派生入口，并在
+   集成测试中覆盖每个入口。
+
+### 提交
+
+- 本轮功能提交：`99746a4`（`feat(alpha-03): add deterministic gear
+enhancement`）；文档提交即本提交。
