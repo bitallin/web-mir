@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import rawAssetManifest from '../../../content/assets/manifest.json';
 import { assetManifestSchema } from './assets';
 import {
+  ASHEN_ALTAR_MAP,
   MAP_MANIFESTS,
   RUINED_FIELDS_MAP,
   STARTER_TOWN_MAP,
@@ -21,6 +22,7 @@ import { chatSendSchema, sessionTransferSchema } from './realtime';
 describe('compiled maps', () => {
   it('loads every compiled map and resolves them by id', () => {
     expect(MAP_MANIFESTS.map((map) => map.mapId).sort()).toEqual([
+      'ashen_altar',
       'ruined_fields',
       'starter_town',
       'starter_wilds',
@@ -57,6 +59,33 @@ describe('compiled maps', () => {
     expect(STARTER_WILDS_MAP.pvpMode).toBe('open');
     expect(isPvpEnabled(STARTER_TOWN_MAP)).toBe(false);
     expect(isPvpEnabled(STARTER_WILDS_MAP)).toBe(true);
+  });
+
+  it('compiles the altar as a dungeon with entry rules', () => {
+    expect(ASHEN_ALTAR_MAP.kind).toBe('dungeon');
+    expect(ASHEN_ALTAR_MAP.pvpMode).toBe('none');
+    expect(ASHEN_ALTAR_MAP.dungeon).toEqual({
+      entryMapId: 'starter_town',
+      entryNpcId: 'trial_envoy',
+      minLevel: 8,
+      partyMin: 2,
+      partyMax: 3,
+    });
+    const npc = STARTER_TOWN_MAP.npcPoints.find((point) => point.id === 'trial_envoy');
+    expect(npc?.role).toBe('dungeon');
+  });
+
+  it('requires entry rules only on dungeon maps', () => {
+    const altarWithoutRules = Object.fromEntries(
+      Object.entries(ASHEN_ALTAR_MAP).filter(([key]) => key !== 'dungeon'),
+    );
+    expect(mapRuntimeManifestSchema.safeParse(altarWithoutRules).success).toBe(false);
+    expect(
+      mapRuntimeManifestSchema.safeParse({
+        ...STARTER_TOWN_MAP,
+        dungeon: ASHEN_ALTAR_MAP.dungeon,
+      }).success,
+    ).toBe(false);
   });
 
   it('rejects layer sizes that do not match the map', () => {
@@ -131,6 +160,7 @@ describe('asset manifest', () => {
     expect(manifest.tilesets.terrain?.tileCount).toBe(8);
     expect(manifest.characters.player_placeholder?.frames).toBe(2);
     expect(Object.keys(manifest.maps).sort()).toEqual([
+      'ashen_altar',
       'ruined_fields',
       'starter_town',
       'starter_wilds',

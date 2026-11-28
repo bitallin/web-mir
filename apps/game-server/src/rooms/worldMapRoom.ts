@@ -6,6 +6,7 @@ import {
   CLIENT_MESSAGES,
   COMMAND_REJECTION_MESSAGES,
   DEFAULT_PATCH_RATE_MS,
+  DUNGEON_ENTRY_RANGE_TILES,
   DEFAULT_TICK_HZ,
   FACING,
   FRIEND_LIST_MAX,
@@ -28,6 +29,8 @@ import {
   combatEventSchema,
   combatProfileSchema,
   combatTargetChangedSchema,
+  dungeonEnterCommandSchema,
+  dungeonLeaveCommandSchema,
   commandAckSchema,
   commandRejectedSchema,
   DEFAULT_AUTO_PICKUP_RANGE_TILES,
@@ -123,6 +126,7 @@ import {
   type InventorySnapshot,
   type LevelUp,
   type MapMonsterSpawn,
+  type MapRuntimeManifest,
   type MapPortal,
   type PartyMemberView,
   type PartySnapshot,
@@ -143,7 +147,7 @@ import {
   type TradeOfferItemView,
   type TradeState,
 } from '@web-legend/contracts';
-import { MAP_MANIFESTS } from '@web-legend/contracts/maps';
+import { MAP_MANIFESTS, findDungeonByEntryNpc } from '@web-legend/contracts/maps';
 import {
   LootState,
   MonsterState,
@@ -227,6 +231,11 @@ import {
   type FriendServerEvent,
   type PlayerDelivery,
 } from '../world/playerDirectory';
+import {
+  DungeonActiveError,
+  type DungeonInstanceConfig,
+  type DungeonService,
+} from '../world/dungeonService';
 import { CommandGuard } from './commandGuard';
 import { SessionRegistry, type QuestNavigationState, type SessionRecord } from './sessionRegistry';
 import {
@@ -243,6 +252,8 @@ type OpenSocialCommand = {
   session: SessionRecord;
   commandId: string;
   clientSequence: number;
+  /** Dedupe set the command was recorded in, removed again on failure. */
+  recent?: Map<string, true>;
 };
 
 export type WorldMapRoomOptions = {
@@ -250,7 +261,8 @@ export type WorldMapRoomOptions = {
   serverId: string;
   logger: Logger;
   metrics: MetricsRegistry;
-  mapInstance: MapInstance;
+  /** Fixed map rooms and dungeon instances both supply this at creation. */
+  mapInstance?: MapInstance;
   /** Fixed content snapshot source; omitted in unit fixtures means baseline. */
   contentStore?: ContentProvider;
   adminHub?: AdminCommandHub;
@@ -284,6 +296,10 @@ export type WorldMapRoomOptions = {
   playerRespawnMs?: number;
   /** Test seam: disable owner auto-pickup when a test exercises manual loot. */
   autoPickup?: boolean;
+  /** Present only on a dynamically created dungeon instance (ADR-051). */
+  dungeon?: DungeonInstanceConfig;
+  /** Process-wide instance registry; dungeon rooms release themselves on dispose. */
+  dungeonService?: DungeonService;
 };
 
 const DEFAULT_RECONNECT_GRACE_SECONDS = 15;
@@ -316,6 +332,14 @@ const QUEST_PERIOD_SWEEP_INTERVAL_MS = 30_000;
 const QUEST_RETARGET_DELAY_MS = 400;
 /** How long a hunt waits at a spawn area when no target is visible. */
 const QUEST_NAV_WAIT_MS = 1_000;
+/** Dungeons are one-shot: monsters never respawn while the instance lives. */
+const DUNGEON_MONSTER_RESPAWN_MS = 24 * 60 * 60 * 1_000;
+/** An instance that never receives its party is torn down rather than leaked. */
+const DUNGEON_UNJOINED_DISPOSE_MS = 30_000;
+/** A deliberate exit closes the room after a short reconnect window. */
+const DUNGEON_EMPTY_DISPOSE_MS = 2_000;
+/** Leaving the party inside an instance sends the member back to the entrance. */
+const DUNGEON_PARTY_SWEEP_MS = 1_000;
 
 /**
  * Leases outlive a single tick and are refreshed in the background. A crashed
@@ -455,6 +479,10 @@ export class WorldMapRoom extends Room<{ state: WorldStateInstance }> {
   private guildInvites!: GuildInviteService;
   /** Trades are face-to-face, so the table is scoped to this map room. */
   private readonly trades = new TradeRegistry();
+  /** Set only for a dynamically created instance (ADR-051). */
+  private dungeon: DungeonInstanceConfig | null = null;
+  private dungeons: DungeonService | undefined;
+  private emptyDisposeTimer: NodeJS.Timeout | null = null;
   private directory!: PlayerDirectory;
   /** Current content snapshot's party rule; defaults keep the feature usable. */
   private partyRule: { maxMembers: number; assistSharePermille: number; assistRangeTiles: number } =
@@ -480,7 +508,18 @@ export class WorldMapRoom extends Room<{ state: WorldStateInstance }> {
 
   override onCreate(options: WorldMapRoomOptions): void {
     this.options = options;
+    if (options.mapInstance === undefined) {
+      throw new Error('world map room requires a compiled map instance');
+    }
     this.map = options.mapInstance;
+    this.dungeon = options.dungeon ?? null;
+    this.dungeons = options.dungeonService;
+    if (this.dungeon !== null) {
+      // An instance is entered by room id from its party; it is never listed
+      // for matchmaking and cannot hold more players than the dungeon allows.
+      this.maxClients = this.dungeon.partyMax;
+      void this.setPrivate(true);
+    }
     // Snapshot once: an activation only affects rooms created afterwards.
     this.content = options.contentStore?.snapshot() ?? BASE_ROOM_CONTENT;
     this.simulation = new WorldSimulation(this.map.runtime.grid);
@@ -534,7 +573,9 @@ export class WorldMapRoom extends Room<{ state: WorldStateInstance }> {
       // change it (ADR-021).
       pvpEnabled: this.map.runtime.manifest.pvpMode === 'open',
       ...(options.monsterRespawnMs === undefined
-        ? {}
+        ? this.dungeon === null
+          ? {}
+          : { monsterRespawnMs: DUNGEON_MONSTER_RESPAWN_MS }
         : { monsterRespawnMs: options.monsterRespawnMs }),
       ...(options.playerRespawnMs === undefined
         ? {}
@@ -756,13 +797,28 @@ export class WorldMapRoom extends Room<{ state: WorldStateInstance }> {
     this.onMessage<unknown>(CLIENT_MESSAGES.tradeCancel, (client, message) => {
       this.handleTradeCancel(client, message);
     });
+    this.onMessage<unknown>(CLIENT_MESSAGES.dungeonEnter, (client, message) => {
+      this.handleDungeonEnter(client, message);
+    });
+    this.onMessage<unknown>(CLIENT_MESSAGES.dungeonLeave, (client, message) => {
+      this.handleDungeonLeave(client, message);
+    });
 
     this.clock.setInterval(() => {
       void this.refreshLeases();
     }, LEASE_REFRESH_INTERVAL_MS);
-    this.clock.setInterval(() => {
-      void this.checkpointAll();
-    }, this.checkpointIntervalMs);
+    if (this.dungeon === null) {
+      this.clock.setInterval(() => {
+        void this.checkpointAll();
+      }, this.checkpointIntervalMs);
+    } else {
+      // A reconnected or late member leaves the instance when their party
+      // relationship ends; the instance is not a hiding place from the roster.
+      this.clock.setInterval(() => {
+        this.sweepDungeonParty();
+      }, DUNGEON_PARTY_SWEEP_MS);
+      this.scheduleEmptyDispose(DUNGEON_UNJOINED_DISPOSE_MS);
+    }
     this.clock.setInterval(() => {
       void this.purgeExpiredDrops();
     }, LOOT_DB_PURGE_INTERVAL_MS);
@@ -795,9 +851,13 @@ export class WorldMapRoom extends Room<{ state: WorldStateInstance }> {
     );
 
     // Unclaimed drops survive a room restart because the item instance and its
-    // world drop row are committed before the client is told about them.
+    // world drop row are committed before the client is told about them. A
+    // dungeon instance must not inherit drops from an earlier run of the same
+    // template, so it starts empty (ADR-051).
     void this.purgeExpiredDrops();
-    void this.restoreLoot();
+    if (this.dungeon === null) {
+      void this.restoreLoot();
+    }
   }
 
   override async onAuth(client: Client, rawOptions: unknown): Promise<WorldAuthData> {
@@ -828,6 +888,7 @@ export class WorldMapRoom extends Room<{ state: WorldStateInstance }> {
 
   override onJoin(client: Client): void {
     this.instrumentClient(client);
+    this.cancelEmptyDispose();
 
     const auth = authDataSchema.parse(client.auth);
     if (this.registry.hasPlayer(auth.characterId)) {
@@ -944,11 +1005,13 @@ export class WorldMapRoom extends Room<{ state: WorldStateInstance }> {
       recentFriends: new Map(),
       recentGuild: new Map(),
       recentTrade: new Map(),
+      recentDungeon: new Map(),
       hp: combatPlayer.hp,
       mp: combatPlayer.mp,
       terminated: null,
       transferring: false,
       transferTargetMapId: null,
+      transferTargetRoomId: null,
       checkpointing: false,
       lastCheckpointAt: Date.now(),
       view,
@@ -1087,7 +1150,11 @@ export class WorldMapRoom extends Room<{ state: WorldStateInstance }> {
     }, 50);
 
     if (session.transferring && session.transferTargetMapId !== null) {
-      this.sendTransfer(client, session.transferTargetMapId);
+      this.sendTransfer(
+        client,
+        session.transferTargetMapId,
+        session.transferTargetRoomId ?? undefined,
+      );
     }
     this.options.logger.info(
       { roomId: this.roomId, characterId: session.playerId },
@@ -1179,6 +1246,11 @@ export class WorldMapRoom extends Room<{ state: WorldStateInstance }> {
   }
 
   override async onDispose(): Promise<void> {
+    if (this.emptyDisposeTimer !== null) {
+      clearTimeout(this.emptyDisposeTimer);
+      this.emptyDisposeTimer = null;
+    }
+    this.dungeons?.release(this.roomId);
     this.options.adminHub?.unregister(this.roomId);
     this.directory.unregisterRoom(this.roomId);
     const sessionIds = [...this.registry.sessionIds()];
@@ -1227,9 +1299,22 @@ export class WorldMapRoom extends Room<{ state: WorldStateInstance }> {
         : null;
 
     // The ticket alone never chooses a map; the persisted character decides,
-    // and the room only accepts players whose map matches its instance.
-    if (character.mapId !== this.map.mapId) {
-      throw new ServerError(ErrorCode.AUTH_FAILED, '角色当前不在此地图，请重新进入');
+    // and the room only accepts players whose map matches its instance. A
+    // dungeon instance is addressed by room id, so its door is party membership
+    // while the character's persisted map stays at the entrance (ADR-051).
+    if (this.dungeon === null) {
+      if (character.mapId !== this.map.mapId) {
+        throw new ServerError(ErrorCode.AUTH_FAILED, '角色当前不在此地图，请重新进入');
+      }
+    } else {
+      const party = this.parties.partyOf(character.id);
+      if (
+        character.mapId !== this.dungeon.entryMapId ||
+        party === undefined ||
+        party.partyId !== this.dungeon.partyId
+      ) {
+        throw new ServerError(ErrorCode.AUTH_FAILED, '该角色不属于这个副本队伍');
+      }
     }
 
     const leaseAcquired = await acquireCharacterLease(this.options.database, {
@@ -1322,6 +1407,11 @@ export class WorldMapRoom extends Room<{ state: WorldStateInstance }> {
 
   /** Merged checkpoint: positions and HP/MP are saved at a throttled interval. */
   private async checkpointAll(): Promise<void> {
+    if (this.dungeon !== null) {
+      // Instance positions are transient: the character returns to the entrance
+      // and a crash restores the last overworld checkpoint (ADR-051).
+      return;
+    }
     const now = Date.now();
     await Promise.allSettled(
       [...this.registry.all()].map(async (session) => {
@@ -1608,6 +1698,7 @@ export class WorldMapRoom extends Room<{ state: WorldStateInstance }> {
     } catch (error) {
       session.transferring = false;
       session.transferTargetMapId = null;
+      session.transferTargetRoomId = null;
       this.options.logger.error(
         { err: error, roomId: this.roomId, characterId: session.playerId },
         'failed to persist map transfer',
@@ -1615,27 +1706,7 @@ export class WorldMapRoom extends Room<{ state: WorldStateInstance }> {
       return;
     }
 
-    session.transferTargetMapId = portal.targetMapId;
-    session.lastCheckpointAt = Date.now();
-    this.stopAutoAttack(session, 'transferred');
-    // A trade is face-to-face; leaving the map ends it for both sides before
-    // the destination room can host the character (ADR-050).
-    const cancelledTrade = this.trades.cancelForPlayer(session.playerId, 'player_left');
-    if (cancelledTrade !== undefined) {
-      this.sendTradeStateToBoth(cancelledTrade);
-      this.notifyTradeParticipants(cancelledTrade, '对方离开了地图，交易已取消');
-    }
-
-    // The target map is committed: remove the entity from this instance before
-    // telling the browser to leave, so the character never exists twice.
-    const affected = this.interest.remove(session.playerId);
-    this.views.refresh(affected);
-    this.simulation.removePlayer(session.playerId);
-    this.combat.removePlayer(session.playerId);
-    this.state.players.delete(session.playerId);
-    this.state.playerCount = this.state.players.size;
-    this.metrics.setPlayers(this.state.players.size);
-    this.metrics.recordTransfer();
+    this.departSession(session, portal.targetMapId, null);
     this.sendTransfer(session.client, portal.targetMapId);
 
     this.options.logger.info(
@@ -1650,8 +1721,344 @@ export class WorldMapRoom extends Room<{ state: WorldStateInstance }> {
     );
   }
 
-  private sendTransfer(client: Client, mapId: string): void {
-    const message: SessionTransfer = { mapId, serverTime: Date.now() };
+  /**
+   * Removes an already-committed character from this room. The destination is
+   * persisted (or deliberately not, for instances) before this runs, so the
+   * character never exists in two rooms at once.
+   */
+  private departSession(
+    session: SessionRecord,
+    targetMapId: string,
+    targetRoomId: string | null,
+  ): void {
+    session.transferTargetMapId = targetMapId;
+    session.transferTargetRoomId = targetRoomId;
+    session.lastCheckpointAt = Date.now();
+    this.stopAutoAttack(session, 'transferred');
+    this.stopQuestNavigation(session, { silent: true, clearPath: false });
+    // A trade is face-to-face; leaving the map ends it for both sides before
+    // the destination room can host the character (ADR-050).
+    const cancelledTrade = this.trades.cancelForPlayer(session.playerId, 'player_left');
+    if (cancelledTrade !== undefined) {
+      this.sendTradeStateToBoth(cancelledTrade);
+      this.notifyTradeParticipants(cancelledTrade, '对方离开了地图，交易已取消');
+    }
+
+    const affected = this.interest.remove(session.playerId);
+    this.views.refresh(affected);
+    this.simulation.removePlayer(session.playerId);
+    this.combat.removePlayer(session.playerId);
+    this.state.players.delete(session.playerId);
+    this.state.playerCount = this.state.players.size;
+    this.metrics.setPlayers(this.state.players.size);
+    this.metrics.recordTransfer();
+  }
+
+  private handleDungeonEnter(client: Client, raw: unknown): void {
+    const parsed = dungeonEnterCommandSchema.safeParse(raw);
+    if (!parsed.success) {
+      this.sendRejection(client, extractCommandMeta(raw), 'INVALID_PAYLOAD');
+      return;
+    }
+    const command = parsed.data;
+    const opened = this.openSocialCommand(
+      client,
+      command,
+      (session) => this.dungeonEntryRejection(session, command.npcId),
+      (session) => session.recentDungeon,
+    );
+    if (opened === null) {
+      return;
+    }
+    const plan = this.dungeonEntryPlan(opened.session, command.npcId);
+    if (plan === null) {
+      this.failPartyCommand(opened, 'DUNGEON_UNAVAILABLE');
+      return;
+    }
+    this.completePartyCommand();
+    void this.beginDungeonEntry(opened, plan).catch((error: unknown) => {
+      this.failPartyCommand(opened, 'DUNGEON_UNAVAILABLE');
+      this.options.logger.error(
+        { err: error, roomId: this.roomId, npcId: command.npcId },
+        'dungeon entry failed',
+      );
+    });
+  }
+
+  private dungeonEntryRejection(
+    session: SessionRecord,
+    npcId: string,
+  ): CommandRejectionCode | null {
+    const manifest = findDungeonByEntryNpc(this.map.mapId, npcId);
+    const rules = manifest?.dungeon;
+    if (manifest === undefined || rules === undefined) {
+      return 'DUNGEON_UNAVAILABLE';
+    }
+    const npc = this.map.runtime.manifest.npcPoints.find((point) => point.id === npcId);
+    if (npc === undefined || npc.role !== 'dungeon') {
+      return 'INVALID_TARGET';
+    }
+    const self = this.combat.getPlayer(session.playerId);
+    if (self === undefined) {
+      return 'INVALID_SESSION';
+    }
+    if (!self.alive) {
+      return 'PLAYER_DEAD';
+    }
+    // Permission comes before distance so a non-leader learns why the button
+    // is not theirs even when they are standing somewhere else.
+    const party = this.parties.partyOf(session.playerId);
+    if (party === undefined) {
+      return 'DUNGEON_PARTY_REQUIRED';
+    }
+    if (party.leaderId !== session.playerId) {
+      return 'DUNGEON_NOT_LEADER';
+    }
+    if (party.memberIds.length < rules.partyMin || party.memberIds.length > rules.partyMax) {
+      return 'DUNGEON_PARTY_SIZE';
+    }
+    const selfTile = tileOfUnits(self);
+    if (Math.hypot(selfTile.x - npc.tile.x, selfTile.y - npc.tile.y) > DUNGEON_ENTRY_RANGE_TILES) {
+      return 'OUT_OF_RANGE';
+    }
+    for (const memberId of party.memberIds) {
+      const memberSession = this.registry.findByPlayerId(memberId);
+      const member = this.combat.getPlayer(memberId);
+      if (memberSession === undefined || member === undefined || !member.alive) {
+        return 'DUNGEON_PARTY_NOT_READY';
+      }
+      const tile = tileOfUnits(member);
+      if (Math.hypot(tile.x - npc.tile.x, tile.y - npc.tile.y) > DUNGEON_ENTRY_RANGE_TILES) {
+        return 'DUNGEON_PARTY_NOT_READY';
+      }
+      if (member.level < rules.minLevel) {
+        return 'DUNGEON_LEVEL_TOO_LOW';
+      }
+    }
+    if (this.dungeons?.instanceForParty(party.partyId) !== undefined) {
+      return 'DUNGEON_ALREADY_ACTIVE';
+    }
+    return null;
+  }
+
+  private dungeonEntryPlan(
+    session: SessionRecord,
+    npcId: string,
+  ): { manifest: MapRuntimeManifest; partyId: string; memberIds: string[] } | null {
+    const manifest = findDungeonByEntryNpc(this.map.mapId, npcId);
+    const party = this.parties.partyOf(session.playerId);
+    if (manifest === undefined || party === undefined) {
+      return null;
+    }
+    return { manifest, partyId: party.partyId, memberIds: [...party.memberIds] };
+  }
+
+  private async beginDungeonEntry(
+    opened: OpenSocialCommand,
+    plan: { manifest: MapRuntimeManifest; partyId: string; memberIds: string[] },
+  ): Promise<void> {
+    const rules = plan.manifest.dungeon;
+    if (this.dungeons === undefined || rules === undefined) {
+      this.failPartyCommand(opened, 'DUNGEON_UNAVAILABLE');
+      return;
+    }
+    const npc = this.map.runtime.manifest.npcPoints.find((point) => point.id === rules.entryNpcId);
+    if (npc === undefined) {
+      this.failPartyCommand(opened, 'DUNGEON_UNAVAILABLE');
+      return;
+    }
+    let instance;
+    try {
+      instance = await this.dungeons.open({
+        partyId: plan.partyId,
+        manifest: plan.manifest,
+        exitTile: npc.tile,
+      });
+    } catch (error) {
+      this.failPartyCommand(
+        opened,
+        error instanceof DungeonActiveError ? 'DUNGEON_ALREADY_ACTIVE' : 'DUNGEON_UNAVAILABLE',
+      );
+      this.options.logger.error(
+        { err: error, roomId: this.roomId, partyId: plan.partyId },
+        'failed to open dungeon instance',
+      );
+      return;
+    }
+
+    let transferred = 0;
+    for (const memberId of plan.memberIds) {
+      const memberSession = this.registry.findByPlayerId(memberId);
+      if (memberSession === undefined || memberSession.transferring) {
+        continue;
+      }
+      if (await this.transferIntoInstance(memberSession, instance.mapId, instance.roomId)) {
+        transferred += 1;
+      }
+    }
+    if (transferred === 0) {
+      this.options.logger.warn(
+        { roomId: this.roomId, instanceId: instance.instanceId },
+        'dungeon instance opened but no member could be transferred',
+      );
+    }
+  }
+
+  private async transferIntoInstance(
+    session: SessionRecord,
+    mapId: string,
+    roomId: string,
+  ): Promise<boolean> {
+    try {
+      await releaseCharacterLease(
+        this.options.database,
+        session.playerId,
+        session.client.sessionId,
+      );
+    } catch (error) {
+      this.options.logger.error(
+        { err: error, roomId: this.roomId, characterId: session.playerId },
+        'failed to release character lease for dungeon entry',
+      );
+      return false;
+    }
+    session.transferring = true;
+    this.departSession(session, mapId, roomId);
+    this.sendTransfer(session.client, mapId, roomId);
+    this.options.logger.info(
+      {
+        roomId: this.roomId,
+        characterId: session.playerId,
+        fromMapId: this.map.mapId,
+        toMapId: mapId,
+        instanceRoomId: roomId,
+      },
+      'player entered dungeon instance',
+    );
+    return true;
+  }
+
+  private handleDungeonLeave(client: Client, raw: unknown): void {
+    const parsed = dungeonLeaveCommandSchema.safeParse(raw);
+    if (!parsed.success) {
+      this.sendRejection(client, extractCommandMeta(raw), 'INVALID_PAYLOAD');
+      return;
+    }
+    const opened = this.openSocialCommand(
+      client,
+      parsed.data,
+      (session) => {
+        if (this.dungeon === null) {
+          return 'DUNGEON_NOT_IN_INSTANCE';
+        }
+        return this.combat.getPlayer(session.playerId) === undefined ? 'INVALID_SESSION' : null;
+      },
+      (session) => session.recentDungeon,
+    );
+    if (opened === null) {
+      return;
+    }
+    void this.exitDungeon(opened.session, 'requested').then((exited) => {
+      if (!exited) {
+        this.failPartyCommand(opened, 'SERVICE_UNAVAILABLE');
+      }
+    });
+  }
+
+  /** Returns the character to the entrance; the instance disposes when empty. */
+  private async exitDungeon(session: SessionRecord, reason: string): Promise<boolean> {
+    const dungeon = this.dungeon;
+    if (dungeon === null || session.transferring) {
+      return false;
+    }
+    session.transferring = true;
+    const target = tileCenter(dungeon.exitTile);
+    const player = this.simulation.getPlayer(session.playerId);
+    const combatPlayer = this.combat.getPlayer(session.playerId);
+    try {
+      await saveCharacterTransfer(this.options.database, {
+        characterId: session.playerId,
+        mapId: dungeon.entryMapId,
+        x: target.x,
+        y: target.y,
+        facing: player?.facing ?? FACING.south,
+        hp: combatPlayer?.hp ?? session.hp,
+        mp: combatPlayer?.mp ?? session.mp,
+      });
+      await releaseCharacterLease(
+        this.options.database,
+        session.playerId,
+        session.client.sessionId,
+      );
+    } catch (error) {
+      session.transferring = false;
+      this.options.logger.error(
+        { err: error, roomId: this.roomId, characterId: session.playerId },
+        'failed to persist dungeon exit',
+      );
+      return false;
+    }
+    this.departSession(session, dungeon.entryMapId, null);
+    this.sendTransfer(session.client, dungeon.entryMapId);
+    this.options.logger.info(
+      {
+        roomId: this.roomId,
+        characterId: session.playerId,
+        instanceId: dungeon.instanceId,
+        reason,
+      },
+      'player left dungeon instance',
+    );
+    return true;
+  }
+
+  private sweepDungeonParty(): void {
+    const dungeon = this.dungeon;
+    if (dungeon === null) {
+      return;
+    }
+    for (const session of this.registry.all()) {
+      if (session.transferring) {
+        continue;
+      }
+      const party = this.parties.partyOf(session.playerId);
+      if (party === undefined || party.partyId !== dungeon.partyId) {
+        void this.exitDungeon(session, 'party_changed');
+      }
+    }
+  }
+
+  private scheduleEmptyDispose(delayMs: number): void {
+    if (this.dungeon === null || this.registry.size > 0 || this.emptyDisposeTimer !== null) {
+      return;
+    }
+    this.emptyDisposeTimer = setTimeout(() => {
+      this.emptyDisposeTimer = null;
+      if (this.registry.size > 0) {
+        return;
+      }
+      this.options.logger.info(
+        { roomId: this.roomId, instanceId: this.dungeon?.instanceId },
+        'disposing empty dungeon instance',
+      );
+      void this.disconnect();
+    }, delayMs);
+    this.emptyDisposeTimer.unref();
+  }
+
+  private cancelEmptyDispose(): void {
+    if (this.emptyDisposeTimer !== null) {
+      clearTimeout(this.emptyDisposeTimer);
+      this.emptyDisposeTimer = null;
+    }
+  }
+
+  private sendTransfer(client: Client, mapId: string, roomId?: string): void {
+    const message: SessionTransfer = {
+      mapId,
+      ...(roomId === undefined ? {} : { roomId }),
+      serverTime: Date.now(),
+    };
     client.send(SERVER_MESSAGES.sessionTransfer, sessionTransferSchema.parse(message));
   }
 
@@ -2301,6 +2708,9 @@ export class WorldMapRoom extends Room<{ state: WorldStateInstance }> {
               ? `${monster.displayName}被击败了`
               : `${monster.displayName}被 ${creditedName} 击败了`,
           );
+          if (this.dungeon !== null) {
+            this.broadcastSystemNotice('info', '副本首领已被击败，可从副本面板离开');
+          }
         }
         continue;
       }
@@ -5982,11 +6392,31 @@ export class WorldMapRoom extends Room<{ state: WorldStateInstance }> {
     this.completePartyCommand();
   }
 
-  /** Shared gate for party and friend commands (protocol, id, sequence, rate). */
+  /** Shared gate for party and dungeon commands (protocol, id, sequence, rate). */
   private openPartyCommand(
     client: Client,
     command: { commandId: string; clientSequence: number; protocolVersion: number },
     validate: (session: SessionRecord) => CommandRejectionCode | null,
+  ): OpenSocialCommand | null {
+    return this.openSocialCommand(
+      client,
+      command,
+      validate,
+      (session) => session.recentParty,
+      (session) => this.sendPartySnapshot(client, session),
+    );
+  }
+
+  /**
+   * The command is remembered before the async work starts so a retried packet
+   * cannot start a second instance or a second exit.
+   */
+  private openSocialCommand(
+    client: Client,
+    command: { commandId: string; clientSequence: number; protocolVersion: number },
+    validate: (session: SessionRecord) => CommandRejectionCode | null,
+    recent: (session: SessionRecord) => Map<string, true>,
+    onDuplicate?: (session: SessionRecord) => void,
   ): OpenSocialCommand | null {
     const meta = { commandId: command.commandId, clientSequence: command.clientSequence };
     const session = this.registry.get(client.sessionId);
@@ -5994,13 +6424,14 @@ export class WorldMapRoom extends Room<{ state: WorldStateInstance }> {
       this.sendRejection(client, meta, 'INVALID_SESSION');
       return null;
     }
-    const gate = this.guard.check(session, command, session.recentParty.has(command.commandId));
+    const bucket = recent(session);
+    const gate = this.guard.check(session, command, bucket.has(command.commandId));
     if (gate.kind === 'reject') {
       this.sendRejection(client, meta, gate.code);
       return null;
     }
     if (gate.kind === 'duplicate') {
-      this.sendPartySnapshot(client, session);
+      onDuplicate?.(session);
       return null;
     }
     const rejection = validate(session);
@@ -6009,12 +6440,17 @@ export class WorldMapRoom extends Room<{ state: WorldStateInstance }> {
       return null;
     }
     session.lastSequence = command.clientSequence;
-    this.guard.remember(session.recentParty, command.commandId, true);
-    return { session, commandId: command.commandId, clientSequence: command.clientSequence };
+    this.guard.remember(bucket, command.commandId, true);
+    return {
+      session,
+      commandId: command.commandId,
+      clientSequence: command.clientSequence,
+      recent: bucket,
+    };
   }
 
   private failPartyCommand(opened: OpenSocialCommand, code: CommandRejectionCode): void {
-    opened.session.recentParty.delete(opened.commandId);
+    (opened.recent ?? opened.session.recentParty).delete(opened.commandId);
     this.sendRejection(
       opened.session.client,
       { commandId: opened.commandId, clientSequence: opened.clientSequence },
@@ -6326,7 +6762,7 @@ export class WorldMapRoom extends Room<{ state: WorldStateInstance }> {
           'failed to notify friends of going offline',
         );
       });
-      if (player !== undefined) {
+      if (player !== undefined && this.dungeon === null) {
         try {
           await saveCharacterCheckpoint(this.options.database, {
             characterId: session.playerId,
@@ -6357,6 +6793,9 @@ export class WorldMapRoom extends Room<{ state: WorldStateInstance }> {
 
     if (!session.transferring && this.registry.size > 0) {
       this.broadcastSystemNotice('info', `${displayName} 离开了地图`);
+    }
+    if (this.dungeon !== null && this.registry.size === 0) {
+      this.scheduleEmptyDispose(DUNGEON_EMPTY_DISPOSE_MS);
     }
 
     this.options.logger.info(

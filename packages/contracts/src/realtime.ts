@@ -60,6 +60,8 @@ export const CLIENT_MESSAGES = {
   tradeOffer: 'trade.offer',
   tradeLock: 'trade.lock',
   tradeCancel: 'trade.cancel',
+  dungeonEnter: 'dungeon.enter',
+  dungeonLeave: 'dungeon.leave',
 } as const;
 
 export const SERVER_MESSAGES = {
@@ -255,6 +257,11 @@ export const sessionTransferSchema = z
       .min(3)
       .max(32)
       .regex(/^[a-z][a-z0-9_]*$/),
+    /**
+     * Present when the destination is a dynamic room (a dungeon instance):
+     * the client joins that exact room instead of matchmaking by map id.
+     */
+    roomId: z.string().min(1).max(64).optional(),
     serverTime: z.number().nonnegative(),
   })
   .strict();
@@ -350,6 +357,14 @@ export const COMMAND_REJECTION_CODES = [
   'TRADE_LOCKED',
   'TRADE_ITEM_UNAVAILABLE',
   'TRADE_OUT_OF_RANGE',
+  'DUNGEON_PARTY_REQUIRED',
+  'DUNGEON_PARTY_SIZE',
+  'DUNGEON_NOT_LEADER',
+  'DUNGEON_PARTY_NOT_READY',
+  'DUNGEON_LEVEL_TOO_LOW',
+  'DUNGEON_ALREADY_ACTIVE',
+  'DUNGEON_UNAVAILABLE',
+  'DUNGEON_NOT_IN_INSTANCE',
   'SERVICE_UNAVAILABLE',
 ] as const;
 
@@ -431,6 +446,14 @@ export const COMMAND_REJECTION_MESSAGES: Record<CommandRejectionCode, string> = 
   TRADE_LOCKED: '报价已锁定，请先取消锁定',
   TRADE_ITEM_UNAVAILABLE: '该物品已不在背包中，或不可交易',
   TRADE_OUT_OF_RANGE: '双方距离太远，交易已取消',
+  DUNGEON_PARTY_REQUIRED: '需要先组队并成为队长',
+  DUNGEON_PARTY_SIZE: '队伍人数不符合副本要求',
+  DUNGEON_NOT_LEADER: '只有队长可以开启副本',
+  DUNGEON_PARTY_NOT_READY: '所有队员必须在大门附近、存活且在线',
+  DUNGEON_LEVEL_TOO_LOW: '等级不足，无法进入该副本',
+  DUNGEON_ALREADY_ACTIVE: '队伍已有进行中的副本',
+  DUNGEON_UNAVAILABLE: '副本暂时无法开启，请稍后再试',
+  DUNGEON_NOT_IN_INSTANCE: '你当前不在副本中',
   SERVICE_UNAVAILABLE: '资产服务暂不可用，请稍后重试',
 };
 

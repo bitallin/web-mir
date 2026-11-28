@@ -77,12 +77,16 @@ export type SessionRecord = {
   recentGuild: Map<string, true>;
   /** Trade command ids already applied by this session (ADR-050). */
   recentTrade: Map<string, true>;
+  /** Dungeon entry command ids already applied by this session (ADR-051). */
+  recentDungeon: Map<string, true>;
   hp: number;
   mp: number;
   /** Set by a moderator disconnect; such a session never enters the grace window. */
   terminated: 'kicked' | 'banned' | null;
   transferring: boolean;
   transferTargetMapId: string | null;
+  /** Dynamic room id for an instance transfer; null for ordinary map hops. */
+  transferTargetRoomId: string | null;
   checkpointing: boolean;
   lastCheckpointAt: number;
   view: StateView;

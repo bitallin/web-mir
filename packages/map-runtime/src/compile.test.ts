@@ -39,7 +39,12 @@ function options(): MapCompileOptions {
 }
 
 function allSources(): MapSource[] {
-  return [source('starter_town'), source('starter_wilds'), source('ruined_fields')];
+  return [
+    source('starter_town'),
+    source('starter_wilds'),
+    source('ruined_fields'),
+    source('ashen_altar'),
+  ];
 }
 
 function mutableSource(name: string): { name: string; data: Record<string, unknown> } {
@@ -73,6 +78,7 @@ describe('Tiled map compilation', () => {
     const compiled = compileMapSet(allSources(), options());
 
     expect(compiled.map((map) => map.mapId).sort()).toEqual([
+      'ashen_altar',
       'ruined_fields',
       'starter_town',
       'starter_wilds',
@@ -85,7 +91,25 @@ describe('Tiled map compilation', () => {
     expect(town?.pvpMode).toBe('none');
     expect(wilds?.pvpMode).toBe('open');
     expect(ruins?.pvpMode).toBe('open');
-    expect(town?.npcPoints).toHaveLength(2);
+    expect(town?.npcPoints).toHaveLength(3);
+    const altar = compiled.find((map) => map.mapId === 'ashen_altar');
+    expect(altar?.kind).toBe('dungeon');
+    expect(altar?.pvpMode).toBe('none');
+    expect(altar?.dungeon).toEqual({
+      entryMapId: 'starter_town',
+      entryNpcId: 'trial_envoy',
+      minLevel: 8,
+      partyMin: 2,
+      partyMax: 3,
+    });
+    expect(altar?.monsterSpawns.map((spawn) => spawn.monsterId)).toEqual([
+      'altar_guardian',
+      'altar_guardian',
+      'altar_guardian',
+      'altar_priest',
+      'altar_priest',
+      'altar_warden',
+    ]);
     // The frontier quest giver keeps the late chain from sending players back
     // to town after every step.
     expect(ruins?.npcPoints).toEqual([

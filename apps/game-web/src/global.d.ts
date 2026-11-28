@@ -63,6 +63,8 @@ declare global {
       partyMarkerIds: () => string[];
       npcScreenPoint: (npcId: string) => { x: number; y: number } | null;
       interactNpc: (npcId: string) => void;
+      enterDungeon: (npcId: string) => boolean;
+      leaveDungeon: () => boolean;
       sendChat: (
         text: string,
         channel?: 'map' | 'party' | 'whisper',

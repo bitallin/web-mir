@@ -79,12 +79,36 @@
       "frames": 10,
       "kind": "procedural-placeholder",
       "animations": {
-        "idle": { "frames": [0], "frameMs": 400, "loop": true },
-        "walk": { "frames": [1, 2], "frameMs": 150, "loop": true },
-        "attack": { "frames": [3, 4], "frameMs": 120, "loop": false },
-        "cast": { "frames": [5, 6], "frameMs": 150, "loop": false },
-        "hurt": { "frames": [7], "frameMs": 200, "loop": false },
-        "death": { "frames": [8, 9], "frameMs": 240, "loop": false }
+        "idle": {
+          "frames": [0],
+          "frameMs": 400,
+          "loop": true
+        },
+        "walk": {
+          "frames": [1, 2],
+          "frameMs": 150,
+          "loop": true
+        },
+        "attack": {
+          "frames": [3, 4],
+          "frameMs": 120,
+          "loop": false
+        },
+        "cast": {
+          "frames": [5, 6],
+          "frameMs": 150,
+          "loop": false
+        },
+        "hurt": {
+          "frames": [7],
+          "frameMs": 200,
+          "loop": false
+        },
+        "death": {
+          "frames": [8, 9],
+          "frameMs": 240,
+          "loop": false
+        }
       }
     },
     "mage": {
@@ -96,12 +120,36 @@
       "frames": 10,
       "kind": "procedural-placeholder",
       "animations": {
-        "idle": { "frames": [0], "frameMs": 400, "loop": true },
-        "walk": { "frames": [1, 2], "frameMs": 150, "loop": true },
-        "attack": { "frames": [3, 4], "frameMs": 120, "loop": false },
-        "cast": { "frames": [5, 6], "frameMs": 150, "loop": false },
-        "hurt": { "frames": [7], "frameMs": 200, "loop": false },
-        "death": { "frames": [8, 9], "frameMs": 240, "loop": false }
+        "idle": {
+          "frames": [0],
+          "frameMs": 400,
+          "loop": true
+        },
+        "walk": {
+          "frames": [1, 2],
+          "frameMs": 150,
+          "loop": true
+        },
+        "attack": {
+          "frames": [3, 4],
+          "frameMs": 120,
+          "loop": false
+        },
+        "cast": {
+          "frames": [5, 6],
+          "frameMs": 150,
+          "loop": false
+        },
+        "hurt": {
+          "frames": [7],
+          "frameMs": 200,
+          "loop": false
+        },
+        "death": {
+          "frames": [8, 9],
+          "frameMs": 240,
+          "loop": false
+        }
       }
     },
     "taoist": {
@@ -113,12 +161,36 @@
       "frames": 10,
       "kind": "procedural-placeholder",
       "animations": {
-        "idle": { "frames": [0], "frameMs": 400, "loop": true },
-        "walk": { "frames": [1, 2], "frameMs": 150, "loop": true },
-        "attack": { "frames": [3, 4], "frameMs": 120, "loop": false },
-        "cast": { "frames": [5, 6], "frameMs": 150, "loop": false },
-        "hurt": { "frames": [7], "frameMs": 200, "loop": false },
-        "death": { "frames": [8, 9], "frameMs": 240, "loop": false }
+        "idle": {
+          "frames": [0],
+          "frameMs": 400,
+          "loop": true
+        },
+        "walk": {
+          "frames": [1, 2],
+          "frameMs": 150,
+          "loop": true
+        },
+        "attack": {
+          "frames": [3, 4],
+          "frameMs": 120,
+          "loop": false
+        },
+        "cast": {
+          "frames": [5, 6],
+          "frameMs": 150,
+          "loop": false
+        },
+        "hurt": {
+          "frames": [7],
+          "frameMs": 200,
+          "loop": false
+        },
+        "death": {
+          "frames": [8, 9],
+          "frameMs": 240,
+          "loop": false
+        }
       }
     }
   },
@@ -167,7 +239,12 @@
       "warrior_sword": 35,
       "wolf_pelt": 36
     },
-    "kinds": { "weapon": 37, "armor": 38, "consumable": 39, "material": 40 },
+    "kinds": {
+      "weapon": 37,
+      "armor": 38,
+      "consumable": 39,
+      "material": 40
+    },
     "fallback": 41
   },
   "maps": {
@@ -182,6 +259,10 @@
     "ruined_fields": {
       "source": "content/maps/ruined_fields.tmj",
       "compiled": "content/maps/compiled/ruined_fields.json"
+    },
+    "ashen_altar": {
+      "source": "content/maps/ashen_altar.tmj",
+      "compiled": "content/maps/compiled/ashen_altar.json"
     }
   }
 }

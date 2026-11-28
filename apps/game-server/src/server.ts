@@ -1,6 +1,6 @@
 import { timingSafeEqual } from 'node:crypto';
 
-import { Server } from '@colyseus/core';
+import { Server, matchMaker } from '@colyseus/core';
 import { WebSocketTransport } from '@colyseus/ws-transport';
 import {
   adminCommandEnvelopeSchema,
@@ -12,6 +12,7 @@ import {
 } from '@web-legend/contracts';
 import { MAP_MANIFESTS } from '@web-legend/contracts/maps';
 import { AssetService } from '@web-legend/game-application';
+import { createMapRuntime } from '@web-legend/map-runtime';
 import type { ChatFilter } from '@web-legend/game-domain';
 import { RuntimeMetrics } from '@web-legend/observability';
 import { pingDatabase, type Database } from '@web-legend/persistence';
@@ -25,8 +26,9 @@ import { renderGameServerPrometheus } from './prometheus';
 import { DiagnosticsRoom } from './rooms/diagnosticsRoom';
 import { WorldMapRoom } from './rooms/worldMapRoom';
 import { ContentStore, type ContentProvider } from './world/contentStore';
+import { DungeonService } from './world/dungeonService';
 import { GuildInviteService } from './world/guildInvites';
-import { createMapInstances } from './world/mapRegistry';
+import { DUNGEON_ROOM_NAME, createMapInstances } from './world/mapRegistry';
 import { PlayerDirectory } from './world/playerDirectory';
 import { PartyService } from './world/partyService';
 import { SERVICE_VERSION } from './version';
@@ -122,6 +124,27 @@ export function createGameServer(options: CreateGameServerOptions): GameServerRu
   const playerDirectory = new PlayerDirectory();
   const partyService = new PartyService({ directory: playerDirectory });
   const guildInviteService = new GuildInviteService({ directory: playerDirectory });
+  // Dungeons are created per party from the compiled map template; a Colyseus
+  // room is started on demand instead of from a fixed matchmaking entry.
+  const dungeonService = new DungeonService(async (instance, manifest) => {
+    const cache = await matchMaker.createRoom(DUNGEON_ROOM_NAME, {
+      mapInstance: {
+        instanceId: instance.instanceId,
+        mapId: instance.mapId,
+        roomName: DUNGEON_ROOM_NAME,
+        runtime: createMapRuntime(manifest),
+      },
+      dungeon: {
+        instanceId: instance.instanceId,
+        partyId: instance.partyId,
+        mapId: instance.mapId,
+        entryMapId: instance.entryMapId,
+        exitTile: instance.exitTile,
+        partyMax: instance.partyMax,
+      },
+    });
+    return cache.roomId;
+  });
 
   const server = new Server({
     // index.ts owns SIGTERM/SIGINT so it can drain rooms, stop metrics and
@@ -246,22 +269,29 @@ export function createGameServer(options: CreateGameServerOptions): GameServerRu
   // One fixed instance per map template for the MVP (ADR-018). The room type
   // name carries the map id so matchmaking can never put a character in the
   // wrong map room; the server still validates the persisted map on join.
+  const roomDefaults = {
+    database,
+    serverId: env.GAME_SERVER_ID,
+    logger,
+    metrics,
+    contentStore,
+    adminHub,
+    partyService,
+    guildInviteService,
+    playerDirectory,
+    realmCode: env.GAME_SERVER_REALM,
+    dungeonService,
+    ...options.world,
+  };
   for (const mapInstance of createMapInstances(MAP_MANIFESTS)) {
     server.define(mapInstance.roomName, WorldMapRoom, {
-      database,
-      serverId: env.GAME_SERVER_ID,
-      logger,
-      metrics,
+      ...roomDefaults,
       mapInstance,
-      contentStore,
-      adminHub,
-      partyService,
-      guildInviteService,
-      playerDirectory,
-      realmCode: env.GAME_SERVER_REALM,
-      ...options.world,
     });
   }
+  // Instance-specific options (mapInstance, dungeon) arrive per creation and
+  // are not overridden by these defaults.
+  server.define(DUNGEON_ROOM_NAME, WorldMapRoom, roomDefaults);
 
   if (env.NODE_ENV !== 'production') {
     server.define('diagnostics', DiagnosticsRoom);

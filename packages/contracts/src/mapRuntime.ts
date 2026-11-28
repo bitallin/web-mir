@@ -13,6 +13,7 @@ export const MAP_RUNTIME_SCHEMA_VERSION = 2 as const;
 export const STARTER_TOWN_MAP_ID = 'starter_town';
 export const STARTER_WILDS_MAP_ID = 'starter_wilds';
 export const RUINED_FIELDS_MAP_ID = 'ruined_fields';
+export const ASHEN_ALTAR_MAP_ID = 'ashen_altar';
 
 export const mapIdSchema = z
   .string()
@@ -55,7 +56,7 @@ export const mapPortalSchema = z
 
 export type MapPortal = z.infer<typeof mapPortalSchema>;
 
-export const MAP_NPC_ROLES = ['merchant', 'guard', 'scout'] as const;
+export const MAP_NPC_ROLES = ['merchant', 'guard', 'scout', 'dungeon'] as const;
 export const mapNpcRoleSchema = z.enum(MAP_NPC_ROLES);
 export type MapNpcRole = z.infer<typeof mapNpcRoleSchema>;
 
@@ -81,12 +82,35 @@ export const mapMonsterSpawnSchema = z
 
 export type MapMonsterSpawn = z.infer<typeof mapMonsterSpawnSchema>;
 
+/**
+ * Entry rules for an instanced dungeon, compiled into the dungeon map itself.
+ * The entry NPC lives on `entryMapId`; the room creation, level and party checks
+ * are all enforced by the server from this immutable manifest (ADR-051).
+ */
+export const dungeonEntryRulesSchema = z
+  .object({
+    entryMapId: mapIdSchema,
+    entryNpcId: z.string().min(1).max(32),
+    minLevel: z.number().int().min(1).max(99),
+    partyMin: z.number().int().min(1).max(8),
+    partyMax: z.number().int().min(1).max(8),
+  })
+  .strict()
+  .refine((rules) => rules.partyMin <= rules.partyMax, {
+    message: 'partyMin must not exceed partyMax',
+  });
+
+export type DungeonEntryRules = z.infer<typeof dungeonEntryRulesSchema>;
+
+/** Server-enforced interaction distance for the dungeon entry NPC. */
+export const DUNGEON_ENTRY_RANGE_TILES = 3;
+
 export const mapRuntimeManifestSchema = z
   .object({
     schemaVersion: z.literal(MAP_RUNTIME_SCHEMA_VERSION),
     mapId: mapIdSchema,
     name: z.string().min(1).max(64),
-    kind: z.enum(['town', 'wilds']),
+    kind: z.enum(['town', 'wilds', 'dungeon']),
     /**
      * Server-enforced player-combat rule for this map. The browser renders the
      * badge from the same manifest, but only the server copy decides whether a
@@ -116,11 +140,35 @@ export const mapRuntimeManifestSchema = z
     portals: z.array(mapPortalSchema).max(64),
     npcPoints: z.array(mapNpcPointSchema).max(64),
     monsterSpawns: z.array(mapMonsterSpawnSchema).max(128),
+    /** Present only on `kind: 'dungeon'` maps; how the instance is opened. */
+    dungeon: dungeonEntryRulesSchema.optional(),
     assetManifestVersion: z.string().min(1).max(64),
     checksum: z.string().regex(/^[0-9a-f]{64}$/, 'checksum must be a lowercase sha256 hex digest'),
   })
   .strict()
   .superRefine((map, ctx) => {
+    if (map.kind === 'dungeon' && map.dungeon === undefined) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['dungeon'],
+        message: 'dungeon maps must declare their entry rules',
+      });
+    }
+    if (map.kind !== 'dungeon' && map.dungeon !== undefined) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['dungeon'],
+        message: 'only dungeon maps may declare entry rules',
+      });
+    }
+    if (map.kind === 'dungeon' && map.pvpMode !== 'none') {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['pvpMode'],
+        message: 'dungeons are private instances and cannot enable open PvP',
+      });
+    }
+
     const cellCount = map.width * map.height;
     for (const layerName of ['ground', 'decoLow', 'decoHigh', 'collision'] as const) {
       if (map.layers[layerName].length !== cellCount) {

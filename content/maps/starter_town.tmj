@@ -5260,6 +5260,45 @@
           "width": 0,
           "x": 848,
           "y": 400
+        },
+        {
+          "height": 0,
+          "id": 13,
+          "name": "",
+          "point": true,
+          "properties": [
+            {
+              "name": "tileX",
+              "type": "int",
+              "value": 23
+            },
+            {
+              "name": "tileY",
+              "type": "int",
+              "value": 8
+            },
+            {
+              "name": "npcId",
+              "type": "string",
+              "value": "trial_envoy"
+            },
+            {
+              "name": "npcName",
+              "type": "string",
+              "value": "试炼使者"
+            },
+            {
+              "name": "role",
+              "type": "string",
+              "value": "dungeon"
+            }
+          ],
+          "rotation": 0,
+          "type": "",
+          "visible": true,
+          "width": 0,
+          "x": 736,
+          "y": 256
         }
       ],
       "opacity": 1,
@@ -5281,7 +5320,7 @@
     }
   ],
   "nextlayerid": 9,
-  "nextobjectid": 13,
+  "nextobjectid": 14,
   "orientation": "orthogonal",
   "properties": [
     {

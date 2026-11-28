@@ -9,6 +9,9 @@ import { createMapRuntime, type MapRuntime } from '@web-legend/map-runtime';
  */
 export const MAP_INSTANCE_ID = '1' as const;
 
+/** Colyseus room type for on-demand dungeon instances (ADR-051). */
+export const DUNGEON_ROOM_NAME = 'dungeon_instance' as const;
+
 export type MapInstance = {
   instanceId: string;
   mapId: string;
@@ -25,10 +28,16 @@ export function createMapInstance(manifest: MapRuntimeManifest): MapInstance {
   };
 }
 
+/**
+ * Fixed world rooms are created for persistent maps only. Dungeon maps are
+ * instantiated on demand per party and never get a matchmade room (ADR-051).
+ */
 export function createMapInstances(
   manifests: readonly MapRuntimeManifest[] = MAP_MANIFESTS,
 ): MapInstance[] {
-  return manifests.map((manifest) => createMapInstance(manifest));
+  return manifests
+    .filter((manifest) => manifest.kind !== 'dungeon')
+    .map((manifest) => createMapInstance(manifest));
 }
 
 export function findMapInstance(instances: readonly MapInstance[], mapId: string): MapInstance {

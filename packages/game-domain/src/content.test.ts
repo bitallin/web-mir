@@ -44,6 +44,9 @@ describe('phase-4 content catalog', () => {
     const monsters = Object.values(MONSTER_CATALOG);
     expect(monsters.map((monster) => monster.id).sort()).toEqual([
       'alpha_wolf',
+      'altar_guardian',
+      'altar_priest',
+      'altar_warden',
       'ashen_colossus',
       'corrupt_warlock',
       'forest_wolf',

@@ -6,6 +6,7 @@ import {
   type MapNpcPoint,
   type MapNpcRole,
   type MapPortal,
+  type DungeonEntryRules,
   type MapRuntimeManifest,
   type MapTileset,
   type TilePoint,
@@ -76,6 +77,11 @@ function optionalObjectLayer(map: TiledMap, name: string): TiledObjectLayer | un
 
 function mapProperty(map: TiledMap, name: string): unknown {
   return map.properties?.find((property) => property.name === name)?.value;
+}
+
+function mapIntegerProperty(map: TiledMap, name: string): number | undefined {
+  const value = mapProperty(map, name);
+  return typeof value === 'number' && Number.isInteger(value) ? value : undefined;
 }
 
 function objectTile(map: TiledMap, source: string, object: TiledObject): TilePoint {
@@ -165,13 +171,47 @@ function compileSingle(source: MapSource, options: MapCompileOptions): MapRuntim
   if (typeof mapName !== 'string') {
     throw new MapCompileError(source.name, 'map property "name" is required');
   }
-  if (kind !== 'town' && kind !== 'wilds') {
-    throw new MapCompileError(source.name, 'map property "kind" must be "town" or "wilds"');
+  if (kind !== 'town' && kind !== 'wilds' && kind !== 'dungeon') {
+    throw new MapCompileError(
+      source.name,
+      'map property "kind" must be "town", "wilds" or "dungeon"',
+    );
   }
-  // Town is the safe zone and wilds is open PvP for the MVP. The rule is
-  // compiled into the immutable manifest so the server never reads it from a
-  // client or a mutable runtime setting (ADR-021).
+  // Town and dungeons are safe zones; wilds is open PvP for the MVP. The rule
+  // is compiled into the immutable manifest so the server never reads it from
+  // a client or a mutable runtime setting (ADR-021).
   const pvpMode = kind === 'wilds' ? ('open' as const) : ('none' as const);
+
+  let dungeon: DungeonEntryRules | undefined;
+  if (kind === 'dungeon') {
+    const entryMapId = mapProperty(map, 'dungeonEntryMapId');
+    const entryNpcId = mapProperty(map, 'dungeonEntryNpcId');
+    const minLevel = mapIntegerProperty(map, 'dungeonMinLevel');
+    const partyMin = mapIntegerProperty(map, 'dungeonPartyMin');
+    const partyMax = mapIntegerProperty(map, 'dungeonPartyMax');
+    if (
+      typeof entryMapId !== 'string' ||
+      typeof entryNpcId !== 'string' ||
+      minLevel === undefined ||
+      partyMin === undefined ||
+      partyMax === undefined
+    ) {
+      throw new MapCompileError(
+        source.name,
+        'dungeon maps need dungeonEntryMapId, dungeonEntryNpcId, dungeonMinLevel, ' +
+          'dungeonPartyMin and dungeonPartyMax',
+      );
+    }
+    dungeon = {
+      entryMapId,
+      entryNpcId,
+      minLevel,
+      partyMin,
+      partyMax,
+    };
+  } else if (mapProperty(map, 'dungeonEntryNpcId') !== undefined) {
+    throw new MapCompileError(source.name, 'only dungeon maps may declare entry rules');
+  }
 
   const cellCount = map.width * map.height;
   const ground = requiredLayer<TiledTileLayer>(map, source.name, 'ground', 'tilelayer');
@@ -368,6 +408,7 @@ function compileSingle(source: MapSource, options: MapCompileOptions): MapRuntim
     portals,
     npcPoints,
     monsterSpawns,
+    ...(dungeon === undefined ? {} : { dungeon }),
     assetManifestVersion: options.assetManifestVersion,
   };
 
@@ -452,6 +493,27 @@ export function compileMapSet(
         target.layers.collision,
         portal.targetTile,
         `portal "${portal.id}" target`,
+      );
+    }
+  }
+
+  for (const manifest of manifests) {
+    if (manifest.dungeon === undefined) {
+      continue;
+    }
+    const entry = byId.get(manifest.dungeon.entryMapId);
+    if (entry === undefined) {
+      throw new MapCompileError(
+        manifest.mapId,
+        `dungeon entry map "${manifest.dungeon.entryMapId}" does not exist`,
+      );
+    }
+    const npc = entry.npcPoints.find((point) => point.id === manifest.dungeon?.entryNpcId);
+    if (npc === undefined || npc.role !== 'dungeon') {
+      throw new MapCompileError(
+        manifest.mapId,
+        `dungeon entry NPC "${manifest.dungeon.entryNpcId}" is missing or not a dungeon NPC ` +
+          `on "${entry.mapId}"`,
       );
     }
   }

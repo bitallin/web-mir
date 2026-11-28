@@ -266,9 +266,18 @@
         "y": 12
       },
       "role": "guard"
+    },
+    {
+      "id": "trial_envoy",
+      "name": "试炼使者",
+      "tile": {
+        "x": 23,
+        "y": 8
+      },
+      "role": "dungeon"
     }
   ],
   "monsterSpawns": [],
   "assetManifestVersion": "alpha0.2.2",
-  "checksum": "85beb73c54517d0d96af803bfd1016c6555fe473693a59a5bf74f4202d3d1081"
+  "checksum": "05a4d74fa457f60afcbac211f29bfd2364be58eaea3941b44d12135ca4acc55b"
 }

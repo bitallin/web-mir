@@ -15,19 +15,24 @@ export type QuestRouteHop = {
   portal: MapPortal;
 };
 
+/** Quest routing only walks the persistent overworld; instances are entered by NPC. */
+function overworldMaps(maps: readonly MapRuntimeManifest[]): MapRuntimeManifest[] {
+  return maps.filter((map) => map.kind !== 'dungeon');
+}
+
 /** Maps that spawn any of the target monsters. */
 export function mapsWithAnyMonsterSpawn(
   maps: readonly MapRuntimeManifest[],
   monsterIds: ReadonlySet<string>,
 ): string[] {
-  return maps
+  return overworldMaps(maps)
     .filter((map) => map.monsterSpawns.some((spawn) => monsterIds.has(spawn.monsterId)))
     .map((map) => map.mapId);
 }
 
 /** Maps that place the quest giver NPC. */
 export function mapsWithNpc(maps: readonly MapRuntimeManifest[], npcId: string): string[] {
-  return maps
+  return overworldMaps(maps)
     .filter((map) => map.npcPoints.some((npc) => npc.id === npcId))
     .map((map) => map.mapId);
 }

@@ -2,6 +2,7 @@ import {
   CHAT_MESSAGE_MAX_LENGTH,
   CHARACTER_CLASS_CATALOG,
   MONSTER_STATE_LABELS,
+  DUNGEON_ENTRY_RANGE_TILES,
   QUEST_NPC_RANGE_TILES,
   SHOP_MAX_QUANTITY,
   SHOP_RANGE_TILES,
@@ -18,6 +19,7 @@ import {
   type SkillView,
 } from '@web-legend/contracts';
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState, type JSX } from 'react';
+import { findDungeonByEntryNpc } from '@web-legend/contracts/maps';
 
 import { issueGameTicket } from '../api/client';
 import {
@@ -195,6 +197,8 @@ export function GameScreen({ character, onExit }: GameScreenProps) {
   const [shopTab, setShopTab] = useState<'buy' | 'sell'>('buy');
   const [questOpen, setQuestOpen] = useState(false);
   const [questNpcId, setQuestNpcId] = useState<string | null>(null);
+  const [dungeonOpen, setDungeonOpen] = useState(false);
+  const [dungeonNpcId, setDungeonNpcId] = useState<string | null>(null);
   const [tradeGoldDraft, setTradeGoldDraft] = useState('0');
   const requestTicket = useCallback(async () => {
     const response = await issueGameTicket(character.id);
@@ -219,6 +223,8 @@ export function GameScreen({ character, onExit }: GameScreenProps) {
     claimQuest,
     navigateQuest,
     stopQuestNavigation,
+    enterDungeon,
+    leaveDungeon,
     inviteToParty,
     acceptPartyInvite,
     declinePartyInvite,
@@ -359,6 +365,56 @@ export function GameScreen({ character, onExit }: GameScreenProps) {
   };
   const mapBundle = useMemo(() => mapBundleFor(state.mapId), [state.mapId]);
   const pvpEnabled = state.combatProfile?.pvpEnabled ?? mapBundle.manifest.pvpMode === 'open';
+  const inDungeon = mapBundle.manifest.kind === 'dungeon';
+  const dungeonGate = useMemo(
+    () =>
+      dungeonNpcId === null ? null : (findDungeonByEntryNpc(state.mapId, dungeonNpcId) ?? null),
+    [dungeonNpcId, state.mapId],
+  );
+  const dungeonNpc =
+    dungeonNpcId === null
+      ? null
+      : (mapBundle.manifest.npcPoints.find((npc) => npc.id === dungeonNpcId) ?? null);
+  const dungeonRules = dungeonGate?.dungeon ?? null;
+  const dungeonEntry = useMemo(() => {
+    if (dungeonRules === null || dungeonNpc === null) {
+      return null;
+    }
+    const party = state.party;
+    const members = party?.members ?? [];
+    const rows = members.map((member) => {
+      const world = state.players.find((player) => player.playerId === member.playerId);
+      const tile = world === undefined ? null : tileOf(world);
+      const distance =
+        tile === null
+          ? Number.POSITIVE_INFINITY
+          : Math.hypot(tile.x - dungeonNpc.tile.x, tile.y - dungeonNpc.tile.y);
+      const reasons: string[] = [];
+      if (!member.connected) {
+        reasons.push('离线');
+      }
+      if (!member.alive) {
+        reasons.push('已倒下');
+      }
+      if (member.level < dungeonRules.minLevel) {
+        reasons.push(`需 ${String(dungeonRules.minLevel)} 级`);
+      }
+      if (distance > DUNGEON_ENTRY_RANGE_TILES) {
+        reasons.push('不在大门附近');
+      }
+      return { member, ready: reasons.length === 0, reasons };
+    });
+    const sizeOk =
+      members.length >= dungeonRules.partyMin && members.length <= dungeonRules.partyMax;
+    const isLeader = party !== null && party.leaderId === state.selfId;
+    return {
+      rows,
+      sizeOk,
+      isLeader,
+      hasParty: party !== null,
+      canEnter: isLeader && sizeOk && rows.every((row) => row.ready),
+    };
+  }, [dungeonNpc, dungeonRules, state.party, state.players, state.selfId]);
   const shopCatalog = state.shopCatalog;
   const nearbyMerchant = useMemo(() => {
     if (shopCatalog === null || self === undefined) {
@@ -451,6 +507,7 @@ export function GameScreen({ character, onExit }: GameScreenProps) {
     setBagOpen(false);
     setFriendsOpen(false);
     setGuildOpen(false);
+    setDungeonOpen(false);
   };
   const reviveSeconds =
     state.reviveAt === null ? null : Math.max(0, Math.ceil((state.reviveAt - now) / 1_000));
@@ -749,11 +806,27 @@ export function GameScreen({ character, onExit }: GameScreenProps) {
     setBagOpen(false);
   }, [state.questRequest]);
 
+  useEffect(() => {
+    const request = state.dungeonRequest;
+    if (request === null) {
+      return;
+    }
+    setDungeonNpcId(request.npcId);
+    setDungeonOpen(true);
+    setShopOpen(false);
+    setQuestOpen(false);
+    setBagOpen(false);
+    setFriendsOpen(false);
+    setGuildOpen(false);
+  }, [state.dungeonRequest]);
+
   // The dock follows the map's own quest givers; a stale panel from the
   // previous map must not cover the destination's combat view.
   useEffect(() => {
     setQuestOpen(false);
     setQuestNpcId(null);
+    setDungeonOpen(false);
+    setDungeonNpcId(null);
   }, [state.mapId]);
 
   const buyOffer = useCallback(
@@ -831,6 +904,7 @@ export function GameScreen({ character, onExit }: GameScreenProps) {
                     setQuestOpen(false);
                     setFriendsOpen(false);
                     setGuildOpen(false);
+                    setDungeonOpen(false);
                   }
                 }}
               >
@@ -847,6 +921,18 @@ export function GameScreen({ character, onExit }: GameScreenProps) {
               >
                 角色 C
               </button>
+              {inDungeon ? (
+                <button
+                  type="button"
+                  className="bag-toggle dungeon-leave"
+                  data-testid="dungeon-leave"
+                  onClick={() => {
+                    leaveDungeon();
+                  }}
+                >
+                  离开副本
+                </button>
+              ) : null}
               <button
                 type="button"
                 className="bag-toggle"
@@ -1253,6 +1339,11 @@ export function GameScreen({ character, onExit }: GameScreenProps) {
             <span data-testid="map-name" data-map-id={state.mapId}>
               {mapName}
             </span>
+            {inDungeon ? (
+              <span className="dungeon-badge" data-testid="dungeon-badge">
+                副本
+              </span>
+            ) : null}
             {(state.status === 'failed' || state.status === 'disconnected') && (
               <button type="button" className="rejoin" onClick={rejoin}>
                 重新加入
@@ -2128,6 +2219,86 @@ export function GameScreen({ character, onExit }: GameScreenProps) {
             </ul>
           )}
           <p className="shop-hint">交易由服务器结算：金币与背包同时更新，刷新或重登不会丢失。</p>
+        </aside>
+      ) : null}
+
+      {dungeonOpen && dungeonGate !== null && dungeonRules !== null ? (
+        <aside className="hud dungeon-panel" data-testid="dungeon-panel" aria-label="副本">
+          <div className="panel-heading">
+            <h2>{dungeonGate.name}</h2>
+            <button
+              type="button"
+              className="panel-close"
+              data-testid="dungeon-close"
+              onClick={() => {
+                setDungeonOpen(false);
+              }}
+            >
+              关闭
+            </button>
+          </div>
+          <p className="dungeon-requirements" data-testid="dungeon-requirements">
+            等级 ≥ {dungeonRules.minLevel} · 队伍 {dungeonRules.partyMin}–{dungeonRules.partyMax} 人
+            · 所有队员须站在试炼使者附近
+          </p>
+          {dungeonEntry === null || !dungeonEntry.hasParty ? (
+            <p className="dungeon-hint" data-testid="dungeon-no-party">
+              需要先组队，并由队长开启副本。
+            </p>
+          ) : (
+            <>
+              <ul className="dungeon-members" data-testid="dungeon-members">
+                {dungeonEntry.rows.map((row) => (
+                  <li
+                    key={row.member.playerId}
+                    className="dungeon-member"
+                    data-testid="dungeon-member"
+                    data-name={row.member.displayName}
+                    data-ready={row.ready}
+                  >
+                    <span className="dungeon-member-name">
+                      {row.member.displayName}
+                      {row.member.leader ? ' · 队长' : ''}
+                    </span>
+                    <span className="dungeon-member-level">Lv.{row.member.level}</span>
+                    <span className="dungeon-member-state">
+                      {row.ready ? '就位' : row.reasons.join('、')}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+              <p
+                className="dungeon-party-size"
+                data-testid="dungeon-party-size"
+                data-ok={dungeonEntry.sizeOk}
+              >
+                队伍 {dungeonEntry.rows.length}/{dungeonRules.partyMax} 人
+              </p>
+              <button
+                type="button"
+                className="dungeon-enter"
+                data-testid="dungeon-enter"
+                disabled={!dungeonEntry.canEnter || dungeonNpcId === null}
+                onClick={() => {
+                  if (dungeonNpcId !== null) {
+                    enterDungeon(dungeonNpcId);
+                  }
+                }}
+              >
+                进入副本
+              </button>
+              {!dungeonEntry.isLeader ? (
+                <p className="dungeon-hint" data-testid="dungeon-not-leader">
+                  只有队长可以开启副本。
+                </p>
+              ) : null}
+              {dungeonEntry.isLeader && !dungeonEntry.canEnter ? (
+                <p className="dungeon-hint" data-testid="dungeon-not-ready">
+                  所有队员必须在线、存活、达到等级并站在大门附近。
+                </p>
+              ) : null}
+            </>
+          )}
         </aside>
       ) : null}
 

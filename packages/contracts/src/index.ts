@@ -584,10 +584,13 @@ export type {
 } from './admin';
 
 export {
+  ASHEN_ALTAR_MAP_ID,
+  DUNGEON_ENTRY_RANGE_TILES,
   MAP_NPC_ROLES,
   MAP_RUNTIME_SCHEMA_VERSION,
   STARTER_TOWN_MAP_ID,
   STARTER_WILDS_MAP_ID,
+  dungeonEntryRulesSchema,
   isMapPointInside,
   isMapTileWalkable,
   isPvpEnabled,
@@ -602,6 +605,7 @@ export {
   worldRoomNameFor,
 } from './mapRuntime';
 export type {
+  DungeonEntryRules,
   MapMonsterSpawn,
   MapNpcPoint,
   MapNpcRole,
@@ -610,3 +614,6 @@ export type {
   MapRuntimeManifest,
   MapTileset,
 } from './mapRuntime';
+
+export { dungeonEnterCommandSchema, dungeonLeaveCommandSchema } from './dungeon';
+export type { DungeonEnterCommand, DungeonLeaveCommand } from './dungeon';

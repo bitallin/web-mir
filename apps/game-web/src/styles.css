@@ -3282,3 +3282,115 @@ body {
     width: auto;
   }
 }
+
+/* Instanced dungeon (ADR-051): entry panel docks right; the badge sits next to
+   the map name and the leave action lives in the player card. */
+.dungeon-badge {
+  padding: 1px 6px;
+  border: 1px solid rgba(201, 162, 39, 0.55);
+  border-radius: 3px;
+  color: var(--gold);
+  font-family: var(--mono);
+  font-size: 10px;
+  letter-spacing: 0.08em;
+}
+
+.player-actions .dungeon-leave {
+  border-color: rgba(201, 162, 39, 0.55);
+}
+
+.dungeon-panel {
+  right: 40px;
+  top: 132px;
+  z-index: 4;
+  width: 360px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding-bottom: 12px;
+  border: 1px solid #2b323a;
+  background: var(--ink-raised);
+  backdrop-filter: blur(8px);
+  pointer-events: auto;
+}
+
+.dungeon-panel .panel-heading {
+  gap: 10px;
+}
+
+.dungeon-requirements,
+.dungeon-hint,
+.dungeon-party-size {
+  margin: 0;
+  padding: 0 14px;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.dungeon-members {
+  margin: 0;
+  padding: 0 14px;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.dungeon-member {
+  display: grid;
+  grid-template-columns: 1fr auto auto;
+  gap: 8px;
+  align-items: baseline;
+  padding: 6px 8px;
+  border: 1px solid #2a3138;
+  font-size: 12px;
+}
+
+.dungeon-member[data-ready='false'] {
+  border-color: rgba(190, 90, 70, 0.5);
+}
+
+.dungeon-member-level {
+  color: var(--muted);
+  font-family: var(--mono);
+  font-size: 11px;
+}
+
+.dungeon-member-state {
+  color: var(--gold);
+  font-size: 11px;
+}
+
+.dungeon-member[data-ready='false'] .dungeon-member-state {
+  color: #d08a76;
+}
+
+.dungeon-enter {
+  margin: 0 14px;
+  padding: 8px 12px;
+  border: 1px solid var(--gold-dim);
+  background: rgba(201, 162, 39, 0.12);
+  color: var(--gold);
+  font-family: var(--mono);
+  font-size: 12px;
+  letter-spacing: 0.08em;
+  cursor: pointer;
+}
+
+.dungeon-enter:disabled {
+  border-color: #333a42;
+  background: transparent;
+  color: var(--muted);
+  cursor: not-allowed;
+}
+
+@media (max-width: 860px) {
+  .dungeon-panel {
+    right: 12px;
+    left: 12px;
+    top: auto;
+    bottom: 300px;
+    width: auto;
+  }
+}

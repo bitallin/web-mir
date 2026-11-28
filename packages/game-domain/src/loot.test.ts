@@ -18,6 +18,9 @@ describe('loot tables', () => {
   it('defines a table for every monster with valid references', () => {
     expect(Object.keys(MONSTER_LOOT_TABLES).sort()).toEqual([
       'alpha_wolf',
+      'altar_guardian',
+      'altar_priest',
+      'altar_warden',
       'ashen_colossus',
       'corrupt_warlock',
       'forest_wolf',

@@ -1,4 +1,10 @@
-import { QUEST_NPC_RANGE_TILES, SHOP_RANGE_TILES, TILE_UNITS } from '@web-legend/contracts';
+import {
+  DUNGEON_ENTRY_RANGE_TILES,
+  QUEST_NPC_RANGE_TILES,
+  SHOP_RANGE_TILES,
+  TILE_UNITS,
+} from '@web-legend/contracts';
+import { findDungeonByEntryNpc } from '@web-legend/contracts/maps';
 import type {
   CharacterView,
   CharacterProgress,
@@ -104,6 +110,8 @@ export type SessionState = {
   questNavigation: QuestNavigation | null;
   /** A nearby quest-giver click; GameScreen opens the quest panel. */
   questRequest: { npcId: string; seq: number } | null;
+  /** A nearby dungeon-gate click; GameScreen opens the instance panel (ADR-051). */
+  dungeonRequest: { npcId: string; seq: number } | null;
   /** Server-owned party roster; null when the player is not in a party. */
   party: PartyView | null;
   /** An unanswered party invitation addressed to the local player. */
@@ -191,6 +199,7 @@ function initialState(character: CharacterView): SessionState {
     quests: [],
     questNavigation: null,
     questRequest: null,
+    dungeonRequest: null,
     party: null,
     partyInvite: null,
     friends: null,
@@ -391,6 +400,7 @@ class WorldSession {
   private shopCatalog: ShopCatalog | null = null;
   private shopRequestSequence = 0;
   private questRequestSequence = 0;
+  private dungeonRequestSequence = 0;
   /** Client-side intent re-issued after a map transfer or a reconnect. */
   private autoQuest: { questId: string; purpose: 'hunt' | 'return' | 'accept' } | null = null;
   private autoQuestSentMapId: string | null = null;
@@ -639,8 +649,8 @@ class WorldSession {
             return next;
           });
         },
-        onTransfer: (mapId) => {
-          this.handleTransfer(mapId);
+        onTransfer: (mapId, roomId) => {
+          this.handleTransfer(mapId, roomId);
         },
         onLatency: (latencyMs) => {
           this.updateState((previous) => ({ ...previous, latencyMs }));
@@ -1201,6 +1211,28 @@ class WorldSession {
       return;
     }
 
+    const dungeon = findDungeonByEntryNpc(this.mapId, npcId);
+    if (dungeon !== undefined) {
+      const npc = mapBundleFor(this.mapId).manifest.npcPoints.find((entry) => entry.id === npcId);
+      if (npc === undefined) {
+        return;
+      }
+      const distance = Math.hypot(
+        self.x / TILE_UNITS - npc.tile.x,
+        self.y / TILE_UNITS - npc.tile.y,
+      );
+      if (distance > DUNGEON_ENTRY_RANGE_TILES) {
+        this.pushNotice('warning', `走近${npc.name}后再开启副本`);
+        return;
+      }
+      this.dungeonRequestSequence += 1;
+      this.updateState((previous) => ({
+        ...previous,
+        dungeonRequest: { npcId, seq: this.dungeonRequestSequence },
+      }));
+      return;
+    }
+
     const quest = this.quests.find((entry) => entry.giverNpcId === npcId);
     if (quest === undefined) {
       return;
@@ -1219,6 +1251,26 @@ class WorldSession {
       ...previous,
       questRequest: { npcId, seq: this.questRequestSequence },
     }));
+  }
+
+  /** Opens an instance through the leader's party; the server owns the checks. */
+  enterDungeon(npcId: string): boolean {
+    const sent = this.client?.sendDungeonEnter(npcId) ?? false;
+    if (sent) {
+      this.commandCount += 1;
+      this.updateState((previous) => ({ ...previous, commandCount: this.commandCount }));
+    }
+    return sent;
+  }
+
+  /** Returns from an instance to its entrance. */
+  leaveDungeon(): boolean {
+    const sent = this.client?.sendDungeonLeave() ?? false;
+    if (sent) {
+      this.commandCount += 1;
+      this.updateState((previous) => ({ ...previous, commandCount: this.commandCount }));
+    }
+    return sent;
   }
 
   /** Asks the server to accept a quest at its giver; the server re-checks range. */
@@ -1857,7 +1909,7 @@ class WorldSession {
     }
   }
 
-  private handleTransfer(mapId: string): void {
+  private handleTransfer(mapId: string, roomId?: string): void {
     this.shopCatalog = null;
     this.quests = [];
     this.party = null;
@@ -1913,6 +1965,7 @@ class WorldSession {
               serverTime: Date.now(),
             },
       questRequest: null,
+      dungeonRequest: null,
       partyInvite: null,
       trade: null,
       tradeInvite: null,
@@ -1923,7 +1976,7 @@ class WorldSession {
     }));
     this.switchMap(mapId);
     if (this.client !== null) {
-      void this.client.transferTo(mapId);
+      void this.client.transferTo(mapId, roomId);
     }
   }
 
@@ -1990,6 +2043,8 @@ class WorldSession {
       questMarkerScreenPoint: (questId) => this.bridge.questMarkerScreenPoint(questId),
       partyMarkerIds: () => this.bridge.partyMarkerIds(),
       interactNpc: (npcId) => this.interactNpc(npcId),
+      enterDungeon: (npcId) => this.enterDungeon(npcId),
+      leaveDungeon: () => this.leaveDungeon(),
       sendChat: (text, channel, targetPlayerId) => this.sendChat(text, channel, targetPlayerId),
       pickupDrop: (dropId) => this.pickup(dropId),
       equipItem: (itemId) => this.equip(itemId),
@@ -2071,6 +2126,8 @@ export type WorldSessionControls = {
   claimQuest: (questId: string) => boolean;
   navigateQuest: (questId: string, purpose: QuestNavigationPurpose) => boolean;
   stopQuestNavigation: () => boolean;
+  enterDungeon: (npcId: string) => boolean;
+  leaveDungeon: () => boolean;
   inviteToParty: (targetPlayerId: string) => boolean;
   acceptPartyInvite: () => boolean;
   declinePartyInvite: () => boolean;
@@ -2305,6 +2362,11 @@ export function useWorldSession(
   const toggleSfx = useCallback(() => {
     sessionRef.current?.toggleSfx();
   }, []);
+  const enterDungeon = useCallback(
+    (npcId: string) => sessionRef.current?.enterDungeon(npcId) ?? false,
+    [],
+  );
+  const leaveDungeon = useCallback(() => sessionRef.current?.leaveDungeon() ?? false, []);
 
   return {
     state,
@@ -2326,6 +2388,8 @@ export function useWorldSession(
     claimQuest,
     navigateQuest,
     stopQuestNavigation,
+    enterDungeon,
+    leaveDungeon,
     inviteToParty,
     acceptPartyInvite,
     declinePartyInvite,

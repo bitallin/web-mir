@@ -153,7 +153,7 @@ export type WorldClientCallbacks = {
   onCombatProfile: (profile: CombatProfile) => void;
   onCombatEvent: (event: CombatEvent) => void;
   onCombatTargetChanged: (state: CombatTargetChanged) => void;
-  onTransfer: (mapId: string) => void;
+  onTransfer: (mapId: string, roomId?: string) => void;
   onLatency: (latencyMs: number) => void;
   onInventory: (snapshot: InventorySnapshot) => void;
   onShopCatalog: (catalog: ShopCatalog) => void;
@@ -552,6 +552,14 @@ export class WorldClient {
     return this.sendSocialCommand(CLIENT_MESSAGES.partyKick, { targetPlayerId });
   }
 
+  sendDungeonEnter(npcId: string): boolean {
+    return this.sendSocialCommand(CLIENT_MESSAGES.dungeonEnter, { npcId });
+  }
+
+  sendDungeonLeave(): boolean {
+    return this.sendSocialCommand(CLIENT_MESSAGES.dungeonLeave, {});
+  }
+
   sendFriendRequest(targetPlayerId: string): boolean {
     return this.sendSocialCommand(CLIENT_MESSAGES.friendRequest, { targetPlayerId });
   }
@@ -683,8 +691,11 @@ export class WorldClient {
     return true;
   }
 
-  /** Follows a server-issued `session.transfer`: leave and join the target map. */
-  async transferTo(mapId: string): Promise<void> {
+  /**
+   * Follows a server-issued `session.transfer`: leave and join the target map,
+   * or the exact dynamic room when the server opened an instance (ADR-051).
+   */
+  async transferTo(mapId: string, roomId?: string): Promise<void> {
     if (this.stopped || this.transferring) {
       return;
     }
@@ -701,7 +712,11 @@ export class WorldClient {
       // opt into a fresh destination instance so its combat never competes
       // with another scenario in the shared wilds room.
       await this.joinFresh(
-        this.options.freshTransfers === true ? { mode: 'create' } : { mode: 'joinOrCreate' },
+        roomId === undefined
+          ? this.options.freshTransfers === true
+            ? { mode: 'create' }
+            : { mode: 'joinOrCreate' }
+          : { mode: 'joinById', roomId },
       );
     } finally {
       this.transferring = false;
@@ -753,7 +768,9 @@ export class WorldClient {
 
       this.options.callbacks.onStatus('connecting', '正在连接世界');
       const joinOptions = { protocolVersion: PROTOCOL_VERSION, ticket };
-      const roomName = worldRoomNameFor(this.mapId);
+      // A dynamic instance is addressed by room id; only matchmade maps derive
+      // their room name from the persisted map id.
+      const roomName = preference.mode === 'joinById' ? '' : worldRoomNameFor(this.mapId);
 
       const joined =
         preference.mode === 'create'
@@ -1076,7 +1093,7 @@ export class WorldClient {
         if (!parsed.success || this.transferring) {
           return;
         }
-        this.options.callbacks.onTransfer(parsed.data.mapId);
+        this.options.callbacks.onTransfer(parsed.data.mapId, parsed.data.roomId);
       }),
     );
 
