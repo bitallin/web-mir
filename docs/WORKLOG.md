@@ -5581,3 +5581,108 @@ pnpm verify:invariants docs/phase-reports/alpha-03/auto-combat/database-invarian
 
 - `e963c7e` `feat(alpha-03): cast class skills from server-owned auto attack`；
   文档 `410354b` `docs(alpha-03): record the auto combat skill rotation slice`。
+
+## 2026-11-28 Alpha 0.3 S8-C：自动战斗喝药
+
+### 目标
+
+S8-B 之后自动循环会按冷却施放职业技能，但生存仍完全依赖手动点药水：战士
+没有治疗技能，法师与道士在长时间自动狩猎中也会被打断，玩家分心就会倒下并
+损失经验；药水作为商店、掉落与任务共同的核心资源，在主要玩法里几乎没有
+消耗场景。本轮让服务端自动攻击循环按内容阈值使用背包药水，并保证任务物品
+与交易报价不会被自动喝掉。
+
+### 实际改动
+
+1. **契约**：`rules.autoCombat.potion = { hpBelowPermille, mpBelowPermille,
+cooldownMs }`（嵌套可选）；`combat.engage` / `combat.autoAttack.start`
+   增加可选 `autoPotion` 偏好；新增 `combat.autoPotion` 命令、
+   `combat.profile.autoPotion` 阈值与私有 `combat.potion` 反馈消息。
+2. **内容**：基线 `potion = { 400, 250, 2000 }`；启用后无匹配药水的发布报错，
+   阈值 ≥ 90% 或间隔 < 0.5 秒警告；新增基线与“无药水”校验用例。
+3. **领域**：新增 `selectAutoPotion` 纯函数——生命优先于法力，选择能覆盖
+   缺失量的最小药水、都不够时选最大；过滤等级不足、空堆叠、收集任务模板与
+   交易报价堆叠；生命危险但没有生命药水时不退回到魔法药。
+4. **服务端**：`updateAutoAttacks` 在存活检查后调用 `maybeAutoPotion`；选择
+   只读已提交背包与固定内容，扣物品通过既有串行资产队列调用
+   `AssetService.use`；队列任务执行时才读取 vitals，提交后只把实际治疗量以
+   加法写回，角色已倒下时不应用；无药水时退避 2 秒并按资源类型每 60 秒
+   提示一次；进行中收集任务模板与交易报价堆叠受保护。
+5. **客户端**：技能坞新增「自动喝药」开关（阈值提示、`localStorage` 记忆、
+   新 Room 重新下发）；`combat.potion` 触发世界内浮动回复与技能坞的最近用药
+   提示；背包与 HP/MP 仍由服务端快照驱动。
+6. **测试**：领域 12、契约 4、内容 1、真实 PostgreSQL + Room 集成 5（低血
+   喝药、关闭开关、任务保留、交易报价保留、法力药）与浏览器 E2E 2（低血
+   喝药、关闭开关）；E2E 夹具新增 `setCharacterHp`。
+7. **文档**：ADR-056、切片报告、状态、日志、债务、执行计划、演进记录与
+   经验同步。
+
+### 命令与结果
+
+```bash
+pnpm verify
+pnpm test:e2e
+LOAD_PLAYERS=50 LOAD_ATTACKERS=10 LOAD_DURATION_MS=120000 \
+  LOAD_OUTPUT=docs/phase-reports/alpha-03/auto-potion/load-50p2a.json \
+  pnpm load:scenario
+pnpm verify:invariants docs/phase-reports/alpha-03/auto-potion/database-invariants.txt
+```
+
+- 格式/格式检查/lint/类型/测试/构建：`pnpm verify` 通过（本容器 Node
+  v24.22.2）。
+- 单元/集成：101 文件、**776 测试**通过（新增 22）。
+- 浏览器 E2E：**62/62 通过（7.3 分钟，2 worker）**；自动喝药 2/2。
+- 内容：`2026.11.28.5` 发布并激活（checksum `ffa5711d…`，新增
+  `rules.autoCombat.potion`）；Game Server 22:52:04 确认刷新。
+- 容量：50 人 × 2 分钟 50/50、接受率 98.8%、192 击杀、0 资产失败；tick
+  p50 1.49ms / p95 **4.15ms** / p99 5.66ms / max 6.67ms、资产事务 p95
+  43.37ms。
+- 资产不变量：7/7 为 0。
+- 开发栈：84–87 于 22:51 重启到本切片代码；Vite 已提供新版
+  `GameScreen`/`useWorldSession`/`worldClient`（含自动喝药 UI 与命令）。
+- 隔离栈真实浏览器：低血角色锁定怪物后出现「金创药 +40」、HP 上升、背包
+  3→2；关闭开关后战斗照常但背包保持 3；截图
+  `docs/phase-reports/alpha-03/auto-potion/`。
+
+### 遇到的问题及解决方法
+
+1. **交易报价中的药水可能被自动喝掉**：交易结算前物品仍在背包里。选择器
+   增加“按物品实例 ID 排除报价堆叠”，同一模板的其他堆叠仍可用；集成测试
+   用真实双人交易 + 自动攻击覆盖。
+2. **提交后的旧 vitals 会覆盖新伤害**：资产队列是异步的，排队期间角色可能
+   受伤甚至倒下。队列任务执行时才读取 vitals，提交后只把实际治疗量以加法
+   写回，并检查角色仍然存活；不会用事务内的旧值覆盖当前 HP/MP。
+3. **生命危险时不应退回到魔法药**：原选择顺序在“低血但无生命药水”时会继续
+   尝试法力药。改为生命保护优先：生命触发但无可用生命药水时本次不消耗任何
+   药水，并提示补给。
+4. **集成测试等待 `joinById` 的 profile 超时**：`joinById` 的 profile 可能在
+   promise resolve 前到达，监听器注册太晚。改为等待 replicated state 中出现
+   该玩家，再发送交易命令。
+5. **全量 E2E 后格式化**：先跑完全量 E2E 再统一格式化与复核，避免在浏览器
+   运行时改写源码；格式化后重新跑类型、lint 与全量测试。
+6. **开发栈的完整浏览器验证**：直接指向开发库的临时 Playwright 运行被权限
+   分类器拒绝（会写共享开发库），因此低血喝药的完整真实浏览器流程在隔离
+   E2E 栈验证；开发栈通过内容激活日志与已提供的新版前端模块确认。
+
+### 尚未解决
+
+- 阈值（生命 40%、法力 25%、间隔 2 秒）与药水消耗仍是首版估算，需要三职业
+  试玩校准；药水消耗未纳入经济门禁（TD-ECO-12/13）。
+- 玩家偏好只存在浏览器与当前会话，换设备不继承（TD-CLI-28）；技能级开关
+  仍未实现（TD-CLI-27 剩余）。
+- 提交前角色倒下的极窄窗口内，药水可能已消耗但不产生治疗（ADR-056 已记录）。
+- 远端 CI 首次 verify/e2e；5 人试玩与 30 天留存。
+
+### 下一步计划
+
+1. 三职业试玩自动战斗，记录药水/法力消耗、死亡次数与击杀节奏，校准
+   `rules.autoCombat` 与 `potion`。
+2. 优先评估 Alpha 0.3 验收项“断线可重连回副本”（TD-SRV-20）；其余候选为
+   行会/交易迭代、强化经济与铁匠 NPC。
+3. 新增任何消耗型自动化时复用“保护区 + 提交后增量合并 + 显式开关”的模式
+   （EL-057）。
+
+### 提交
+
+- `4525d35` `feat(alpha-03): let auto combat drink owned potions`；文档随本条
+  记录提交。

@@ -890,6 +890,41 @@ ADR-049、`packages/game-application/test/guildService.integration.test.ts`、
 - 不新增消息类型，客户端冷却条/动画/日志继续由既有战斗事件驱动，避免两套
   技能状态。
 
+## 0.34 Alpha 0.3 S8-C 自动战斗喝药复核（2026-11-28）
+
+证据见 `docs/phase-reports/alpha-03/ALPHA_03_AUTO_POTION_REPORT.md`、
+`docs/ADR/ADR-056-server-owned-auto-potion.md`、
+`packages/game-domain/src/autoPotion.test.ts` 与
+`apps/game-server/test/combat.integration.test.ts`。
+
+### 已关闭 / 调整
+
+| 编号      | 内容                           | 结果                                                             |
+| --------- | ------------------------------ | ---------------------------------------------------------------- |
+| TD-CLI-19 | 自动战斗只使用普通攻击         | 全部关闭：技能循环（ADR-055）与药水使用（ADR-056）均已交付       |
+| TD-CLI-27 | 无玩家级自动技能开关或药水策略 | 部分关闭：新增玩家级「自动喝药」开关与协议命令；技能级开关仍开放 |
+
+### 新增
+
+| 编号      | 内容                                  | 等级 | 说明                                                                                 |
+| --------- | ------------------------------------- | ---- | ------------------------------------------------------------------------------------ |
+| TD-CLI-28 | 自动喝药偏好只存在浏览器与会话        | P3   | `localStorage` + 会话内标志；换设备或换浏览器不会继承，服务端也不持久化偏好          |
+| TD-ECO-13 | 药水消耗未纳入经济门禁与产出/消耗曲线 | P3   | 自动喝药让药水成为持续需求，但没有统计每角色每小时药水消耗、金币支出与掉落补给的平衡 |
+
+### 说明
+
+- 选择逻辑是 `selectAutoPotion` 纯函数，使用 Room 已提交的背包快照与固定
+  Release 的物品定义；新增药水种类或治疗规则时优先扩展该函数与测试。
+- 自动喝药必须继续走 `AssetService.use`（行锁、幂等命令、同事务扣物品与
+  写 vitals）；不要为“更快”改成内存扣减。
+- 事务提交后只把“实际治疗量”以加法写回模拟世界，且角色已倒下时不应用；
+  提交前已消耗但未生效的极窄窗口记录为已知行为。
+- 进行中收集任务的目标模板由 `autoPotionExcludedTemplates` 保护；新增
+  “背包资源被自动化消耗”的功能（箭矢、修理、食物）应复用同样的保护区
+  思路，见 EL-057。
+- `autoPotion` 阈值与间隔仍是首版估算，和技能阈值一起纳入 TD-ECO-12 的
+  试玩校准。
+
 ## 1. 服务端与实时网络
 
 ### TD-SRV-01（P1）Room 成为超大万能类
@@ -1476,14 +1511,17 @@ ADR-049、`packages/game-application/test/guildService.integration.test.ts`、
   数据库 + 租约）；当前不做。
 - 工作量：M（与实例路由一起评估）。
 
-### TD-CLI-19（P3）自动战斗只使用普通攻击
+### TD-CLI-19（已关闭，2026-11-28）自动战斗只使用普通攻击
 
-- 证据：`WorldMapRoom.startQuestAutoAttack` 只复用 `combat.basicAttack`；自动
+- 原证据：`WorldMapRoom.startQuestAutoAttack` 只复用 `combat.basicAttack`；自动
   导航不会释放职业技能、喝药或切换目标策略（ADR-039）。
-- 影响：法师/道士的长处在一键流程中体现较弱；玩家想用技能仍需手动接管。
-- 建议：按职业与情境配置技能优先级与药水阈值，仍由服务端执行；先做试玩反馈
-  与内容化配置，不引入脚本。
-- 工作量：M。
+- 处置（ADR-055）：服务端自动循环按内容阈值施放治疗/护盾/DoT/伤害技能，
+  与普攻共用攻击节拍。
+- 处置（ADR-056）：服务端自动循环按内容阈值使用背包药水，带冷却、任务物品
+  保护与玩家级开关；扣物品仍走资产事务与幂等命令。
+- 证据：`packages/game-domain/src/autoCombat.ts`、`autoPotion.ts`、
+  `apps/game-server/test/combat.integration.test.ts`、
+  `tests/e2e/autoCombat.spec.ts`、`tests/e2e/autoPotion.spec.ts`。
 
 ### TD-CLI-20（P3）任务面板只有状态分组，没有搜索/筛选
 
