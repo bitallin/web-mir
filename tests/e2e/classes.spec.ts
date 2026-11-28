@@ -148,7 +148,9 @@ test('a warrior swings the basic attack clip at a slime', async ({ browser }) =>
   await expect(self).toHaveAttribute('data-tile-y', String(SLIME_TILE.y - 1));
   await hideHud(page);
 
-  await page.evaluate((monsterId) => window.__webLegendDebug?.attackMonster(monsterId), SLIME_ID);
+  // A single basic swing, not engage: auto-combat now casts the release's
+  // class skills, and this test is about the basic attack clip (ADR-055).
+  await page.evaluate((monsterId) => window.__webLegendDebug?.basicAttack(monsterId), SLIME_ID);
   await expect
     .poll(async () => (await appearance(page))?.clip, {
       timeout: 10_000,

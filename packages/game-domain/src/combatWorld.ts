@@ -11,6 +11,7 @@ import {
   type TilePoint,
 } from '@web-legend/contracts';
 
+import { selectAutoCombatAction } from './autoCombat';
 import {
   BASIC_ATTACK_MODIFIER,
   combatStatsAsOffense,
@@ -616,6 +617,56 @@ export class CombatWorld {
     ];
     this.resolvePlayerAttack(player, target, BASIC_ATTACK_MODIFIER, events);
     return { accepted: true, events };
+  }
+
+  /**
+   * One action of the server-owned auto-attack loop: cast the class skill the
+   * release's `rules.autoCombat` policy selects, otherwise swing. The browser
+   * still only locks a target; movement range and every cooldown stay
+   * authoritative here (ADR-055).
+   */
+  autoAttackStep(playerId: string, targetId: string): CombatCommandResult {
+    const player = this.players.get(playerId);
+    if (player === undefined) {
+      return reject('INVALID_SESSION');
+    }
+    if (!player.alive) {
+      return reject('PLAYER_DEAD');
+    }
+    const target = this.monsters.get(targetId) ?? this.players.get(targetId);
+    if (target === undefined) {
+      return reject('INVALID_TARGET');
+    }
+
+    const action = selectAutoCombatAction(
+      {
+        classId: player.classId,
+        level: player.level,
+        hp: player.hp,
+        maxHp: player.maxHp,
+        mp: player.mp,
+        maxMp: player.maxMp,
+        shieldActive: player.shield !== null,
+        cooldowns: player.cooldowns,
+        now: this.now,
+        targetDistanceTiles: distanceInTiles(player, target),
+        activeTargetDots: new Set(target.dots.keys()),
+      },
+      this.skills,
+      this.content.rules?.autoCombat,
+    );
+    if (action.kind === 'basic') {
+      return this.basicAttack(playerId, targetId);
+    }
+
+    const skillTargetId = action.target === 'self' ? playerId : targetId;
+    const cast = this.castSkill(playerId, action.skill.id, skillTargetId);
+    if (cast.accepted) {
+      return cast;
+    }
+    // The target can die or step out between selection and cast; a swing keeps
+    // the loop productive and surfaces the usual rejection if it also fails.
+    return this.basicAttack(playerId, targetId);
   }
 
   castSkill(playerId: string, skillId: string, targetId: string): CombatCommandResult {

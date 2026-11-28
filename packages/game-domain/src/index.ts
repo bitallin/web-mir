@@ -1,3 +1,6 @@
+export { selectAutoCombatAction } from './autoCombat';
+export type { AutoCombatAction, AutoCombatSituation } from './autoCombat';
+
 export { BASIC_ATTACK_MODIFIER, combatStatsAsOffense, distanceInTiles, rollAttack } from './combat';
 export type { AttackModifier, AttackRoll, DefenseStats, OffenseStats, Rng } from './combat';
 

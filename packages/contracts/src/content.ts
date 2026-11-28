@@ -382,6 +382,26 @@ export const enhancementRuleSchema = z
 
 export type EnhancementRule = z.infer<typeof enhancementRuleSchema>;
 
+/**
+ * Server-owned skill rotation during auto attack (ADR-055). The room already
+ * decides when a locked target is in range; these thresholds only decide which
+ * known class skill the same server-side loop casts instead of a basic swing.
+ * Absent for releases published before the feature, which keep basic attacks
+ * only and therefore their checksum.
+ */
+export const autoCombatRuleSchema = z
+  .object({
+    /** Cast a heal skill on self below this share of max HP, in per-mille. */
+    healBelowPermille: z.number().int().min(0).max(1_000),
+    /** Cast a shield skill on self below this share of max HP, in per-mille. */
+    shieldBelowPermille: z.number().int().min(0).max(1_000),
+    /** Keep at least this share of max MP free when casting offensive skills. */
+    mpReservePermille: z.number().int().min(0).max(1_000),
+  })
+  .strict();
+
+export type AutoCombatRule = z.infer<typeof autoCombatRuleSchema>;
+
 export const rulesContentSchema = z
   .object({
     deathPenalty: deathPenaltyRuleSchema.optional(),
@@ -390,6 +410,7 @@ export const rulesContentSchema = z
     loot: lootRuleSchema.optional(),
     dungeon: dungeonRuleSchema.optional(),
     enhancement: enhancementRuleSchema.optional(),
+    autoCombat: autoCombatRuleSchema.optional(),
   })
   .strict();
 

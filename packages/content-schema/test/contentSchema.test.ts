@@ -276,6 +276,14 @@ describe('content validation', () => {
     expect(BASE_CONTENT_BUNDLE.rules?.dailyReset).toEqual({ hour: 5, utcOffsetMinutes: 480 });
   });
 
+  it('ships auto-combat thresholds for the server-owned skill rotation', () => {
+    expect(BASE_CONTENT_BUNDLE.rules?.autoCombat).toEqual({
+      healBelowPermille: 600,
+      shieldBelowPermille: 800,
+      mpReservePermille: 100,
+    });
+  });
+
   it('ships loot pickup tuning and contested boss drops', () => {
     expect(BASE_CONTENT_BUNDLE.rules?.loot).toEqual({
       autoPickupRangeTiles: 3,

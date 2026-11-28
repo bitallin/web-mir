@@ -1851,7 +1851,18 @@ export function GameScreen({ character, onExit }: GameScreenProps) {
         <section className="skill-bar">
           <div className="panel-heading">
             <h2>技能</h2>
-            <span>点击怪物攻击 · 快捷键</span>
+            <span className="skill-hint">
+              {state.combatProfile?.autoCombat === true ? (
+                <em
+                  className="auto-combat-badge"
+                  data-testid="auto-combat-badge"
+                  title="锁定目标后，服务端会按冷却自动释放技能"
+                >
+                  自动施法
+                </em>
+              ) : null}
+              点击怪物攻击 · 快捷键
+            </span>
           </div>
           <div className="skill-list">
             {skills.map((skill, index) => {

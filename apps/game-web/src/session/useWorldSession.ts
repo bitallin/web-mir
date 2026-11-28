@@ -332,7 +332,11 @@ function combatLogFor(
     }
     case 'miss':
       if (event.sourceId === characterId) {
-        return entry(`你的攻击被 ${name(event.targetId)} 闪避`, 'self');
+        const skill = skillLabel(event.skillId);
+        return entry(
+          `${skill.length > 0 ? skill : '你的攻击'}被 ${name(event.targetId)} 闪避`,
+          'self',
+        );
       }
       if (event.targetId === characterId) {
         return entry(`你闪避了 ${name(event.sourceId)} 的攻击`, tone(event.sourceId));
@@ -1086,6 +1090,14 @@ class WorldSession {
       }
     }
     return sent;
+  }
+
+  /**
+   * Test-only: one direct basic swing, bypassing the server-owned auto loop.
+   * The animation E2E uses it so auto-cast skills cannot reclassify the clip.
+   */
+  basicAttack(targetId: string): boolean {
+    return this.client?.sendBasicAttack(targetId) ?? false;
   }
 
   stopAutoAttack(): boolean {
@@ -2077,6 +2089,7 @@ class WorldSession {
         return true;
       },
       attackMonster: (monsterId) => this.attack(monsterId),
+      basicAttack: (monsterId) => this.basicAttack(monsterId),
       attackPlayer: (playerId) => {
         this.selectTarget(playerId);
         return this.attack(playerId);

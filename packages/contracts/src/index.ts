@@ -236,6 +236,7 @@ export {
   CONTENT_SCHEMA_VERSION,
   CONTENT_SECTION_LABELS,
   CONTENT_SECTIONS,
+  autoCombatRuleSchema,
   classContentSchema,
   contentBundleSchema,
   contentIdSchema,
@@ -272,6 +273,7 @@ export {
   withContentSection,
 } from './content';
 export type {
+  AutoCombatRule,
   ClassContent,
   ContentBundle,
   ContentSection,

@@ -6,6 +6,7 @@ import {
 } from '@web-legend/contracts';
 import { createSeededRng } from '@web-legend/testkit';
 
+import type { Rng } from './combat';
 import { CombatWorld, type CombatGrid, type CombatWorldOptions } from './combatWorld';
 
 export function center(tile: TilePoint): { x: number; y: number } {
@@ -93,6 +94,8 @@ export const DEFAULT_SLIME_SPAWN: MapMonsterSpawn = {
 export type TestWorldOptions = {
   spawns?: readonly MapMonsterSpawn[];
   seed?: number | string;
+  /** Overrides the seeded RNG, for tests that must force a miss. */
+  rng?: Rng;
   grid?: CombatGrid;
   playerRespawnTile?: TilePoint;
   pvpEnabled?: boolean;
@@ -107,7 +110,7 @@ export function createTestWorld(options: TestWorldOptions = {}): CombatWorld {
     spawns: options.spawns ?? [DEFAULT_SLIME_SPAWN],
     grid: options.grid ?? createFlatGrid(),
     pathfinder: bfsPath,
-    rng: createSeededRng(options.seed ?? 'phase4-test'),
+    rng: options.rng ?? createSeededRng(options.seed ?? 'phase4-test'),
     playerRespawnTile: options.playerRespawnTile ?? { x: 1, y: 1 },
     pvpEnabled: options.pvpEnabled ?? false,
     monsterRespawnMs: options.monsterRespawnMs ?? 500,

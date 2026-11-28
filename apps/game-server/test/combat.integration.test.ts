@@ -243,6 +243,7 @@ describe.runIf(databaseUrl !== undefined)('world_map combat', () => {
     expect(profile.attack).toBe(12);
     expect(profile.skills.map((skill) => skill.id)).toEqual(['warrior_heavy_strike']);
     expect(profile.skills[0]?.cooldownRemainingMs).toBe(0);
+    expect(profile.autoCombat).toBe(true);
 
     await waitUntil(() => monsterState(room, SLIME) !== undefined, 5_000, 'slime visible');
     const slime = monsterState(room, SLIME);
@@ -704,6 +705,42 @@ describe.runIf(databaseUrl !== undefined)('world_map combat', () => {
     // Auto swings are server-generated: the client never learns a COOLDOWN
     // rejection from them and never has to repeat an attack command.
     expect(rejections.filter((rejection) => rejection.code === 'COOLDOWN')).toHaveLength(0);
+  });
+
+  it('casts class skills from the server-owned auto-attack loop (ADR-055)', async () => {
+    const actor = await wildsActor({ classId: 'mage' });
+    const room = await createWorld(actor.ticket);
+    const events = collectCombatEvents(room);
+    const profile = await waitForMessage<CombatProfile>(room, 'combat.profile', (payload) =>
+      combatProfileSchema.parse(payload),
+    );
+    expect(profile.autoCombat).toBe(true);
+    expect(profile.skills.map((skill) => skill.id)).toContain('mage_fireball');
+    await waitUntil(() => monsterState(room, SLIME) !== undefined, 5_000, 'slime visible');
+
+    room.send('combat.engage', {
+      protocolVersion: PROTOCOL_VERSION,
+      commandId: randomUUID(),
+      clientSequence: 0,
+      targetId: SLIME,
+    });
+
+    await waitUntil(
+      () =>
+        events.some(
+          (event) =>
+            event.kind === 'attack' &&
+            event.sourceId === actor.character.id &&
+            event.skillId === 'mage_fireball',
+        ),
+      10_000,
+      'auto-cast fireball',
+    );
+    await waitUntil(
+      () => monsterState(room, SLIME)?.state === MONSTER_STATE_CODES.dead,
+      15_000,
+      'slime defeated by auto-cast',
+    );
   });
 
   it('runs independent auto-attack loops for two players at once', async () => {

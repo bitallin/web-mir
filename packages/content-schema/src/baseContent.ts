@@ -1511,6 +1511,11 @@ const RAW_BASE_CONTENT = {
         { gold: 1_800, materials: 8 },
       ],
     },
+    autoCombat: {
+      healBelowPermille: 600,
+      shieldBelowPermille: 800,
+      mpReservePermille: 100,
+    },
   },
   quests: {
     quest_slime_cleanup: {

@@ -212,6 +212,11 @@ export const combatProfileSchema = z
     maxMp: z.number().int().nonnegative(),
     /** Remaining shield absorb points; absent means no active shield. */
     shield: z.number().int().nonnegative().optional(),
+    /**
+     * True when the room's release lets the server-side auto-attack loop cast
+     * class skills; the browser only mirrors it in the skill dock (ADR-055).
+     */
+    autoCombat: z.boolean().optional(),
     skills: z.array(skillViewSchema).max(8),
   })
   .strict();
@@ -264,6 +269,8 @@ const missEventSchema = z
     sourceType: combatEntityTypeSchema,
     targetId: z.string().min(1).max(64),
     targetType: combatEntityTypeSchema,
+    /** Skill that missed; absent for basic attacks. */
+    skillId: skillIdSchema.optional(),
   })
   .strict();
 

@@ -41,6 +41,8 @@ declare global {
       /** Test-only input hook: submits the same intent a ground click sends. */
       moveToTile: (tileX: number, tileY: number) => boolean;
       attackMonster: (monsterId: string) => boolean;
+      /** One direct basic swing, bypassing auto-cast (animation tests). */
+      basicAttack: (monsterId: string) => boolean;
       attackPlayer: (playerId: string) => boolean;
       stopAutoAttack: () => boolean;
       startAutoAttack: () => boolean;

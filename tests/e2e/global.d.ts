@@ -13,6 +13,7 @@ declare global {
       currentMapId: () => string;
       moveToTile: (tileX: number, tileY: number) => boolean;
       attackMonster: (monsterId: string) => boolean;
+      basicAttack: (monsterId: string) => boolean;
       attackPlayer: (playerId: string) => boolean;
       stopAutoAttack: () => boolean;
       startAutoAttack: () => boolean;

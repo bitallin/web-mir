@@ -144,6 +144,15 @@ describe('combat events', () => {
       },
       {
         ...base,
+        kind: 'miss',
+        sourceId: 'player-1',
+        sourceType: 'player',
+        targetId: 'wilds_slime_1',
+        targetType: 'monster',
+        skillId: 'mage_fireball',
+      },
+      {
+        ...base,
         kind: 'hit',
         sourceId: 'player-1',
         sourceType: 'player',
@@ -340,6 +349,7 @@ describe('combat profile and monster states', () => {
       maxHp: 120,
       mp: 30,
       maxMp: 30,
+      autoCombat: true,
       skills: [
         {
           id: 'warrior_heavy_strike',
@@ -357,6 +367,7 @@ describe('combat profile and monster states', () => {
     expect(profile.skills).toHaveLength(1);
     expect(profile.pvpEnabled).toBe(true);
     expect(profile.reviveMs).toBe(3_000);
+    expect(profile.autoCombat).toBe(true);
   });
 
   it('requires the server-decided pvp rule in a profile', () => {

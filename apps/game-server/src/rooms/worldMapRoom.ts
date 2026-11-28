@@ -2718,7 +2718,7 @@ export class WorldMapRoom extends Room<{ state: WorldStateInstance }> {
         continue;
       }
 
-      const result = this.combat.basicAttack(session.playerId, auto.targetId);
+      const result = this.combat.autoAttackStep(session.playerId, auto.targetId);
       if (!result.accepted) {
         switch (result.rejection?.code) {
           case 'COOLDOWN':
@@ -2972,10 +2972,12 @@ export class WorldMapRoom extends Room<{ state: WorldStateInstance }> {
       return;
     }
     const deathPenalty = this.content.bundle.rules?.deathPenalty;
+    const autoCombat = this.content.bundle.rules?.autoCombat !== undefined;
     const message: CombatProfile = {
       characterId: playerId,
       ...profile,
       ...(deathPenalty === undefined ? {} : { deathPenalty }),
+      autoCombat,
     };
     client.send(SERVER_MESSAGES.combatProfile, combatProfileSchema.parse(message));
   }

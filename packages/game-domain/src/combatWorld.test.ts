@@ -943,3 +943,108 @@ describe('CombatWorld boss enrage phase', () => {
 function countKind(events: readonly CombatEventPayload[], kind: string): number {
   return events.filter((event) => event.kind === kind).length;
 }
+
+describe('CombatWorld auto-attack skill rotation', () => {
+  it('casts the class damage skill instead of a basic swing for a mage', () => {
+    const world = createTestWorld();
+    world.addPlayer(
+      warrior({
+        id: 'mage-1',
+        classId: 'mage',
+        level: 1,
+        hp: 80,
+        mp: 80,
+        ...center({ x: 4, y: 5 }),
+      }),
+    );
+
+    const result = world.autoAttackStep('mage-1', DEFAULT_SLIME_SPAWN.id);
+    expect(result.accepted).toBe(true);
+    const attack = result.events.find((event) => event.kind === 'attack');
+    expect(attack?.kind === 'attack' ? attack.skillId : undefined).toBe('mage_fireball');
+    expect(world.getPlayer('mage-1')?.mp).toBe(70);
+    expect(world.getMonster(DEFAULT_SLIME_SPAWN.id)?.hp).toBeLessThan(50);
+  });
+
+  it('spends mana and enforces the skill cooldown before swinging again', () => {
+    const world = createTestWorld();
+    world.addPlayer(warrior({ id: 'war-1', level: 1, hp: 120, mp: 30, ...center({ x: 4, y: 5 }) }));
+
+    const first = world.autoAttackStep('war-1', DEFAULT_SLIME_SPAWN.id);
+    expect(first.events.find((event) => event.kind === 'attack')).toMatchObject({
+      skillId: 'warrior_heavy_strike',
+    });
+    advance(world, 900);
+
+    const second = world.autoAttackStep('war-1', DEFAULT_SLIME_SPAWN.id);
+    const attack = second.events.find((event) => event.kind === 'attack');
+    expect(attack?.kind === 'attack' ? attack.skillId : undefined).toBeUndefined();
+    expect(world.getPlayer('war-1')?.mp).toBe(24);
+  });
+
+  it('heals itself when the taoist drops below the content threshold', () => {
+    const world = createTestWorld();
+    world.addPlayer(
+      warrior({
+        id: 'tao-1',
+        classId: 'taoist',
+        level: 5,
+        hp: 20,
+        mp: 60,
+        ...center({ x: 4, y: 5 }),
+      }),
+    );
+    const maxHp = world.getPlayer('tao-1')?.maxHp ?? 0;
+
+    const result = world.autoAttackStep('tao-1', DEFAULT_SLIME_SPAWN.id);
+    expect(result.accepted).toBe(true);
+    expect(result.events.some((event) => event.kind === 'heal')).toBe(true);
+    expect(world.getPlayer('tao-1')?.hp).toBeLessThan(maxHp);
+    expect(world.getPlayer('tao-1')?.hp).toBeGreaterThan(20);
+  });
+
+  it('reports a missing skill in the miss event so the wire never drops it', () => {
+    // A high roll forces a miss; the event must still name the skill, which is
+    // what the strict client schema rejected before the fix.
+    const world = createTestWorld({ rng: () => 0.99 });
+    world.addPlayer(
+      warrior({
+        id: 'mage-1',
+        classId: 'mage',
+        level: 1,
+        hp: 80,
+        mp: 80,
+        ...center({ x: 4, y: 5 }),
+      }),
+    );
+
+    const result = world.autoAttackStep('mage-1', DEFAULT_SLIME_SPAWN.id);
+    const miss = result.events.find((event) => event.kind === 'miss');
+    expect(miss?.kind === 'miss' ? miss.skillId : undefined).toBe('mage_fireball');
+  });
+
+  it('keeps basic attacks when the release disables auto-combat skills', () => {
+    const legacy: ContentBundle = {
+      ...BASE_CONTENT_BUNDLE,
+      rules: { ...BASE_CONTENT_BUNDLE.rules },
+    };
+    if (legacy.rules !== undefined) {
+      delete legacy.rules.autoCombat;
+    }
+    const world = createTestWorld({ content: legacy });
+    world.addPlayer(
+      warrior({
+        id: 'mage-1',
+        classId: 'mage',
+        level: 1,
+        hp: 80,
+        mp: 80,
+        ...center({ x: 4, y: 5 }),
+      }),
+    );
+
+    const result = world.autoAttackStep('mage-1', DEFAULT_SLIME_SPAWN.id);
+    const attack = result.events.find((event) => event.kind === 'attack');
+    expect(attack?.kind === 'attack' ? attack.skillId : undefined).toBeUndefined();
+  });
+});
