@@ -5128,3 +5128,90 @@ handler.options)` 让 `define` 默认值覆盖同名实例字段；改为默认�
 ### 提交
 
 - `c2f68f3` `feat(alpha-03): add instanced three-player dungeons`。
+
+## 2026-11-28 Alpha 0.3 S6-B：副本日常化（每日次数与通关奖励）
+
+### 目标
+
+S6-A 的副本可以无限开启刷稀有掉落，也没有通关收尾（TD-ECO-07）。本切片给
+每个角色每天 3 次进入额度、全队原子扣次、首领通关奖励（500 经验 / 120 金币），
+并在试炼使者面板显示剩余次数，让副本成为每日回访的固定目标。
+
+### 实际改动
+
+1. **ADR / 契约**：新增 ADR-052；内容 `rules.dungeon` 为可选字段；新增
+   `dungeon.status`/`dungeon.snapshot`、`DUNGEON_DAILY_LIMIT` 拒绝码与
+   `dungeon_clear_reward` 资产种类。
+2. **内容 / 校验**：基线为每角色每天 3 次、通关 500 经验 + 120 金币；有日限
+   但缺 `rules.dailyReset` 是错误，空奖励只告警；旧 Release 不受影响。
+3. **持久化**：迁移 `0014` 新建 `character_dungeon_entries`，唯一键
+   `(character_id, dungeon_map_id, period_key)`，`used` 非负。
+4. **应用**：`DungeonRunService.status/consume` 用周期键与条件自增实现整队
+   原子扣次；`AssetService.grantDungeonClearReward` 锁角色行，经验、钱包、
+   账本与 `asset_commands` 同事务，键为 `dungeon-clear:<instanceId>:<characterId>`。
+5. **服务端**：先创建私有实例再扣次，失败释放注册且不转移；首领死亡只触发
+   一次通关奖励，对仍在实例内的成员逐个入队并重试；`dungeon.status` 只返回
+   调用者自己的预算。
+6. **客户端**：试炼使者面板打开时请求剩余次数，显示「今日剩余 N 次」；为 0
+   时禁用进入并提示；通关奖励以系统提示与经验/金币刷新呈现；过图清理快照。
+7. **测试**：新增 13 条（契约 2、内容 3、应用 5、服务端 3），并扩展副本 E2E
+   的剩余次数 3→2 断言。
+8. **文档**：ADR-052、切片报告、状态、日志、债务与经验同步；关闭 TD-ECO-07
+   的无限刷取部分，新增 TD-DATA-13 与 TD-ECO-08。
+
+### 命令与结果
+
+```bash
+pnpm format:check
+pnpm lint
+pnpm typecheck
+pnpm test
+pnpm exec playwright test tests/e2e/dungeon.spec.ts --workers=1
+pnpm test:e2e
+pnpm build
+pnpm verify:invariants docs/phase-reports/alpha-03/dungeon-daily/database-invariants.txt
+LOAD_PLAYERS=50 LOAD_ATTACKERS=10 LOAD_DURATION_MS=120000 \
+  LOAD_OUTPUT=docs/phase-reports/alpha-03/dungeon-daily/load-50p2a.json \
+  pnpm --filter @web-legend/game-server load:scenario
+```
+
+- 格式 / lint / 类型 / 构建：通过（本容器实际 Node v24.22.2）。
+- 单元/集成：97 文件、**711 测试**通过。
+- 副本 E2E 1/1；全量 **55/55 通过（6.6 分钟，2 worker）**。
+- 容量：50 人 × 2 分钟 50/50、接受率 98.8%、200 击杀、0 资产失败；tick
+  p50 1.59ms / p95 **3.95ms** / p99 4.71ms / max 6.26ms；资产事务 p95
+  39.91ms（`dungeon-daily/load-50p2a.json`）。
+- 资产不变量：7/7 为 0（`dungeon-daily/database-invariants.txt`）。
+- 内容：`2026.11.28.2` 发布并激活（checksum `824de8fc…`，新增 1：
+  `rules.dungeon`）；Game Server 17:41:19 确认刷新；迁移 `0014` 已应用；
+  协议版本不变。
+- 开发栈：84–87 已重启到本切片代码，4 个服务健康 200；8584 可试玩。
+
+### 遇到的问题及解决方法
+
+1. **AOI 外看不到首领**：集成测试最初直接等待 Boss 进入状态，但出生点与首领
+   相距 16 格，AOI 不会显示它。改为先 `move.to` 走近再锁定自动攻击，与真实
+   玩家“看见目标才能点击”的规则一致。
+2. **真实首领战测试太慢**：通过既有的 `contentStore` 测试接缝注入低血量首领，
+   把接线验证压到几秒；事务正确性由应用层的真实 PostgreSQL 测试覆盖。
+3. **build 拦截未使用参数**：`formParty` 的 `actorA` 只用于构造邀请，构建的
+   `tsc` 报错后移除参数。
+4. **全量 E2E 重写历史截图**：恢复 96 张历史 PNG 与 `phase-03/websocket.log`，
+   只保留副本 E2E 的新截图与本切片证据。
+
+### 尚未解决
+
+- 真人三人长时间试玩与次数用完后的等待体验；每日 3 次的数值仍需真实数据。
+- 副本断线回填与门票（TD-SRV-20）；计数历史清理（TD-DATA-13）；多副本规则
+  （TD-ECO-08）；正式美术（TD-CLI-13）；远端 CI。
+
+### 下一步计划
+
+1. 副本断线回填/门票或排行榜最小版。
+2. 行会公告/职位/经济与交易迭代按试玩反馈推进。
+3. 正式美术、八方向角色帧与远端 CI。
+
+### 提交
+
+- `7859093` `feat(alpha-03): add dungeon daily entries and clear rewards`；
+  文档提交即本提交。
