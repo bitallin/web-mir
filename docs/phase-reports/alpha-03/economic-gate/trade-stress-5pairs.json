@@ -1,0 +1,177 @@
+{
+  "generatedAt": "2026-11-28T20:38:57.846Z",
+  "database": {
+    "name": "wl_test_mx0vhwn0_ef02181f",
+    "kept": false
+  },
+  "config": {
+    "trades": 1000,
+    "pairs": 5,
+    "duplicatesEvery": 10,
+    "failuresEvery": 25,
+    "output": "/data/nlp/ligen/web-mir/docs/phase-reports/alpha-03/economic-gate/trade-stress-5pairs.json",
+    "keepDatabase": false
+  },
+  "workload": {
+    "settled": 1000,
+    "deduplicated": 95,
+    "rejected": 35,
+    "expectedSettled": 1000,
+    "durationMs": 6672.1,
+    "settlementOpsPerSecond": 149.9
+  },
+  "latencyMs": {
+    "samples": 1000,
+    "p50": 29.93,
+    "p95": 47.64,
+    "p99": 69.56,
+    "max": 79.65
+  },
+  "totals": {
+    "goldBefore": 10000,
+    "goldAfter": 10000,
+    "itemsBefore": 50,
+    "itemsAfter": 50
+  },
+  "checks": [
+    {
+      "name": "settledTrades",
+      "value": 1000,
+      "expected": 1000,
+      "passed": true
+    },
+    {
+      "name": "duplicateSubmissions",
+      "value": 95,
+      "expected": 95,
+      "passed": true
+    },
+    {
+      "name": "rejectedOffers",
+      "value": 35,
+      "expected": 35,
+      "passed": true
+    },
+    {
+      "name": "assetCommandsPerSettlement",
+      "value": 2000,
+      "expected": 2000,
+      "passed": true
+    },
+    {
+      "name": "uniqueIdempotencyKeys",
+      "value": 2000,
+      "expected": 2000,
+      "passed": true
+    },
+    {
+      "name": "tradeLedgerBalancedReferences",
+      "value": 0,
+      "expected": 0,
+      "passed": true
+    },
+    {
+      "name": "tradeLedgerReferences",
+      "value": 1000,
+      "expected": 1000,
+      "passed": true
+    },
+    {
+      "name": "unknownTradeReferences",
+      "value": 0,
+      "expected": 0,
+      "passed": true
+    },
+    {
+      "name": "ledgerBalanceAfterDrift",
+      "value": 0,
+      "expected": 0,
+      "passed": true
+    },
+    {
+      "name": "ledgerRunningTotalDrift",
+      "value": 0,
+      "expected": 0,
+      "passed": true
+    },
+    {
+      "name": "walletLedgerMismatch",
+      "value": 0,
+      "expected": 0,
+      "passed": true
+    },
+    {
+      "name": "negativeWallets",
+      "value": 0,
+      "expected": 0,
+      "passed": true
+    },
+    {
+      "name": "duplicateEquipmentSlots",
+      "value": 0,
+      "expected": 0,
+      "passed": true
+    },
+    {
+      "name": "duplicateInventorySlots",
+      "value": 0,
+      "expected": 0,
+      "passed": true
+    },
+    {
+      "name": "groundItems",
+      "value": 0,
+      "expected": 0,
+      "passed": true
+    },
+    {
+      "name": "worldDrops",
+      "value": 0,
+      "expected": 0,
+      "passed": true
+    },
+    {
+      "name": "goldBefore",
+      "value": 10000,
+      "expected": 10000,
+      "passed": true
+    },
+    {
+      "name": "templateQuantityDrift",
+      "value": 0,
+      "expected": 0,
+      "passed": true
+    },
+    {
+      "name": "templateRowDrift",
+      "value": 0,
+      "expected": 0,
+      "passed": true
+    },
+    {
+      "name": "missingItemInstances",
+      "value": 0,
+      "expected": 0,
+      "passed": true
+    },
+    {
+      "name": "unexpectedItemInstances",
+      "value": 0,
+      "expected": 0,
+      "passed": true
+    },
+    {
+      "name": "wrongItemOwners",
+      "value": 0,
+      "expected": 0,
+      "passed": true
+    },
+    {
+      "name": "wrongWalletBalances",
+      "value": 0,
+      "expected": 0,
+      "passed": true
+    }
+  ],
+  "verdict": "pass"
+}

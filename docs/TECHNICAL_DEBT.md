@@ -803,6 +803,27 @@ ADR-049、`packages/game-application/test/guildService.integration.test.ts`、
 - 已知限制：财富榜按钱包余额，不含物品与装备估值；行会榜不显示在线状态；
   榜单无历史快照，升级或消费后名次立即变化。
 
+## 0.31 Alpha 0.3 S7-B 经济与容量门禁复核（2026-11-28）
+
+证据见 `docs/phase-reports/alpha-03/ALPHA_03_ECONOMIC_GATE_REPORT.md`、
+`infra/scripts/tradeStress.ts`、`docs/phase-reports/alpha-03/economic-gate/`。
+
+### 新增
+
+无。本切片只增加压测与 CI 门禁，不新增运行时路径、协议、内容或迁移。
+
+### 说明
+
+- 1,000 笔成交使用真实 PostgreSQL 与 `AssetService.settleTrade`；完整覆盖
+  结算事务、幂等命令、账本、物品移动与并发重复提交，但不驱动 Room 的邀请/
+  报价/锁定会话（该层由 `trade.integration.test.ts` 与 `trade.spec.ts` 覆盖）。
+- TD-ECO-06（交易税、历史查询、部分数量、黑名单）仍未处理；本轮只证明现有
+  结算路径在 1,000 笔规模下不复制、不丢失。
+- TD-QA-01（50×10min 未接入 CI）仍开放：本轮跑的是脚本门禁，CI 只新增了交易
+  经济门禁；容量场景仍依赖人工运行与证据归档。
+- TD-SRV-19（交易会话仅 Room 内存）不变：服务端重启会取消未结算交易，已提交
+  的结算不受影响。
+
 ## 1. 服务端与实时网络
 
 ### TD-SRV-01（P1）Room 成为超大万能类

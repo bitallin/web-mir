@@ -5304,3 +5304,91 @@ LOAD_PLAYERS=50 LOAD_ATTACKERS=10 LOAD_DURATION_MS=120000 \
 
 - `88fa20f` `feat(alpha-03): add realm rankings for level, wealth and guilds`；
   文档提交即本提交。
+
+## 2026-11-28 Alpha 0.3 S7-B：经济与容量门禁
+
+### 目标
+
+关闭 Alpha 0.3 尚未执行的两条工程门禁：玩家交易 1,000 次无复制/丢失且审计
+可追溯，以及 50 人 × 10 分钟容量回归。交易报告已把前者列为版本门禁，上一次
+正式容量回归还停留在 S1。
+
+### 实际改动
+
+1. **压测脚本**：新增 `infra/scripts/tradeStress.ts` 与根命令
+   `pnpm stress:trade`。每次运行创建一次性 `wl_test_*` 数据库、执行迁移，
+   使用真实 PostgreSQL 与 `AssetService.settleTrade`；默认 25 对角色并发、
+   每对 40 笔共 1,000 笔成交，每 10 轮并发重复提交同一 `tradeId`，每 25 轮
+   提交超额报价；结束删除数据库并输出 JSON 证据。
+2. **不变量**：23 项检查——成交/重复/拒绝数、每笔两条资产命令与两条流水、
+   流水 `delta` 和为 0、`referenceId` 全部已知、账本逐行 `balanceAfter` 与
+   运行余额一致、钱包/账本一致、负钱包、装备/背包槽位、地面物品、金币总量、
+   模板数量与行数、物品实例 ID 集合、归属奇偶翻转与轮流付款余额。
+3. **CI**：`verify` job 在单元/集成测试后运行 `pnpm stress:trade`。
+4. **容量**：50 人 × 10 分钟正式回归。
+5. **文档**：切片报告、执行计划、路线图、状态、债务与经验（EL-054）同步。
+
+### 命令与结果
+
+```bash
+pnpm stress:trade
+TRADE_STRESS_PAIRS=5 \
+  TRADE_STRESS_OUTPUT=docs/phase-reports/alpha-03/economic-gate/trade-stress-5pairs.json \
+  pnpm stress:trade
+LOAD_PLAYERS=50 LOAD_ATTACKERS=10 LOAD_DURATION_MS=600000 \
+  LOAD_OUTPUT=docs/phase-reports/alpha-03/economic-gate/load-50p10a.json \
+  pnpm load:scenario
+pnpm format:check
+pnpm lint
+pnpm typecheck
+pnpm test
+pnpm test:e2e
+pnpm build
+pnpm verify:invariants docs/phase-reports/alpha-03/economic-gate/database-invariants.txt
+```
+
+- 25 对并发：1,000 笔成交、75 次重复提交、25 次拒绝；23/23 检查通过；金币
+  50,000 → 50,000、物品 250 → 250；5.62s、p50 109.00ms / p95 164.30ms /
+  p99 211.48ms（20 条连接排队）。
+- 5 对对照：1,000 笔成交、95 次重复、35 次拒绝；23/23 通过；金币 10,000 →
+  10,000、物品 50 → 50；6.67s、p50 29.93ms / p95 47.64ms / p99 69.56ms，
+  接近实时资产事务 p95。
+- 容量：50/50、接受率 98.8%、926 击杀、0 资产失败；tick p50 1.54ms /
+  p95 **3.91ms** / p99 5.28ms，资产事务 p95 39.32ms；内容 `2026.11.28.2`。
+- 单元/集成：99 文件、**719 测试**通过；浏览器 E2E **56/56**（6.5 分钟）；
+  格式/lint/类型/构建通过；开发库资产不变量 7/7 为 0。
+- 本容器实际 Node v24.22.2；项目声明的 Node 26.13.1 安装不完整，未在 26 下
+  复跑。
+
+### 遇到的问题及解决方法
+
+1. **高并发延迟被误读为结算成本**：25 对并发 p50 109ms，但 5 对并发只有
+   30ms；根因是 20 条连接与行锁排队。报告同时给出两种并发配置，并把低并发
+   与实时资产事务 p95 对齐（EL-054）。
+2. **E2E 重写了 99 张历史截图**：测试会在 `docs/phase-reports/` 覆盖既有
+   截图。已恢复其中 1 张；其余因目录级 `git checkout` 被安全策略拦截，保持
+   未暂存，不进入本切片提交。
+3. **只靠不变量抓不到“最后一笔少一件”**：改为每笔双方交出全部可交易堆叠，
+   用归属奇偶、轮流付款、模板数量与实例 ID 集合的精确模型断言最终状态。
+
+### 尚未解决
+
+- 压测只覆盖结算层，不驱动 1,000 次真实邀请/报价/锁定会话；该层由交易
+  集成测试与 E2E 覆盖。
+- TD-ECO-06（税/交易历史/部分数量/黑名单）未处理；TD-QA-01（50×10min 未
+  接入 CI）仍开放。
+- 远端 CI 首次 verify/e2e（含新增交易门禁）结果待确认；5 人试玩与 30 天
+  留存需要真人数据。
+
+### 下一步计划
+
+1. 双浏览器试玩排行榜、交易、副本与行会，观察资产与名次变化。
+2. 按反馈在副本断线回填/门票、行会经济/职位、交易迭代与排行榜深化之间选择
+   下一片。
+3. 任何改变物品/金币归属的新路径都扩展本压测或新增同类工作负载，并保持 CI
+   门禁。
+
+### 提交
+
+- `39cb4e3` `test(alpha-03): gate the economy with 1,000 real trade settlements`；
+  文档提交即本提交。
