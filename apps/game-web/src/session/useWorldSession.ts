@@ -142,6 +142,10 @@ export type SessionState = {
   notices: SessionNotice[];
   /** Server-owned auto-attack status for the locked target. */
   autoAttack: CombatTargetChanged | null;
+  /** Player preference for automatic potion use while auto-attacking. */
+  autoPotionEnabled: boolean;
+  /** Last potion the server's auto loop drank, for the HUD flash. */
+  lastPotion: { name: string; healedHp: number; healedMp: number; at: number } | null;
   /** Client clock deadline for the local player's automatic revival. */
   reviveAt: number | null;
   kicked: SessionKicked | null;
@@ -160,6 +164,24 @@ const MAX_SYSTEM_MESSAGES = 60;
 const MAX_COMBAT_LOG = 12;
 /** Give up a far-loot approach after this long without reaching the drop. */
 const LOOT_APPROACH_TIMEOUT_MS = 15_000;
+const AUTO_POTION_PREF_KEY = 'web-legend.auto-potion';
+
+/** Player preference only; the room still decides whether a potion is used. */
+function readAutoPotionPreference(): boolean {
+  try {
+    return window.localStorage.getItem(AUTO_POTION_PREF_KEY) !== '0';
+  } catch {
+    return true;
+  }
+}
+
+function storeAutoPotionPreference(enabled: boolean): void {
+  try {
+    window.localStorage.setItem(AUTO_POTION_PREF_KEY, enabled ? '1' : '0');
+  } catch {
+    // Storage is optional; the session keeps its in-memory setting.
+  }
+}
 
 function questNavigationStopMessage(reason: QuestNavigationReason): string {
   switch (reason) {
@@ -221,6 +243,8 @@ function initialState(character: CharacterView): SessionState {
     levelUpNotice: null,
     notices: [],
     autoAttack: null,
+    autoPotionEnabled: readAutoPotionPreference(),
+    lastPotion: null,
     reviveAt: null,
     kicked: null,
     sfxMuted: isSfxMuted(),
@@ -405,6 +429,9 @@ class WorldSession {
   private client: WorldClient | null = null;
   private game: Phaser.Game | null = null;
   private mapId: string;
+  private autoPotionEnabled = readAutoPotionPreference();
+  /** Whether the current room has already received this player's preference. */
+  private autoPotionSynced = false;
   private commandCount = 0;
   private debugInstalled = false;
   private latestLoot: LootView[] = [];
@@ -589,6 +616,12 @@ class WorldSession {
           }));
         },
         onCombatProfile: (profile) => {
+          // A fresh room starts with potions enabled; restore a disabled
+          // preference before the player can start a quest hunt on this map.
+          if (!this.autoPotionSynced) {
+            this.autoPotionSynced =
+              this.autoPotionEnabled || this.client?.sendAutoPotion(false) === true;
+          }
           this.updateState((previous) => ({
             ...previous,
             combatProfile: profile,
@@ -1040,6 +1073,18 @@ class WorldSession {
             selectedTargetId: state.targetId ?? previous.selectedTargetId,
           }));
         },
+        onPotionUsed: (potion) => {
+          this.bridge.showPotionHeal(potion.healedHp, potion.healedMp);
+          this.updateState((previous) => ({
+            ...previous,
+            lastPotion: {
+              name: potion.name,
+              healedHp: potion.healedHp,
+              healedMp: potion.healedMp,
+              at: Date.now(),
+            },
+          }));
+        },
       },
     });
 
@@ -1077,7 +1122,7 @@ class WorldSession {
   /** Locks the target; the server keeps swinging until told to stop. */
   attack(targetId: string): boolean {
     this.lootApproach = null;
-    const sent = this.client?.sendEngage(targetId) ?? false;
+    const sent = this.client?.sendEngage(targetId, this.autoPotionEnabled) ?? false;
     if (sent) {
       this.commandCount += 1;
       this.cancelAutoQuestLocally();
@@ -1111,10 +1156,26 @@ class WorldSession {
   }
 
   resumeAutoAttack(): boolean {
-    const sent = this.client?.sendAutoAttackStart() ?? false;
+    const sent = this.client?.sendAutoAttackStart(undefined, this.autoPotionEnabled) ?? false;
     if (sent) {
       this.commandCount += 1;
       this.updateState((previous) => ({ ...previous, commandCount: this.commandCount }));
+    }
+    return sent;
+  }
+
+  /**
+   * Flips the auto-potion preference. The server keeps it per session; the
+   * browser only mirrors the choice and remembers it between visits.
+   */
+  toggleAutoPotion(): boolean {
+    const enabled = !this.autoPotionEnabled;
+    this.autoPotionEnabled = enabled;
+    storeAutoPotionPreference(enabled);
+    this.updateState((previous) => ({ ...previous, autoPotionEnabled: enabled }));
+    const sent = this.client?.sendAutoPotion(enabled) ?? false;
+    if (sent) {
+      this.autoPotionSynced = true;
     }
     return sent;
   }
@@ -1820,6 +1881,7 @@ class WorldSession {
       return;
     }
     this.clearNotices();
+    this.autoPotionSynced = false;
     this.updateState((previous) => ({
       ...previous,
       status: 'connecting',
@@ -1982,6 +2044,7 @@ class WorldSession {
   private handleTransfer(mapId: string, roomId?: string): void {
     this.shopCatalog = null;
     this.quests = [];
+    this.autoPotionSynced = false;
     this.party = null;
     this.partyInvite = null;
     // The server ends a face-to-face trade when either side changes map.
@@ -2096,6 +2159,8 @@ class WorldSession {
       },
       stopAutoAttack: () => this.stopAutoAttack(),
       startAutoAttack: () => this.resumeAutoAttack(),
+      toggleAutoPotion: () => this.toggleAutoPotion(),
+      autoPotionEnabled: () => this.autoPotionEnabled,
       castSkill: (skillId, targetId) => this.castSkill(skillId, targetId),
       monsterScreenPoint: (monsterId) => this.bridge.monsterScreenPoint(monsterId),
       playerScreenPoint: (playerId) => this.bridge.playerScreenPoint(playerId),
@@ -2188,6 +2253,7 @@ export type WorldSessionControls = {
   attack: (targetId: string) => boolean;
   stopAutoAttack: () => boolean;
   resumeAutoAttack: () => boolean;
+  toggleAutoPotion: () => boolean;
   pickup: (dropId: string) => boolean;
   equip: (itemId: string) => boolean;
   unequip: (slot: EquipmentSlot) => boolean;
@@ -2300,6 +2366,7 @@ export function useWorldSession(
   );
   const stopAutoAttack = useCallback(() => sessionRef.current?.stopAutoAttack() ?? false, []);
   const resumeAutoAttack = useCallback(() => sessionRef.current?.resumeAutoAttack() ?? false, []);
+  const toggleAutoPotion = useCallback(() => sessionRef.current?.toggleAutoPotion() ?? false, []);
   const pickup = useCallback((dropId: string) => sessionRef.current?.pickup(dropId) ?? false, []);
   const equip = useCallback((itemId: string) => sessionRef.current?.equip(itemId) ?? false, []);
   const unequip = useCallback(
@@ -2462,6 +2529,7 @@ export function useWorldSession(
     attack,
     stopAutoAttack,
     resumeAutoAttack,
+    toggleAutoPotion,
     pickup,
     equip,
     unequip,

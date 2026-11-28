@@ -56,6 +56,7 @@ export type WorldSceneHandle = {
   selfUnitPosition: () => { x: number; y: number } | null;
   selfServerPosition: () => { x: number; y: number } | null;
   applyCombatEvent: (event: CombatEvent) => void;
+  showPotionHeal: (healedHp: number, healedMp: number) => void;
   playLootClaim: (claimed: LootClaimed) => void;
   screenPointForTile: (tile: TilePoint) => ScreenPoint;
   monsterScreenPoint: (monsterId: string) => ScreenPoint | null;
@@ -140,6 +141,10 @@ export class WorldBridge {
 
   pushCombatEvent(event: CombatEvent): void {
     this.scene?.applyCombatEvent(event);
+  }
+
+  showPotionHeal(healedHp: number, healedMp: number): void {
+    this.scene?.showPotionHeal(healedHp, healedMp);
   }
 
   playLootClaim(claimed: LootClaimed): void {

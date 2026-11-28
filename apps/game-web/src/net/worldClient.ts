@@ -8,6 +8,7 @@ import {
   characterProgressSchema,
   chatMessageSchema,
   combatEventSchema,
+  combatPotionUsedSchema,
   combatProfileSchema,
   combatTargetChangedSchema,
   commandAckSchema,
@@ -44,6 +45,7 @@ import {
   type ChatChannel,
   type ChatMessage,
   type CombatEvent,
+  type CombatPotionUsed,
   type CombatProfile,
   type CombatTargetChanged,
   type CommandAck,
@@ -160,6 +162,7 @@ export type WorldClientCallbacks = {
   onCombatProfile: (profile: CombatProfile) => void;
   onCombatEvent: (event: CombatEvent) => void;
   onCombatTargetChanged: (state: CombatTargetChanged) => void;
+  onPotionUsed: (potion: CombatPotionUsed) => void;
   onTransfer: (mapId: string, roomId?: string) => void;
   onLatency: (latencyMs: number) => void;
   onInventory: (snapshot: InventorySnapshot) => void;
@@ -336,7 +339,7 @@ export class WorldClient {
   }
 
   /** Locks a visible target; the server approaches and swings on its own. */
-  sendEngage(targetId: string): boolean {
+  sendEngage(targetId: string, autoPotion?: boolean): boolean {
     const room = this.room;
     if (room === null || this.stopped || this.transferring) {
       return false;
@@ -346,12 +349,13 @@ export class WorldClient {
       commandId: createUuid(),
       clientSequence: this.sequence,
       targetId,
+      ...(autoPotion === undefined ? {} : { autoPotion }),
     });
     this.sequence += 1;
     return true;
   }
 
-  sendAutoAttackStart(targetId?: string): boolean {
+  sendAutoAttackStart(targetId?: string, autoPotion?: boolean): boolean {
     const room = this.room;
     if (room === null || this.stopped || this.transferring) {
       return false;
@@ -361,6 +365,23 @@ export class WorldClient {
       commandId: createUuid(),
       clientSequence: this.sequence,
       ...(targetId === undefined ? {} : { targetId }),
+      ...(autoPotion === undefined ? {} : { autoPotion }),
+    });
+    this.sequence += 1;
+    return true;
+  }
+
+  /** Player preference; the server still decides whether and what to drink. */
+  sendAutoPotion(enabled: boolean): boolean {
+    const room = this.room;
+    if (room === null || this.stopped || this.transferring) {
+      return false;
+    }
+    room.send(CLIENT_MESSAGES.combatAutoPotion, {
+      protocolVersion: PROTOCOL_VERSION,
+      commandId: createUuid(),
+      clientSequence: this.sequence,
+      enabled,
     });
     this.sequence += 1;
     return true;
@@ -909,6 +930,15 @@ export class WorldClient {
         const parsed = combatTargetChangedSchema.safeParse(payload);
         if (parsed.success) {
           this.options.callbacks.onCombatTargetChanged(parsed.data);
+        }
+      }),
+    );
+
+    this.unsubscribers.push(
+      room.onMessage(SERVER_MESSAGES.combatPotion, (payload: unknown) => {
+        const parsed = combatPotionUsedSchema.safeParse(payload);
+        if (parsed.success) {
+          this.options.callbacks.onPotionUsed(parsed.data);
         }
       }),
     );

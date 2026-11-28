@@ -217,6 +217,7 @@ export function GameScreen({ character, onExit }: GameScreenProps) {
     selectTarget,
     attack,
     stopAutoAttack,
+    toggleAutoPotion,
     pickup,
     equip,
     unequip,
@@ -319,6 +320,8 @@ export function GameScreen({ character, onExit }: GameScreenProps) {
     null;
   const profileSkills = state.combatProfile?.skills;
   const skills = useMemo(() => profileSkills ?? [], [profileSkills]);
+  const autoPotionRule = state.combatProfile?.autoPotion ?? null;
+  const lastPotion = state.lastPotion;
   const isDead = self?.alive === false;
   const inventory = state.inventory;
   const equipment = inventory?.equipment;
@@ -1859,6 +1862,31 @@ export function GameScreen({ character, onExit }: GameScreenProps) {
                   title="锁定目标后，服务端会按冷却自动释放技能"
                 >
                   自动施法
+                </em>
+              ) : null}
+              {autoPotionRule !== null ? (
+                <button
+                  type="button"
+                  className={`auto-potion-toggle${state.autoPotionEnabled ? ' active' : ''}`}
+                  data-testid="auto-potion-toggle"
+                  data-enabled={state.autoPotionEnabled ? 'true' : 'false'}
+                  title={`自动战斗时，生命低于 ${String(
+                    Math.round(autoPotionRule.hpBelowPermille / 10),
+                  )}% 或法力低于 ${String(
+                    Math.round(autoPotionRule.mpBelowPermille / 10),
+                  )}% 自动使用背包里的药水`}
+                  onClick={() => {
+                    toggleAutoPotion();
+                  }}
+                >
+                  自动喝药
+                </button>
+              ) : null}
+              {lastPotion !== null && now - lastPotion.at < 3_000 ? (
+                <em className="auto-potion-flash" data-testid="auto-potion-flash">
+                  {lastPotion.name}
+                  {lastPotion.healedHp > 0 ? ` +${String(lastPotion.healedHp)}` : ''}
+                  {lastPotion.healedMp > 0 ? ` +${String(lastPotion.healedMp)} 法力` : ''}
                 </em>
               ) : null}
               点击怪物攻击 · 快捷键

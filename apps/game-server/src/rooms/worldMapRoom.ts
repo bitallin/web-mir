@@ -24,9 +24,11 @@ import {
   chatSendSchema,
   combatAutoAttackStartSchema,
   combatAutoAttackStopSchema,
+  combatAutoPotionSchema,
   combatBasicAttackSchema,
   combatEngageSchema,
   combatEventSchema,
+  combatPotionUsedSchema,
   combatProfileSchema,
   combatTargetChangedSchema,
   dungeonEnterCommandSchema,
@@ -111,6 +113,7 @@ import {
   type AdminCommandEnvelope,
   type AdminRoom,
   type AssetCommandKind,
+  type AutoPotionRule,
   type AssetResult,
   type CharacterProgress,
   type ChatMessage,
@@ -195,8 +198,12 @@ import {
   questViewFor,
   questViewsFor,
   reachObjectiveMet,
+  selectAutoPotion,
+  type AutoPotionChoice,
+  type AutoPotionItem,
   type ChatFilter,
   type CombatCommandResult,
+  type CombatPlayerSnapshot,
   type CombatStats,
   type QuestRecordState,
   type QuestViewContext,
@@ -341,6 +348,10 @@ const PARTY_INVITE_SWEEP_INTERVAL_MS = 1_000;
 const QUEST_PERIOD_SWEEP_INTERVAL_MS = 30_000;
 /** Pause before retargeting after a quest kill so the reward transaction commits. */
 const QUEST_RETARGET_DELAY_MS = 400;
+/** Back off after a rejected auto-potion transaction (empty bag, store error). */
+const AUTO_POTION_FAILURE_BACKOFF_MS = 2_000;
+/** Repeat the "out of potions" warning at most this often per resource. */
+const AUTO_POTION_NOTICE_INTERVAL_MS = 60_000;
 /** How long a hunt waits at a spawn area when no target is visible. */
 const QUEST_NAV_WAIT_MS = 1_000;
 /** Dungeons are one-shot: monsters never respawn while the instance lives. */
@@ -699,6 +710,9 @@ export class WorldMapRoom extends Room<{ state: WorldStateInstance }> {
     this.onMessage<unknown>(CLIENT_MESSAGES.combatAutoAttackStop, (client, message) => {
       this.handleAutoAttackStop(client, message);
     });
+    this.onMessage<unknown>(CLIENT_MESSAGES.combatAutoPotion, (client, message) => {
+      this.handleAutoPotion(client, message);
+    });
     this.onMessage<unknown>(CLIENT_MESSAGES.skillCast, (client, message) => {
       this.handleSkillCast(client, message);
     });
@@ -1016,6 +1030,10 @@ export class WorldMapRoom extends Room<{ state: WorldStateInstance }> {
       recentAssets: new Map(),
       recentAutoCommands: new Map(),
       autoAttack: null,
+      autoPotion: true,
+      autoPotionPending: false,
+      nextAutoPotionAt: 0,
+      autoPotionNoticeAt: { hp: Number.NEGATIVE_INFINITY, mp: Number.NEGATIVE_INFINITY },
       questNavigation: null,
       recentQuestCommands: new Map(),
       assetSnapshot: {
@@ -2511,14 +2529,47 @@ export class WorldMapRoom extends Room<{ state: WorldStateInstance }> {
     this.metrics.recordAcceptedCommand();
   }
 
+  /**
+   * Player preference only. Whether a potion exists, which one to drink and
+   * how much it heals stays inside the server-owned loop (ADR-056).
+   */
+  private handleAutoPotion(client: Client, raw: unknown): void {
+    const parsed = combatAutoPotionSchema.safeParse(raw);
+    if (!parsed.success) {
+      this.sendRejection(client, extractCommandMeta(raw), 'INVALID_PAYLOAD');
+      return;
+    }
+    const command = parsed.data;
+    const session = this.acceptAutoAttackCommand(client, command);
+    if (session === null) {
+      return;
+    }
+    session.lastSequence = command.clientSequence;
+    this.rememberAutoCommand(session, command.commandId);
+    session.autoPotion = command.enabled;
+    if (command.enabled) {
+      session.nextAutoPotionAt = 0;
+    }
+    this.metrics.recordAcceptedCommand();
+  }
+
   private beginAutoAttack(
     client: Client,
-    command: { commandId: string; clientSequence: number; protocolVersion: number },
+    command: {
+      commandId: string;
+      clientSequence: number;
+      protocolVersion: number;
+      autoPotion?: boolean | undefined;
+    },
     targetId: string,
   ): void {
     const session = this.acceptAutoAttackCommand(client, command);
     if (session === null) {
       return;
+    }
+    if (command.autoPotion !== undefined && command.autoPotion !== session.autoPotion) {
+      session.autoPotion = command.autoPotion;
+      session.nextAutoPotionAt = 0;
     }
     const rejection = this.validateAutoAttackTarget(session, targetId);
     if (rejection !== null) {
@@ -2644,6 +2695,10 @@ export class WorldMapRoom extends Room<{ state: WorldStateInstance }> {
         continue;
       }
 
+      // Survival is checked before range/target state: a character already at
+      // low HP should drink even while walking toward its next target.
+      this.maybeAutoPotion(session, player);
+
       const monster = this.combat.getMonster(auto.targetId);
       const targetPlayer = monster === undefined ? this.combat.getPlayer(auto.targetId) : undefined;
       const target = monster ?? targetPlayer;
@@ -2756,6 +2811,212 @@ export class WorldMapRoom extends Room<{ state: WorldStateInstance }> {
       this.metrics.recordCombatCommand();
       this.metrics.recordCombatEvents(wireEvents.length);
       this.notifyTargetChanged(session, 'attacking');
+    }
+  }
+
+  /**
+   * Server-owned potion use inside the auto-attack loop (ADR-056). The tick
+   * only selects an intent from the committed bag snapshot; the spend and the
+   * heal commit in the regular asset transaction and are mirrored back into
+   * the simulation afterwards. The tick never waits on the database.
+   */
+  private maybeAutoPotion(session: SessionRecord, player: CombatPlayerSnapshot): void {
+    const rule = this.content.bundle.rules?.autoCombat?.potion;
+    if (rule === undefined || !session.autoPotion || session.autoPotionPending) {
+      return;
+    }
+    const now = this.combat.elapsedMs;
+    if (now < session.nextAutoPotionAt) {
+      return;
+    }
+    const choice = selectAutoPotion(
+      {
+        hp: player.hp,
+        maxHp: player.maxHp,
+        mp: player.mp,
+        maxMp: player.maxMp,
+        level: player.level,
+        items: this.autoPotionItems(session),
+        excludedTemplateIds: this.autoPotionExcludedTemplates(session),
+        excludedItemIds: this.autoPotionExcludedItems(session),
+      },
+      rule,
+    );
+    if (choice === null) {
+      // Re-check periodically: a pickup or shop purchase may supply a potion.
+      session.nextAutoPotionAt = now + AUTO_POTION_FAILURE_BACKOFF_MS;
+      this.warnMissingPotion(session, player, rule);
+      return;
+    }
+    session.nextAutoPotionAt = now + rule.cooldownMs;
+    void this.runAutoPotion(session, choice);
+  }
+
+  private autoPotionItems(session: SessionRecord): AutoPotionItem[] {
+    const items: AutoPotionItem[] = [];
+    for (const item of session.assetSnapshot.items) {
+      const definition = this.content.bundle.items[item.templateId];
+      if (definition === undefined || definition.kind !== 'consumable') {
+        continue;
+      }
+      items.push({
+        itemId: item.itemId,
+        templateId: item.templateId,
+        name: definition.name,
+        healHp: definition.healHp,
+        healMp: definition.healMp,
+        levelRequirement: definition.levelRequirement,
+        quantity: item.quantity,
+      });
+    }
+    return items;
+  }
+
+  /** Active collect objectives own their bag stacks; the loop must not drink them. */
+  private autoPotionExcludedTemplates(session: SessionRecord): ReadonlySet<string> {
+    const excluded = new Set<string>();
+    for (const record of session.questRecords.values()) {
+      if (record.status !== 'active') {
+        continue;
+      }
+      const quest = this.content.bundle.quests?.[record.questId];
+      if (quest === undefined || quest.objective.kind !== 'collect') {
+        continue;
+      }
+      // A daily row from an older period is no longer the player's objective.
+      const currentPeriod = this.questPeriodKey;
+      if (
+        quest.repeat === 'daily' &&
+        (currentPeriod === null || record.periodKey !== currentPeriod)
+      ) {
+        continue;
+      }
+      excluded.add(quest.objective.templateId);
+    }
+    return excluded;
+  }
+
+  /** A stack already offered in an open trade must not be consumed by the loop. */
+  private autoPotionExcludedItems(session: SessionRecord): ReadonlySet<string> {
+    const offered = new Set<string>();
+    const trade = this.trades.sessionOf(session.playerId);
+    if (trade === undefined) {
+      return offered;
+    }
+    const side = trade.sides.find((entry) => entry.playerId === session.playerId);
+    for (const item of side?.items ?? []) {
+      offered.add(item.itemId);
+    }
+    return offered;
+  }
+
+  private warnMissingPotion(
+    session: SessionRecord,
+    player: CombatPlayerSnapshot,
+    rule: AutoPotionRule,
+  ): void {
+    const now = this.combat.elapsedMs;
+    const hpNeeded = player.maxHp > 0 && player.hp * 1_000 <= player.maxHp * rule.hpBelowPermille;
+    const mpNeeded =
+      rule.mpBelowPermille > 0 &&
+      player.maxMp > 0 &&
+      player.mp * 1_000 <= player.maxMp * rule.mpBelowPermille;
+    const warn = (kind: 'hp' | 'mp'): void => {
+      if (now - session.autoPotionNoticeAt[kind] < AUTO_POTION_NOTICE_INTERVAL_MS) {
+        return;
+      }
+      session.autoPotionNoticeAt[kind] = now;
+      this.sendSystemNotice(
+        session.client,
+        'warning',
+        kind === 'hp' ? '自动喝药：没有可用的生命药水' : '自动喝药：没有可用的法力药水',
+      );
+    };
+    if (hpNeeded) {
+      warn('hp');
+    } else if (mpNeeded) {
+      warn('mp');
+    }
+  }
+
+  private async runAutoPotion(session: SessionRecord, choice: AutoPotionChoice): Promise<void> {
+    session.autoPotionPending = true;
+    try {
+      const commandId = randomUUID();
+      const result = await this.enqueueAsset(async () => {
+        // Read vitals at execution time so queue wait does not overwrite a
+        // newer authoritative HP/MP with a stale value (see below).
+        const current = this.combat.getPlayer(session.playerId);
+        if (current === undefined || !current.alive || session.transferring) {
+          return null;
+        }
+        const inputVitals = { hp: current.hp, mp: current.mp };
+        const outcome = await this.assets.use({
+          characterId: session.playerId,
+          commandId,
+          itemId: choice.itemId,
+          vitals: inputVitals,
+        });
+        return { outcome, inputVitals };
+      });
+      if (result === null || this.registry.get(session.client.sessionId) !== session) {
+        return;
+      }
+      session.assetSnapshot = result.outcome.snapshot;
+      const healedHp = Math.max(
+        0,
+        (result.outcome.vitals?.hp ?? result.inputVitals.hp) - result.inputVitals.hp,
+      );
+      const healedMp = Math.max(
+        0,
+        (result.outcome.vitals?.mp ?? result.inputVitals.mp) - result.inputVitals.mp,
+      );
+      const after = this.combat.getPlayer(session.playerId);
+      if (after === undefined || !after.alive || (healedHp <= 0 && healedMp <= 0)) {
+        // The character fell while the transaction was in flight; the potion
+        // was already spent, but a dead player is never revived by it.
+        this.sendAssetSnapshot(session.client, session);
+        return;
+      }
+      this.combat.setPlayerVitals(session.playerId, {
+        hp: after.hp + healedHp,
+        mp: after.mp + healedMp,
+      });
+      this.sendAssetSnapshot(session.client, session);
+      const stats = this.combat.getPlayer(session.playerId);
+      if (stats === undefined) {
+        return;
+      }
+      session.client.send(
+        SERVER_MESSAGES.combatPotion,
+        combatPotionUsedSchema.parse({
+          itemId: choice.itemId,
+          templateId: choice.templateId,
+          name: choice.name,
+          healedHp,
+          healedMp,
+          hp: stats.hp,
+          maxHp: stats.maxHp,
+          mp: stats.mp,
+          maxMp: stats.maxMp,
+          serverTime: Date.now(),
+        }),
+      );
+    } catch (error) {
+      session.nextAutoPotionAt = this.combat.elapsedMs + AUTO_POTION_FAILURE_BACKOFF_MS;
+      if (error instanceof AssetError) {
+        this.options.logger.debug(
+          { roomId: this.roomId, characterId: session.playerId, code: error.code },
+          'auto potion skipped',
+        );
+      } else {
+        this.options.logger.warn(
+          { err: error, roomId: this.roomId, characterId: session.playerId },
+          'auto potion failed',
+        );
+      }
+    } finally {
+      session.autoPotionPending = false;
     }
   }
 
@@ -2973,11 +3234,13 @@ export class WorldMapRoom extends Room<{ state: WorldStateInstance }> {
     }
     const deathPenalty = this.content.bundle.rules?.deathPenalty;
     const autoCombat = this.content.bundle.rules?.autoCombat !== undefined;
+    const autoPotion = this.content.bundle.rules?.autoCombat?.potion;
     const message: CombatProfile = {
       characterId: playerId,
       ...profile,
       ...(deathPenalty === undefined ? {} : { deathPenalty }),
       autoCombat,
+      ...(autoPotion === undefined ? {} : { autoPotion }),
     };
     client.send(SERVER_MESSAGES.combatProfile, combatProfileSchema.parse(message));
   }

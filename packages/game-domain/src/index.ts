@@ -1,6 +1,9 @@
 export { selectAutoCombatAction } from './autoCombat';
 export type { AutoCombatAction, AutoCombatSituation } from './autoCombat';
 
+export { selectAutoPotion } from './autoPotion';
+export type { AutoPotionChoice, AutoPotionItem, AutoPotionSituation } from './autoPotion';
+
 export { BASIC_ATTACK_MODIFIER, combatStatsAsOffense, distanceInTiles, rollAttack } from './combat';
 export type { AttackModifier, AttackRoll, DefenseStats, OffenseStats, Rng } from './combat';
 

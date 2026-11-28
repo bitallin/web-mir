@@ -1038,6 +1038,28 @@ export class WorldScene extends Phaser.Scene implements WorldSceneHandle {
     this.scene.restart();
   }
 
+  /** Floating feedback for a potion the server's auto loop just committed. */
+  showPotionHeal(healedHp: number, healedMp: number): void {
+    if (this.selfId === null) {
+      return;
+    }
+    const position = this.entityPosition(this.selfId);
+    if (position === null) {
+      return;
+    }
+    const parts: string[] = [];
+    if (healedHp > 0) {
+      parts.push(`+${String(healedHp)} 生命`);
+    }
+    if (healedMp > 0) {
+      parts.push(`+${String(healedMp)} 法力`);
+    }
+    if (parts.length === 0) {
+      return;
+    }
+    this.floatText(position.x, position.y - 42, parts.join(' '), '#8fd08a', 16);
+  }
+
   private visualFor(entityId: string): PlayerVisual | MonsterVisual | undefined {
     return this.visuals.get(entityId) ?? this.monsterVisuals.get(entityId);
   }

@@ -383,6 +383,25 @@ export const enhancementRuleSchema = z
 export type EnhancementRule = z.infer<typeof enhancementRuleSchema>;
 
 /**
+ * Server-owned potion use during auto attack (ADR-056). The room still decides
+ * the tick; the release decides when the auto loop may spend a consumable and
+ * how often. Absent for releases published before the feature, which never
+ * drink automatically and therefore keep their checksum.
+ */
+export const autoPotionRuleSchema = z
+  .object({
+    /** Drink an HP potion at or below this share of max HP, in per-mille. */
+    hpBelowPermille: z.number().int().min(1).max(1_000),
+    /** Drink an MP potion at or below this share of max MP; 0 disables MP. */
+    mpBelowPermille: z.number().int().min(0).max(1_000),
+    /** Minimum gap between automatic potion uses for one character. */
+    cooldownMs: z.number().int().min(200).max(60_000),
+  })
+  .strict();
+
+export type AutoPotionRule = z.infer<typeof autoPotionRuleSchema>;
+
+/**
  * Server-owned skill rotation during auto attack (ADR-055). The room already
  * decides when a locked target is in range; these thresholds only decide which
  * known class skill the same server-side loop casts instead of a basic swing.
@@ -397,6 +416,7 @@ export const autoCombatRuleSchema = z
     shieldBelowPermille: z.number().int().min(0).max(1_000),
     /** Keep at least this share of max MP free when casting offensive skills. */
     mpReservePermille: z.number().int().min(0).max(1_000),
+    potion: autoPotionRuleSchema.optional(),
   })
   .strict();
 

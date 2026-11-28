@@ -7,24 +7,32 @@ import {
   PROTOCOL_VERSION,
   STARTER_WILDS_MAP_ID,
   combatEventSchema,
+  combatPotionUsedSchema,
   combatProfileSchema,
   combatTargetChangedSchema,
   commandRejectedSchema,
   chatMessageSchema,
   systemNoticeSchema,
+  tradeInviteViewSchema,
+  tradeStateSchema,
   worldRoomNameFor,
   type CombatEvent,
+  type CombatPotionUsed,
   type CombatProfile,
   type CombatTargetChanged,
   type CommandRejected,
   type SystemNotice,
+  type TradeInviteView,
+  type TradeState,
 } from '@web-legend/contracts';
 import { WorldState, type WorldStateInstance } from '@web-legend/contracts/world-state';
 import { createLogger } from '@web-legend/observability';
 import {
   assetCommands,
+  characterQuests,
   characters,
   createDatabase,
+  itemInstances,
   type Database,
   type DatabaseHandle,
 } from '@web-legend/persistence';
@@ -741,6 +749,273 @@ describe.runIf(databaseUrl !== undefined)('world_map combat', () => {
       15_000,
       'slime defeated by auto-cast',
     );
+  });
+
+  it('drinks an owned potion when auto-attack starts below the HP threshold (ADR-056)', async () => {
+    const actor = await wildsActor({ hp: 40 });
+    const [stack] = await db
+      .insert(itemInstances)
+      .values({
+        templateId: 'small_hp_potion',
+        characterId: actor.character.id,
+        container: 'inventory',
+        slotIndex: 0,
+        quantity: 2,
+      })
+      .returning();
+    expect(stack).toBeDefined();
+    const room = await createWorld(actor.ticket);
+    const potions: CombatPotionUsed[] = [];
+    room.onMessage('combat.potion', (payload: unknown) => {
+      potions.push(combatPotionUsedSchema.parse(payload));
+    });
+    const profile = await waitForMessage<CombatProfile>(room, 'combat.profile', (payload) =>
+      combatProfileSchema.parse(payload),
+    );
+    expect(profile.autoPotion).toEqual({
+      hpBelowPermille: 400,
+      mpBelowPermille: 250,
+      cooldownMs: 2_000,
+    });
+    await waitUntil(() => monsterState(room, SLIME) !== undefined, 5_000, 'slime visible');
+
+    room.send('combat.engage', {
+      protocolVersion: PROTOCOL_VERSION,
+      commandId: randomUUID(),
+      clientSequence: 0,
+      targetId: SLIME,
+    });
+
+    await waitUntil(() => potions.length > 0, 5_000, 'auto potion used');
+    const used = potions[0];
+    expect(used?.templateId).toBe('small_hp_potion');
+    expect(used?.name).toBe('金创药');
+    expect(used?.healedHp).toBe(40);
+    const rows = await db.select().from(itemInstances).where(eq(itemInstances.id, stack!.id));
+    expect(rows[0]?.quantity).toBe(1);
+    await waitUntil(
+      () => (room.state.players.get(actor.character.id)?.hp ?? 0) > 40,
+      5_000,
+      'healed hp synced to the room state',
+    );
+  });
+
+  it('leaves the bag untouched when the player turns auto potion off', async () => {
+    const actor = await wildsActor({ hp: 40 });
+    const [stack] = await db
+      .insert(itemInstances)
+      .values({
+        templateId: 'small_hp_potion',
+        characterId: actor.character.id,
+        container: 'inventory',
+        slotIndex: 0,
+        quantity: 2,
+      })
+      .returning();
+    const room = await createWorld(actor.ticket);
+    const potions: CombatPotionUsed[] = [];
+    room.onMessage('combat.potion', (payload: unknown) => {
+      potions.push(combatPotionUsedSchema.parse(payload));
+    });
+    await waitForMessage(room, 'combat.profile', (payload) => combatProfileSchema.parse(payload));
+    await waitUntil(() => monsterState(room, SLIME) !== undefined, 5_000, 'slime visible');
+
+    room.send('combat.autoPotion', {
+      protocolVersion: PROTOCOL_VERSION,
+      commandId: randomUUID(),
+      clientSequence: 0,
+      enabled: false,
+    });
+    room.send('combat.engage', {
+      protocolVersion: PROTOCOL_VERSION,
+      commandId: randomUUID(),
+      clientSequence: 1,
+      targetId: SLIME,
+    });
+
+    // One landed swing proves the auto loop ran the potion decision first.
+    await waitUntil(() => (monsterState(room, SLIME)?.hp ?? 50) < 50, 10_000, 'first auto swing');
+    expect(potions).toHaveLength(0);
+    const rows = await db.select().from(itemInstances).where(eq(itemInstances.id, stack!.id));
+    expect(rows[0]?.quantity).toBe(2);
+  });
+
+  it('never drinks a potion reserved by an active collect quest', async () => {
+    const actor = await wildsActor({ hp: 40 });
+    const [stack] = await db
+      .insert(itemInstances)
+      .values({
+        templateId: 'small_hp_potion',
+        characterId: actor.character.id,
+        container: 'inventory',
+        slotIndex: 0,
+        quantity: 2,
+      })
+      .returning();
+    await db.insert(characterQuests).values({
+      characterId: actor.character.id,
+      questId: 'quest_supply_delivery',
+      periodKey: '',
+      status: 'active',
+      progress: 0,
+    });
+    const room = await createWorld(actor.ticket);
+    const potions: CombatPotionUsed[] = [];
+    const notices: SystemNotice[] = [];
+    room.onMessage('combat.potion', (payload: unknown) => {
+      potions.push(combatPotionUsedSchema.parse(payload));
+    });
+    room.onMessage('system.notice', (payload: unknown) => {
+      notices.push(systemNoticeSchema.parse(payload));
+    });
+    await waitForMessage(room, 'combat.profile', (payload) => combatProfileSchema.parse(payload));
+    await waitUntil(() => monsterState(room, SLIME) !== undefined, 5_000, 'slime visible');
+
+    room.send('combat.engage', {
+      protocolVersion: PROTOCOL_VERSION,
+      commandId: randomUUID(),
+      clientSequence: 0,
+      targetId: SLIME,
+    });
+
+    await waitUntil(
+      () => notices.some((notice) => notice.message.includes('自动喝药')),
+      5_000,
+      'out-of-potions warning',
+    );
+    expect(potions).toHaveLength(0);
+    const rows = await db.select().from(itemInstances).where(eq(itemInstances.id, stack!.id));
+    expect(rows[0]?.quantity).toBe(2);
+  });
+
+  it('keeps a potion that is offered in an open trade', async () => {
+    const alice = await wildsActor({ hp: 40, position: tileUnits({ x: 6, y: 15 }) });
+    const bob = await createActor(db, 'PotTrade', {
+      mapId: STARTER_WILDS_MAP_ID,
+      position: tileUnits({ x: 6, y: 16 }),
+    });
+    const [stack] = await db
+      .insert(itemInstances)
+      .values({
+        templateId: 'small_hp_potion',
+        characterId: alice.character.id,
+        container: 'inventory',
+        slotIndex: 0,
+        quantity: 1,
+      })
+      .returning();
+    const aliceRoom = await createWorld(alice.ticket);
+    const bobRoom = await joinWorld(aliceRoom.roomId, bob.ticket);
+    const potions: CombatPotionUsed[] = [];
+    const invites: TradeInviteView[] = [];
+    const trades: TradeState[] = [];
+    aliceRoom.onMessage('combat.potion', (payload: unknown) => {
+      potions.push(combatPotionUsedSchema.parse(payload));
+    });
+    bobRoom.onMessage('trade.invite', (payload: unknown) => {
+      invites.push(tradeInviteViewSchema.parse(payload));
+    });
+    aliceRoom.onMessage('trade.state', (payload: unknown) => {
+      trades.push(tradeStateSchema.parse(payload));
+    });
+    await waitForMessage(aliceRoom, 'combat.profile', (payload) =>
+      combatProfileSchema.parse(payload),
+    );
+    // A joinById can deliver the profile before the promise resolves; waiting
+    // on the replicated state is the observable "both are in the room" gate.
+    await waitUntil(
+      () => bobRoom.state.players.get(bob.character.id) !== undefined,
+      5_000,
+      'bob in room state',
+    );
+    await waitUntil(() => monsterState(aliceRoom, SLIME) !== undefined, 5_000, 'slime visible');
+
+    aliceRoom.send('trade.invite', {
+      protocolVersion: PROTOCOL_VERSION,
+      commandId: randomUUID(),
+      clientSequence: 0,
+      targetPlayerId: bob.character.id,
+    });
+    await waitUntil(() => invites.length > 0, 5_000, 'trade invite');
+    const invite = invites[0];
+    if (invite === undefined) {
+      throw new Error('trade invite was not delivered');
+    }
+    bobRoom.send('trade.accept', {
+      protocolVersion: PROTOCOL_VERSION,
+      commandId: randomUUID(),
+      clientSequence: 0,
+      inviteId: invite.inviteId,
+    });
+    await waitUntil(() => trades.some((state) => state.status === 'open'), 5_000, 'trade open');
+    const trade = trades.find((state) => state.status === 'open');
+    if (trade === undefined) {
+      throw new Error('trade did not open');
+    }
+    aliceRoom.send('trade.offer', {
+      protocolVersion: PROTOCOL_VERSION,
+      commandId: randomUUID(),
+      clientSequence: 1,
+      tradeId: trade.tradeId,
+      itemIds: [stack!.id],
+      gold: 0,
+    });
+    await waitUntil(
+      () => trades.some((state) => state.selfItems.length === 1),
+      5_000,
+      'potion offered',
+    );
+
+    aliceRoom.send('combat.engage', {
+      protocolVersion: PROTOCOL_VERSION,
+      commandId: randomUUID(),
+      clientSequence: 2,
+      targetId: SLIME,
+    });
+    await waitUntil(
+      () => (monsterState(aliceRoom, SLIME)?.hp ?? 50) < 50,
+      10_000,
+      'first auto swing',
+    );
+    expect(potions).toHaveLength(0);
+    const rows = await db.select().from(itemInstances).where(eq(itemInstances.id, stack!.id));
+    expect(rows[0]?.quantity).toBe(1);
+  });
+
+  it('drinks a mana potion for a caster low on mana', async () => {
+    const actor = await wildsActor({ classId: 'mage', mp: 10 });
+    const [stack] = await db
+      .insert(itemInstances)
+      .values({
+        templateId: 'small_mp_potion',
+        characterId: actor.character.id,
+        container: 'inventory',
+        slotIndex: 0,
+        quantity: 1,
+      })
+      .returning();
+    const room = await createWorld(actor.ticket);
+    const potions: CombatPotionUsed[] = [];
+    room.onMessage('combat.potion', (payload: unknown) => {
+      potions.push(combatPotionUsedSchema.parse(payload));
+    });
+    await waitForMessage(room, 'combat.profile', (payload) => combatProfileSchema.parse(payload));
+    await waitUntil(() => monsterState(room, SLIME) !== undefined, 5_000, 'slime visible');
+
+    room.send('combat.engage', {
+      protocolVersion: PROTOCOL_VERSION,
+      commandId: randomUUID(),
+      clientSequence: 0,
+      targetId: SLIME,
+    });
+
+    await waitUntil(() => potions.length > 0, 5_000, 'auto mana potion used');
+    const used = potions[0];
+    expect(used?.templateId).toBe('small_mp_potion');
+    expect(used?.name).toBe('魔法药');
+    expect(used?.healedMp).toBe(30);
+    const rows = await db.select().from(itemInstances).where(eq(itemInstances.id, stack!.id));
+    expect(rows).toHaveLength(0);
   });
 
   it('runs independent auto-attack loops for two players at once', async () => {

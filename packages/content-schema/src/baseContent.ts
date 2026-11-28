@@ -1515,6 +1515,11 @@ const RAW_BASE_CONTENT = {
       healBelowPermille: 600,
       shieldBelowPermille: 800,
       mpReservePermille: 100,
+      potion: {
+        hpBelowPermille: 400,
+        mpBelowPermille: 250,
+        cooldownMs: 2_000,
+      },
     },
   },
   quests: {

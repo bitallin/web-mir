@@ -281,7 +281,35 @@ describe('content validation', () => {
       healBelowPermille: 600,
       shieldBelowPermille: 800,
       mpReservePermille: 100,
+      potion: {
+        hpBelowPermille: 400,
+        mpBelowPermille: 250,
+        cooldownMs: 2_000,
+      },
     });
+  });
+
+  it('rejects auto potion when the content has no matching potion', () => {
+    const result = validateContentBundle(
+      withMutation((bundle) => {
+        if (bundle.rules?.autoCombat === undefined) {
+          throw new Error('baseline rules must exist');
+        }
+        bundle.rules.autoCombat = {
+          ...bundle.rules.autoCombat,
+          potion: { hpBelowPermille: 400, mpBelowPermille: 0, cooldownMs: 2_000 },
+        };
+        for (const item of Object.values(bundle.items)) {
+          if (item.kind === 'consumable' && item.healHp > 0) {
+            item.healHp = 0;
+          }
+        }
+      }),
+    );
+    expect(result.issues.some((entry) => entry.path.startsWith('rules.autoCombat.potion'))).toBe(
+      true,
+    );
+    expect(result.issues.some((entry) => entry.severity === 'error')).toBe(true);
   });
 
   it('ships loot pickup tuning and contested boss drops', () => {

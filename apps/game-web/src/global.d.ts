@@ -46,6 +46,9 @@ declare global {
       attackPlayer: (playerId: string) => boolean;
       stopAutoAttack: () => boolean;
       startAutoAttack: () => boolean;
+      /** Player-level auto-potion preference (ADR-056). */
+      toggleAutoPotion: () => boolean;
+      autoPotionEnabled: () => boolean;
       castSkill: (skillId: string, targetId: string) => boolean;
       monsterScreenPoint: (monsterId: string) => { x: number; y: number } | null;
       playerScreenPoint: (playerId: string) => { x: number; y: number } | null;

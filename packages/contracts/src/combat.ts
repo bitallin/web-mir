@@ -1,6 +1,7 @@
 import { z } from 'zod';
 
-import { deathPenaltyRuleSchema } from './content';
+import { autoPotionRuleSchema, deathPenaltyRuleSchema } from './content';
+import { templateIdSchema } from './economy';
 import { tilePointSchema } from './map';
 
 /**
@@ -92,6 +93,8 @@ export const combatEngageSchema = z
   .object({
     ...autoAttackCommandBase,
     targetId: targetIdSchema,
+    /** Player preference for automatic potion use while this lock is active. */
+    autoPotion: z.boolean().optional(),
   })
   .strict();
 
@@ -102,6 +105,7 @@ export const combatAutoAttackStartSchema = z
   .object({
     ...autoAttackCommandBase,
     targetId: targetIdSchema.optional(),
+    autoPotion: z.boolean().optional(),
   })
   .strict();
 
@@ -110,6 +114,20 @@ export type CombatAutoAttackStart = z.infer<typeof combatAutoAttackStartSchema>;
 export const combatAutoAttackStopSchema = z.object(autoAttackCommandBase).strict();
 
 export type CombatAutoAttackStop = z.infer<typeof combatAutoAttackStopSchema>;
+
+/**
+ * Changes the player's auto-potion preference mid-fight without restarting the
+ * lock. The server keeps the flag per session; the policy and the potion
+ * choice remain server-owned.
+ */
+export const combatAutoPotionSchema = z
+  .object({
+    ...autoAttackCommandBase,
+    enabled: z.boolean(),
+  })
+  .strict();
+
+export type CombatAutoPotion = z.infer<typeof combatAutoPotionSchema>;
 
 export const COMBAT_TARGET_CHANGE_REASONS = [
   'engaged',
@@ -217,11 +235,40 @@ export const combatProfileSchema = z
      * class skills; the browser only mirrors it in the skill dock (ADR-055).
      */
     autoCombat: z.boolean().optional(),
+    /**
+     * Present when the release also lets the auto-attack loop drink potions.
+     * The thresholds explain the behaviour in the HUD; the server still picks
+     * every potion and applies the effect (ADR-056).
+     */
+    autoPotion: autoPotionRuleSchema.optional(),
     skills: z.array(skillViewSchema).max(8),
   })
   .strict();
 
 export type CombatProfile = z.infer<typeof combatProfileSchema>;
+
+/**
+ * Sent privately after the server's auto-attack loop drank one of the
+ * player's own potions. The inventory snapshot follows separately; this
+ * message exists so the HUD can name the potion and float the amount healed.
+ */
+export const combatPotionUsedSchema = z
+  .object({
+    itemId: z.uuid(),
+    templateId: templateIdSchema,
+    name: z.string().min(1).max(24),
+    /** Effective healing, already clamped to the authoritative vitals. */
+    healedHp: z.number().int().nonnegative(),
+    healedMp: z.number().int().nonnegative(),
+    hp: z.number().int().nonnegative(),
+    maxHp: z.number().int().positive(),
+    mp: z.number().int().nonnegative(),
+    maxMp: z.number().int().nonnegative(),
+    serverTime: z.number().nonnegative(),
+  })
+  .strict();
+
+export type CombatPotionUsed = z.infer<typeof combatPotionUsedSchema>;
 
 const eventBase = {
   eventId: z.uuid(),

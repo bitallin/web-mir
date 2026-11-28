@@ -3,8 +3,12 @@ import { describe, expect, it } from 'vitest';
 import {
   MONSTER_STATE_CODES,
   MONSTER_STATES,
+  combatAutoAttackStartSchema,
+  combatAutoPotionSchema,
   combatBasicAttackSchema,
+  combatEngageSchema,
   combatEventSchema,
+  combatPotionUsedSchema,
   combatProfileSchema,
   combatTargetChangedSchema,
   monsterStateKindFromCode,
@@ -249,6 +253,71 @@ describe('combat events', () => {
     }
   });
 
+  it('carries the auto-potion preference on engage and start', () => {
+    expect(
+      combatEngageSchema.parse({
+        protocolVersion: 1,
+        commandId,
+        clientSequence: 3,
+        targetId: 'wilds_slime_1',
+        autoPotion: false,
+      }).autoPotion,
+    ).toBe(false);
+    expect(
+      combatAutoAttackStartSchema.parse({
+        protocolVersion: 1,
+        commandId,
+        clientSequence: 4,
+        autoPotion: true,
+      }).autoPotion,
+    ).toBe(true);
+    expect(
+      combatEngageSchema.safeParse({
+        protocolVersion: 1,
+        commandId,
+        clientSequence: 3,
+        targetId: 'wilds_slime_1',
+        potionThreshold: 500,
+      }).success,
+    ).toBe(false);
+  });
+
+  it('round-trips an auto-potion toggle command', () => {
+    const parsed = combatAutoPotionSchema.parse({
+      protocolVersion: 1,
+      commandId,
+      clientSequence: 7,
+      enabled: false,
+    });
+    expect(parsed.enabled).toBe(false);
+    expect(
+      combatAutoPotionSchema.safeParse({
+        protocolVersion: 1,
+        commandId,
+        clientSequence: 7,
+        enabled: 'no',
+      }).success,
+    ).toBe(false);
+  });
+
+  it('round-trips the potion-used feedback event', () => {
+    const parsed = combatPotionUsedSchema.parse({
+      itemId: '0190f2b4-7c1e-7a3c-9f2e-1b2c3d4e5f60',
+      templateId: 'small_hp_potion',
+      name: '金创药',
+      healedHp: 40,
+      healedMp: 0,
+      hp: 88,
+      maxHp: 120,
+      mp: 30,
+      maxMp: 30,
+      serverTime: 1_700_000_000_000,
+    });
+    expect(parsed.name).toBe('金创药');
+    expect(parsed.healedHp).toBe(40);
+    expect(combatPotionUsedSchema.safeParse({ ...parsed, healedHp: -1 }).success).toBe(false);
+  });
+
   it('rejects a hit event without a positive damage value', () => {
     expect(
       combatEventSchema.safeParse({
@@ -350,6 +419,7 @@ describe('combat profile and monster states', () => {
       mp: 30,
       maxMp: 30,
       autoCombat: true,
+      autoPotion: { hpBelowPermille: 400, mpBelowPermille: 250, cooldownMs: 2_000 },
       skills: [
         {
           id: 'warrior_heavy_strike',
@@ -368,6 +438,29 @@ describe('combat profile and monster states', () => {
     expect(profile.pvpEnabled).toBe(true);
     expect(profile.reviveMs).toBe(3_000);
     expect(profile.autoCombat).toBe(true);
+    expect(profile.autoPotion?.hpBelowPermille).toBe(400);
+  });
+
+  it('rejects an out-of-range auto-potion rule', () => {
+    expect(
+      combatProfileSchema.safeParse({
+        characterId: '0190f2b4-7c1e-7a3c-9f2e-1b2c3d4e5f60',
+        classId: 'warrior',
+        level: 1,
+        attack: 12,
+        defense: 8,
+        attackIntervalMs: 900,
+        attackRangeTiles: 1.4,
+        pvpEnabled: true,
+        reviveMs: 3_000,
+        hp: 120,
+        maxHp: 120,
+        mp: 30,
+        maxMp: 30,
+        autoPotion: { hpBelowPermille: 0, mpBelowPermille: 0, cooldownMs: 2_000 },
+        skills: [],
+      }).success,
+    ).toBe(false);
   });
 
   it('requires the server-decided pvp rule in a profile', () => {

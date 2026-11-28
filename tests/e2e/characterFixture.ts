@@ -82,6 +82,30 @@ export async function prepareEnhancement(
 }
 
 /**
+ * Test-only fixture: seeds a character below full HP so the browser suite can
+ * observe server-owned survival help (auto potion) without waiting for a
+ * monster to whittle it down. Runs before the character joins a room and only
+ * touches the throwaway E2E database (ADR-025).
+ */
+export async function setCharacterHp(characterName: string, hp: number): Promise<void> {
+  const url = process.env.E2E_DATABASE_URL;
+  if (url === undefined || url.length === 0) {
+    throw new Error('E2E_DATABASE_URL is required to prepare low-HP characters');
+  }
+  const database = createDatabase(url, { max: 1 });
+  try {
+    const updated = await database.sql<{ id: string }[]>`
+      update "public"."characters" set "hp" = ${hp} where "name" = ${characterName} returning "id"
+    `;
+    if (updated.length !== 1) {
+      throw new Error(`expected one character named "${characterName}", updated ${updated.length}`);
+    }
+  } finally {
+    await database.close();
+  }
+}
+
+/**
  * Test-only fixture: the browser suite cannot grind enough monsters to reach
  * level 5. It writes to the throwaway E2E database, never the dev stack
  * (ADR-025), before the character joins a room.

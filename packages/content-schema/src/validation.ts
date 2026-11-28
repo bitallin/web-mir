@@ -377,10 +377,59 @@ function validateEnhancementRule(bundle: ContentBundle, issues: ContentIssue[]):
   }
 }
 
+/**
+ * Auto potion lets the server-owned auto-attack loop spend the player's own
+ * consumables (ADR-056). A release that enables it without any matching potion
+ * would warn every fight and never heal, so that is an error; thresholds that
+ * would chug potions at full health are warnings.
+ */
+function validateAutoCombatRule(bundle: ContentBundle, issues: ContentIssue[]): void {
+  const potion = bundle.rules?.autoCombat?.potion;
+  if (potion === undefined) {
+    return;
+  }
+  if (!Object.values(bundle.items).some((item) => item.kind === 'consumable' && item.healHp > 0)) {
+    issue(
+      issues,
+      'error',
+      'rules.autoCombat.potion.hpBelowPermille',
+      '自动喝药已启用，但内容中没有可恢复生命的消耗品',
+    );
+  }
+  if (
+    potion.mpBelowPermille > 0 &&
+    !Object.values(bundle.items).some((item) => item.kind === 'consumable' && item.healMp > 0)
+  ) {
+    issue(
+      issues,
+      'error',
+      'rules.autoCombat.potion.mpBelowPermille',
+      '自动喝药已启用法力阈值，但内容中没有可恢复法力的消耗品',
+    );
+  }
+  if (potion.hpBelowPermille >= 900) {
+    issue(
+      issues,
+      'warning',
+      'rules.autoCombat.potion.hpBelowPermille',
+      '生命阈值接近满血，自动战斗会频繁消耗药水',
+    );
+  }
+  if (potion.cooldownMs < 500) {
+    issue(
+      issues,
+      'warning',
+      'rules.autoCombat.potion.cooldownMs',
+      '喝药间隔低于 0.5 秒，连续战斗会迅速耗尽药水',
+    );
+  }
+}
+
 function validateRules(bundle: ContentBundle, issues: ContentIssue[]): void {
   validatePartyRule(bundle, issues);
   validateDungeonRule(bundle, issues);
   validateEnhancementRule(bundle, issues);
+  validateAutoCombatRule(bundle, issues);
   const rule = bundle.rules?.deathPenalty;
   if (rule === undefined) {
     return;

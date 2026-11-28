@@ -61,6 +61,14 @@ export type SessionRecord = {
   recentAutoCommands: Map<string, true>;
   /** Server-owned auto-attack loop; null when the player is not attacking. */
   autoAttack: AutoAttackState | null;
+  /** Player preference for potion use while auto-attack is locked (ADR-056). */
+  autoPotion: boolean;
+  /** True while a potion transaction for this character is in flight. */
+  autoPotionPending: boolean;
+  /** Earliest server time the loop may start another potion transaction. */
+  nextAutoPotionAt: number;
+  /** Last "no potion left" warning per resource, so the HUD is not spammed. */
+  autoPotionNoticeAt: { hp: number; mp: number };
   /** Server-owned one-click quest guidance; null when idle. */
   questNavigation: QuestNavigationState | null;
   /** Quest navigation command ids already applied by this session. */
