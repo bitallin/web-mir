@@ -56,7 +56,7 @@ S6-A 的副本可以无限开启，也没有通关奖励：稀有掉落可以被
 | 容量 sanity | 50 人 × 2 分钟：50/50、接受率 98.8%、200 击杀、0 资产失败；tick p50 1.59ms / p95 **3.95ms** / p99 4.71ms、资产事务 p95 39.91ms（`dungeon-daily/load-50p2a.json`） |
 | 资产不变量  | 7/7 为 0（`dungeon-daily/database-invariants.txt`）                                                                                                               |
 | 内容        | `2026.11.28.2` 发布并激活（checksum `824de8fc…`，新增 1）；Game Server 日志确认刷新                                                                               |
-| 开发栈      | 84–87 已重启到本切片代码；内容已激活；8584 可试玩                                                                                                                 |
+| 开发栈      | 84–87 已重启到本切片代码；内容已激活；8584 真实 Chromium 验证面板剩余次数                                                                                         |
 
 截图：
 
@@ -64,6 +64,8 @@ S6-A 的副本可以无限开启，也没有通关奖励：稀有掉落可以被
   「今日剩余 3 次」）
 - `docs/phase-reports/alpha-03/dungeon/dev-e2e-dungeon-returned.png`（返回后
   再开面板显示「今日剩余 2 次」）
+- `docs/phase-reports/alpha-03/dungeon-daily/dev-8584-dungeon-daily.png`（8584
+  真实 Chromium：主城试炼使者面板显示「今日剩余 3 次」）
 
 ## 4. 关键设计复查
 

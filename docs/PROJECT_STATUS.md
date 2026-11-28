@@ -25,7 +25,8 @@
   `docs/phase-reports/alpha-03/ALPHA_03_DUNGEON_DAILY_REPORT.md`、
   `docs/ADR/ADR-052-dungeon-daily-entries-and-clear-rewards.md`。
 - **正在工作**：开发栈 84–87 已重启到本切片代码，内容 `2026.11.28.2` 已
-  激活；8584 可手动验收每日次数与通关奖励。
+  激活；8584 已用真实 Chromium 验证试炼使者面板显示「今日剩余 3 次」，可
+  继续手动验收扣次与通关奖励。
 - **最近提交**：`7859093` `feat(alpha-03): add dungeon daily entries and clear
 rewards`；`c2f68f3` 三人副本；`4f50f2b` 面对面交易；更早已推送 `origin/main`。
 - **未完成/阻塞**：三人真人长时间试玩与首领完整击杀；副本断线回填与门票
@@ -1067,7 +1068,8 @@ partyMin: 2, partyMax: 3 }`；新增祭坛守卫/灰烬祭司/祭坛守望者（
   副本 E2E 的剩余次数断言；全量 **55/55** E2E（6.6 分钟）；50 人 × 2 分钟
   50/50、接受率 98.8%、200 击杀、0 资产失败、tick p95 **3.95ms** / p99
   4.71ms；资产不变量 7/7 为 0；内容 `2026.11.28.2` 激活后 Game Server 确认
-  刷新；开发栈 84–87 已重启到本切片代码。
+  刷新；开发栈 84–87 已重启到本切片代码，8584 真实 Chromium 验证面板剩余
+  次数（`dungeon-daily/dev-8584-dungeon-daily.png`）。
 - 关闭 TD-ECO-07 的无限刷取部分；新增 TD-DATA-13（次数历史清理）与
   TD-ECO-08（规则未按副本区分）。
 - 未完成：真人三人长时间试玩与次数用完后的手感；门票/每周上限与断线回填

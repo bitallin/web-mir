@@ -5185,7 +5185,9 @@ LOAD_PLAYERS=50 LOAD_ATTACKERS=10 LOAD_DURATION_MS=120000 \
 - 内容：`2026.11.28.2` 发布并激活（checksum `824de8fc…`，新增 1：
   `rules.dungeon`）；Game Server 17:41:19 确认刷新；迁移 `0014` 已应用；
   协议版本不变。
-- 开发栈：84–87 已重启到本切片代码，4 个服务健康 200；8584 可试玩。
+- 开发栈：84–87 已重启到本切片代码，4 个服务健康 200；8584 真实 Chromium
+  验证试炼使者面板显示「今日剩余 3 次 · 每天 3 次」
+  （`dungeon-daily/dev-8584-dungeon-daily.png`）。
 
 ### 遇到的问题及解决方法
 
