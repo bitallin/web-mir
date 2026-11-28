@@ -52,5 +52,13 @@
 | [ADR-045](ADR-045-friends-presence-and-friend-invites.md)                      | 好友关系、在线状态与好友跨图组队邀请     | Accepted              |
 | [ADR-046](ADR-046-player-directory-and-friend-whispers.md)                     | 进程级在线目录、好友私聊与跨图投递       | Accepted              |
 | [ADR-047](ADR-047-party-presence-markers-and-recent-teammates.md)              | 队伍世界标记、最近同玩与跨图邀请授权     | Accepted              |
+| [ADR-048](ADR-048-guilds-persistence-roles-and-chat.md)                        | 行会持久化、权限与行会频道               | Accepted              |
+| [ADR-049](ADR-049-guild-directory-and-join-applications.md)                    | 行会目录与入会申请                       | Accepted              |
+| [ADR-050](ADR-050-face-to-face-player-trading.md)                              | 面对面玩家交易                           | Accepted              |
+| [ADR-051](ADR-051-instanced-dungeons-and-dynamic-rooms.md)                     | 按队伍动态创建副本实例                   | Accepted              |
+| [ADR-052](ADR-052-dungeon-daily-entries-and-clear-rewards.md)                  | 副本的每日次数与通关奖励                 | Accepted              |
+| [ADR-053](ADR-053-realm-rankings-read-only-projections.md)                     | 区服排行榜的只读投影                     | Accepted              |
+| [ADR-054](ADR-054-gear-enhancement-levels-and-costs.md)                        | 装备强化的实例等级、确定性升级与成本     | Accepted              |
+| [ADR-055](ADR-055-server-owned-auto-combat-skill-rotation.md)                  | 自动战斗中的服务端技能循环               | Accepted              |
 
 模板：[ADR-000-template.md](ADR-000-template.md)

@@ -5488,3 +5488,96 @@ pnpm verify:invariants docs/phase-reports/alpha-03/enhancement/database-invarian
 
 - 本轮功能提交：`99746a4`（`feat(alpha-03): add deterministic gear
 enhancement`）；文档提交即本提交。
+
+## 2026-11-28 Alpha 0.3 S8-B：自动战斗技能循环
+
+### 目标
+
+自动攻击与一键任务已是主要游玩方式，但服务端自动循环只会普通攻击，三个
+职业的技能、法力与动画在自动狩猎里完全消失。本轮让自动循环按内容阈值施放
+职业技能，使“职业差异”在真实玩法中出现，并顺带修复技能未命中事件的线缆
+缺陷。
+
+### 实际改动
+
+1. **契约**：新增可选 `rules.autoCombat`（`healBelowPermille`、
+   `shieldBelowPermille`、`mpReservePermille`）；`combat.profile.autoCombat`
+   布尔字段；`miss` 事件增加可选 `skillId`。
+2. **内容**：基线 `rules.autoCombat = { 600, 800, 100 }`；新增基线规则测试。
+3. **领域**：新增 `autoCombat.ts` 纯函数——治疗 → 护盾 → DoT → 直接伤害 →
+   普攻，最新技能优先，攻击技能保留法力；`CombatWorld.autoAttackStep` 复用
+   `castSkill` / `basicAttack`，施法被拒绝时回退普攻；测试夹具支持注入 RNG。
+4. **服务端**：`updateAutoAttacks` 改调 `autoAttackStep`；`combat.profile`
+   下发 `autoCombat`。
+5. **客户端**：技能坞显示「自动施法」；技能未命中日志显示技能名；新增
+   `basicAttack` 调试钩子，普通攻击动画 E2E 不再依赖自动攻击。
+6. **测试**：新增领域选择 11、`CombatWorld` 4、技能未命中 1、契约 2、内容 1
+   共 19 个单元/集成（全量 754），以及 `tests/e2e/autoCombat.spec.ts` 2 条；
+   `classes.spec.ts` 的战士普攻改用单次普攻。
+7. **文档**：ADR-055、切片报告、状态、日志、债务、路线图、执行计划与经验
+   同步。
+
+### 命令与结果
+
+```bash
+pnpm verify
+pnpm test:e2e
+LOAD_PLAYERS=50 LOAD_ATTACKERS=10 LOAD_DURATION_MS=120000 \
+  LOAD_OUTPUT=docs/phase-reports/alpha-03/auto-combat/load-50p2a.json \
+  pnpm load:scenario
+pnpm verify:invariants docs/phase-reports/alpha-03/auto-combat/database-invariants.txt
+```
+
+- 格式/格式检查/lint/类型/测试/构建：`pnpm verify` 通过（本容器 Node
+  v24.22.2）。
+- 单元/集成：100 文件、**754 测试**通过（新增 19）。
+- 浏览器 E2E：**60/60 通过（6.9 分钟，2 worker）**；自动战斗 2/2。
+- 内容：`2026.11.28.4` 发布并激活（checksum `96e5d1dc…`，新增
+  `rules.autoCombat`）；Game Server 日志在 22:02:14 确认刷新。
+- 容量：50 人 × 2 分钟 50/50、接受率 98.8%、196 击杀、0 资产失败；tick
+  p50 1.47ms / p95 **3.83ms** / p99 4.83ms、资产事务 p95 43.72ms。
+- 资产不变量：7/7 为 0。
+- 8584 实测：真实 Chromium 新法师自动攻击史莱姆，技能坞显示「自动施法」，
+  战斗日志出现火球术，目标生命 50 → 34；截图
+  `docs/phase-reports/alpha-03/auto-combat/dev-8584-fireball.png`。
+
+### 遇到的问题及解决方法
+
+1. **全量 E2E 中途 Game Server 退出**：第 46 个用例后所有浏览器显示“连接
+   失败”，vite 代理 `ECONNREFUSED 127.0.0.1:2587`。日志为
+   `ZodError: Unrecognized key "skillId"`，位置 `toWireEvents`、
+   `updateAutoAttacks`。根因是领域层技能未命中时在 `miss` 事件里带 `skillId`，
+   而 strict 的 `missEventSchema` 没有该字段。手动技能很少未命中，自动循环
+   放大了这条路径；这同样是既有手动技能的潜在崩溃。修复为可选字段、补契约
+   测试、领域测试用固定 RNG 强制未命中；修复后失败子集 16/16、全量 60/60。
+2. **普通攻击动画 E2E 语义冲突**：`classes.spec.ts` 用 `attackMonster`
+   （自动攻击）验证普攻动画；自动施法后战士第一次动作可能是重击（施法
+   片段），断言会失败。新增仅开发环境的 `basicAttack` 调试钩子，用例改为
+   单次普攻；动画覆盖仍真实执行服务端普攻结算。
+3. **E2E 角色名超过 12 字符**：新用例前缀过长导致创建失败；改为 5/4 字符
+   前缀。
+4. **共享刷点再次引发波动**：新用例最初复用 `wilds_slime_12`（classes 也在
+   用），法师用例在并行下遇到目标被拉走并回营，删除了不必要的“目标必须
+   死亡”断言并改用 `wilds_slime_4/6`，只断言本轮行为（自动施法、伤害与
+   持续伤害）。
+
+### 尚未解决
+
+- 治疗 60%、护盾 80%、法力保留 10% 与技能选择顺序需要真人试玩校准
+  （TD-ECO-12）。
+- 无玩家级自动技能开关/禁用、按 Boss 保留法力、自动喝药（TD-CLI-27、
+  TD-CLI-19 剩余）。
+- 远端 CI 首次 verify/e2e；5 人试玩与 30 天留存。
+
+### 下一步计划
+
+1. 用三职业角色试玩自动战斗，记录法力与药水消耗、首杀时间与手感。
+2. 按反馈在自动战斗体验（喝药、技能开关、铁匠）、强化经济与副本断线回填
+   之间选择下一片。
+3. 任何新增战斗事件种类都必须同时更新 strict 线缆 schema，并补一条契约
+   往返测试，避免再次出现“领域能产出、线缆拒绝”的进程级故障。
+
+### 提交
+
+- 本轮功能提交见本轮 `feat(alpha-03): cast class skills from auto attack`；
+  文档提交即本提交。

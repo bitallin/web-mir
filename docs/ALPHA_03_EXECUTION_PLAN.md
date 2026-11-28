@@ -10,31 +10,32 @@
 
 ## 切片顺序与状态
 
-| 切片  | 目标                                                         | 状态 | 证据                                                                         |
-| ----- | ------------------------------------------------------------ | ---- | ---------------------------------------------------------------------------- |
-| S1    | 组队：邀请/接受/离开、名单、跨图保留、共享击杀经验与掉落     | 完成 | `docs/phase-reports/alpha-02/ALPHA_02_PARTY_REPORT.md`、ADR-035/036          |
-| S2    | 世界首领：废墟「灰烬魔像」、二阶段狂暴、地图公告、首领 HUD   | 完成 | `docs/phase-reports/alpha-03/ALPHA_03_BOSS_REPORT.md`、ADR-037               |
-| S3-A  | 每日任务：内容化重置、周期键、2 个日常任务                   | 完成 | `docs/phase-reports/alpha-03/ALPHA_03_DAILY_QUESTS_REPORT.md`、ADR-038       |
-| S3-B  | 一键任务导航：全局面板、远程接取、自动寻路/战斗与到达交付    | 完成 | `docs/phase-reports/alpha-03/ALPHA_03_QUEST_GUIDANCE_REPORT.md`、ADR-039     |
-| S3-C  | 10 步主线任务链：野外发布者、面板分组、引导优先主线          | 完成 | `docs/phase-reports/alpha-03/ALPHA_03_QUEST_CHAIN_REPORT.md`                 |
-| S3-D1 | 收集类任务目标：背包进度、交物事务、每日材料消耗             | 完成 | `docs/phase-reports/alpha-03/ALPHA_03_COLLECT_QUESTS_REPORT.md`、ADR-040     |
-| S3-D2 | 到达类任务目标：地点、半径与探索进度                         | 完成 | `docs/phase-reports/alpha-03/ALPHA_03_REACH_QUESTS_REPORT.md`、ADR-042       |
-| S3-E  | 怪物归属、自动拾取、争夺掉落与远处自动走近                   | 完成 | `docs/phase-reports/alpha-03/ALPHA_03_LOOT_PICKUP_REPORT.md`、ADR-041        |
-| S3-M  | 八方向移动：斜向寻路/阻挡、WASD 短步、空格停止               | 完成 | `docs/phase-reports/alpha-03/ALPHA_03_EIGHT_WAY_MOVEMENT_REPORT.md`、ADR-043 |
-| S4-A  | 队伍社交：队伍聊天、队长移交、踢人（跨图投递）               | 完成 | `docs/phase-reports/alpha-03/ALPHA_03_PARTY_SOCIAL_REPORT.md`、ADR-044       |
-| S4-B  | 好友系统：申请/列表/在线状态、好友跨图组队、聊天标准布局     | 完成 | `docs/phase-reports/alpha-03/ALPHA_03_FRIENDS_REPORT.md`、ADR-045            |
-| S4-C  | 私聊与在线目录：好友私聊、跨图投递、从 PartyService 提取目录 | 完成 | `docs/phase-reports/alpha-03/ALPHA_03_WHISPER_REPORT.md`、ADR-046            |
-| S4-C2 | 聊天体验：跨图保留记录、点击名字回复、未读提示、输入历史     | 完成 | `docs/phase-reports/alpha-03/ALPHA_03_CHAT_UX_REPORT.md`                     |
-| S4-D  | 到达目标世界标记：世界菱形/光圈与小地图标记，到达后移除      | 完成 | `docs/phase-reports/alpha-03/ALPHA_03_REACH_MARKER_REPORT.md`                |
-| S4-E  | 队伍在场感：世界/小地图队友标记、最近同玩与跨图邀请          | 完成 | `docs/phase-reports/alpha-03/ALPHA_03_PARTY_PRESENCE_REPORT.md`、ADR-047     |
-| S5-A  | 行会最小闭环：持久归属、跨图邀请、名单、职位与行会频道       | 完成 | `docs/phase-reports/alpha-03/ALPHA_03_GUILD_REPORT.md`、ADR-048              |
-| S5-B  | 行会目录与入会申请：发现、申请、会长审批                     | 完成 | `docs/phase-reports/alpha-03/ALPHA_03_GUILD_DIRECTORY_REPORT.md`、ADR-049    |
-| S5-C  | 面对面交易：邀请、报价、双锁定、原子结算与金币账本           | 完成 | `docs/phase-reports/alpha-03/ALPHA_03_TRADE_REPORT.md`、ADR-050              |
-| S6-A  | 三人副本：动态实例、入口校验、三人进入与离开、独占掉落       | 完成 | `docs/phase-reports/alpha-03/ALPHA_03_DUNGEON_REPORT.md`、ADR-051            |
-| S6-B  | 副本日常化：每角色日限、全员原子扣次、通关奖励与剩余次数显示 | 完成 | `docs/phase-reports/alpha-03/ALPHA_03_DUNGEON_DAILY_REPORT.md`、ADR-052      |
-| S7-A  | 区服排行榜：等级/财富/行会三榜、本人名次、在线状态与只读命令 | 完成 | `docs/phase-reports/alpha-03/ALPHA_03_RANKING_REPORT.md`、ADR-053            |
-| S7-B  | 经济与容量门禁：1,000 次交易压测、50×10min 回归、CI 交易门禁 | 完成 | `docs/phase-reports/alpha-03/ALPHA_03_ECONOMIC_GATE_REPORT.md`               |
-| S8-A  | 装备强化：实例等级、金币/材料成本、+5 上限与服务端属性       | 完成 | `docs/phase-reports/alpha-03/ALPHA_03_ENHANCEMENT_REPORT.md`、ADR-054        |
+| 切片  | 目标                                                             | 状态 | 证据                                                                         |
+| ----- | ---------------------------------------------------------------- | ---- | ---------------------------------------------------------------------------- |
+| S1    | 组队：邀请/接受/离开、名单、跨图保留、共享击杀经验与掉落         | 完成 | `docs/phase-reports/alpha-02/ALPHA_02_PARTY_REPORT.md`、ADR-035/036          |
+| S2    | 世界首领：废墟「灰烬魔像」、二阶段狂暴、地图公告、首领 HUD       | 完成 | `docs/phase-reports/alpha-03/ALPHA_03_BOSS_REPORT.md`、ADR-037               |
+| S3-A  | 每日任务：内容化重置、周期键、2 个日常任务                       | 完成 | `docs/phase-reports/alpha-03/ALPHA_03_DAILY_QUESTS_REPORT.md`、ADR-038       |
+| S3-B  | 一键任务导航：全局面板、远程接取、自动寻路/战斗与到达交付        | 完成 | `docs/phase-reports/alpha-03/ALPHA_03_QUEST_GUIDANCE_REPORT.md`、ADR-039     |
+| S3-C  | 10 步主线任务链：野外发布者、面板分组、引导优先主线              | 完成 | `docs/phase-reports/alpha-03/ALPHA_03_QUEST_CHAIN_REPORT.md`                 |
+| S3-D1 | 收集类任务目标：背包进度、交物事务、每日材料消耗                 | 完成 | `docs/phase-reports/alpha-03/ALPHA_03_COLLECT_QUESTS_REPORT.md`、ADR-040     |
+| S3-D2 | 到达类任务目标：地点、半径与探索进度                             | 完成 | `docs/phase-reports/alpha-03/ALPHA_03_REACH_QUESTS_REPORT.md`、ADR-042       |
+| S3-E  | 怪物归属、自动拾取、争夺掉落与远处自动走近                       | 完成 | `docs/phase-reports/alpha-03/ALPHA_03_LOOT_PICKUP_REPORT.md`、ADR-041        |
+| S3-M  | 八方向移动：斜向寻路/阻挡、WASD 短步、空格停止                   | 完成 | `docs/phase-reports/alpha-03/ALPHA_03_EIGHT_WAY_MOVEMENT_REPORT.md`、ADR-043 |
+| S4-A  | 队伍社交：队伍聊天、队长移交、踢人（跨图投递）                   | 完成 | `docs/phase-reports/alpha-03/ALPHA_03_PARTY_SOCIAL_REPORT.md`、ADR-044       |
+| S4-B  | 好友系统：申请/列表/在线状态、好友跨图组队、聊天标准布局         | 完成 | `docs/phase-reports/alpha-03/ALPHA_03_FRIENDS_REPORT.md`、ADR-045            |
+| S4-C  | 私聊与在线目录：好友私聊、跨图投递、从 PartyService 提取目录     | 完成 | `docs/phase-reports/alpha-03/ALPHA_03_WHISPER_REPORT.md`、ADR-046            |
+| S4-C2 | 聊天体验：跨图保留记录、点击名字回复、未读提示、输入历史         | 完成 | `docs/phase-reports/alpha-03/ALPHA_03_CHAT_UX_REPORT.md`                     |
+| S4-D  | 到达目标世界标记：世界菱形/光圈与小地图标记，到达后移除          | 完成 | `docs/phase-reports/alpha-03/ALPHA_03_REACH_MARKER_REPORT.md`                |
+| S4-E  | 队伍在场感：世界/小地图队友标记、最近同玩与跨图邀请              | 完成 | `docs/phase-reports/alpha-03/ALPHA_03_PARTY_PRESENCE_REPORT.md`、ADR-047     |
+| S5-A  | 行会最小闭环：持久归属、跨图邀请、名单、职位与行会频道           | 完成 | `docs/phase-reports/alpha-03/ALPHA_03_GUILD_REPORT.md`、ADR-048              |
+| S5-B  | 行会目录与入会申请：发现、申请、会长审批                         | 完成 | `docs/phase-reports/alpha-03/ALPHA_03_GUILD_DIRECTORY_REPORT.md`、ADR-049    |
+| S5-C  | 面对面交易：邀请、报价、双锁定、原子结算与金币账本               | 完成 | `docs/phase-reports/alpha-03/ALPHA_03_TRADE_REPORT.md`、ADR-050              |
+| S6-A  | 三人副本：动态实例、入口校验、三人进入与离开、独占掉落           | 完成 | `docs/phase-reports/alpha-03/ALPHA_03_DUNGEON_REPORT.md`、ADR-051            |
+| S6-B  | 副本日常化：每角色日限、全员原子扣次、通关奖励与剩余次数显示     | 完成 | `docs/phase-reports/alpha-03/ALPHA_03_DUNGEON_DAILY_REPORT.md`、ADR-052      |
+| S7-A  | 区服排行榜：等级/财富/行会三榜、本人名次、在线状态与只读命令     | 完成 | `docs/phase-reports/alpha-03/ALPHA_03_RANKING_REPORT.md`、ADR-053            |
+| S7-B  | 经济与容量门禁：1,000 次交易压测、50×10min 回归、CI 交易门禁     | 完成 | `docs/phase-reports/alpha-03/ALPHA_03_ECONOMIC_GATE_REPORT.md`               |
+| S8-A  | 装备强化：实例等级、金币/材料成本、+5 上限与服务端属性           | 完成 | `docs/phase-reports/alpha-03/ALPHA_03_ENHANCEMENT_REPORT.md`、ADR-054        |
+| S8-B  | 自动战斗技能循环：内容阈值、治疗/护盾/DoT/伤害优先级、未命中修复 | 完成 | `docs/phase-reports/alpha-03/ALPHA_03_AUTO_COMBAT_REPORT.md`、ADR-055        |
 
 ## S2 验收（已完成）
 
@@ -388,6 +389,23 @@
    真实 Chromium 完成 +1。
 7. 文档：ADR-054、切片报告、状态、日志、债务与演进记录同步。
 
+## S8-B 验收（已完成）
+
+1. 内容：`rules.autoCombat` 定义治疗/护盾/法力保留阈值，整体可选；缺失该
+   规则的 Release 继续只有普通攻击，checksum 不变。
+2. 权威性：客户端仍只锁定目标；技能选择、射程、冷却、法力、DoT 与伤害全部
+   在 `CombatWorld` 内裁定，Room 只负责攻击节拍。
+3. 行为：自动循环按“治疗 → 护盾 → 未生效 DoT → 最新直接伤害 → 普攻”施放
+   职业技能，施法与普攻共用攻击间隔；施法被拒绝时回退普攻。
+4. 一致性：复用既有战斗事件，客户端冷却条/施法动画/日志自动生效；profile
+   只增加可选 `autoCombat` 标记。
+5. 修复：技能未命中的 `miss` 事件允许可选 `skillId`，补契约往返测试与强制
+   未命中的领域测试，消除 `toWireEvents` 的进程级崩溃。
+6. 验证：754 个单元/集成测试（新增 19）、全量 60/60 浏览器 E2E、构建通过；
+   50 人 × 2 分钟 tick p95 3.83ms、0 资产失败；资产不变量 7/7 为 0；8584
+   真实 Chromium 法师自动火球。
+7. 文档：ADR-055、切片报告、状态、日志、债务与演进记录同步。
+
 ## 下一片选择依据
 
 1. **副本断线回填/门票**：解决 TD-SRV-20 的真实可用性问题，需要实例注册与
@@ -397,6 +415,8 @@
 4. **排行榜深化**：击杀/首杀/赛季（TD-ECO-09），先看本切片是否带来回访。
 5. **强化体验与经济校准**：铁匠 NPC/动画（TD-CLI-26）与强化石产出/金币曲线
    （TD-ECO-10），用试玩数据决定是否加入失败风险。
+6. **自动战斗体验**：阈值校准（TD-ECO-12）、玩家级技能开关（TD-CLI-27）与
+   自动喝药（TD-CLI-19 剩余），由三职业试玩数据决定优先级。
 
 S6-A 已交付 3 人副本最小闭环；S6-B 已交付每日次数、通关奖励与剩余次数显示，
 关闭 TD-ECO-07 的无限刷取缺口；S7-A 交付等级/财富/行会三张只读榜单与本人
@@ -473,6 +493,11 @@ S8-A 交付装备强化，为 12 级以后提供长期装备投入与金币/材�
   协议版本不变，`inventory.enhance`、`itemView.enhancementLevel` 与快照
   `enhancement` 均为加法。强化按确定性成功设计，失败/降级留待经济数据齐备后
   评估。
+- S8-B 关闭 TD-CLI-19 的“自动战斗只用普攻”部分；新增 TD-ECO-12（治疗/护盾/
+  法力保留阈值未校准）与 TD-CLI-27（无玩家级自动技能开关/禁用）；自动喝药
+  仍属 TD-CLI-19 剩余。内容 `2026.11.28.4`（新增 `rules.autoCombat`），无
+  数据库迁移，协议版本不变，`combat.profile.autoCombat` 与 `miss.skillId`
+  均为可选加法。
 - 保持：TD-SRV-11（队伍仅内存）、TD-CLI-17（私聊历史/黑名单等剩余）、
   TD-CLI-13（正式美术）。
 - S2 不新增数据库迁移、不改资产模型、不引入 Redis；S3-A 增加一条向前兼容

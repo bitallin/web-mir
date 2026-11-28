@@ -743,3 +743,26 @@ validation`，唯一的问题是玩家榜条目缺少 `rank`：应用服务把�
 - 下次：新增任何“按实例变化”的属性来源（强化、附魔、宝石、临时 buff）时，
   先找派生入口，再决定是否收口；如果确实需要多处计算，至少用一个共享纯函数
   并在集成测试里覆盖每个入口。
+
+## EL-056：领域事件类型与 strict 线缆 schema 是两套声明，新行为会放大未覆盖的分支
+
+- 案例：自动战斗技能循环上线后，全量 E2E 跑到第 46 个用例时 Game Server
+  退出，所有浏览器显示“连接失败”。日志是
+  `ZodError: Unrecognized key "skillId"`，位置 `WorldMapRoom.toWireEvents`
+  ← `updateAutoAttacks`。根因：`resolveAttack` 在技能未命中时一直会产出带
+  `skillId` 的 `miss` 事件，但 `missEventSchema` 是 strict，没有该字段。
+  手动技能很少未命中，所以从 ADR-028 到本切片前没有任何测试走到这条路径；
+  自动循环把未命中概率放大后，一次 `ZodError` 直接终止了进程。
+- 经验：领域层用 `CombatEventPayload` 的分配式联合描述“能产出什么”，线缆
+  层用 strict Zod 描述“允许发送什么”，两者不会因为字段增减自动同步。
+  给行为加速（自动施法、批量、AI 接管）会把低频分支变成高频分支；这类
+  分支必须靠“每一种事件变体都有往返解析测试”来兜底，而不是靠手玩。
+- 做法：为每个联合成员至少准备一条 `combatEventSchema.parse` 用例，包含
+  可选字段的组合；领域测试用固定 RNG 强制走未命中/闪避分支；Room 的
+  `toWireEvents` 抛错应被视为进程级故障，优先在契约层修复，不要用
+  `safeParse` + 丢事件掩盖。
+- 附带：修复是加法字段（`miss.skillId` 可选），旧客户端与旧 Release 不受
+  影响；客户端顺带在闪避日志里显示技能名，让“技能被闪避”可读。
+- 下次：任何新增战斗事件、状态变化或可选字段，同时更新 domain union、
+  contracts schema 与至少一条往返测试；自动/AI 功能上线前，先评估它会把
+  哪些低频路径变成高频路径。
