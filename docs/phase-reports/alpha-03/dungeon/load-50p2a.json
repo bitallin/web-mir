@@ -1,0 +1,491 @@
+{
+  "runAt": "2026-11-28T16:14:01.164Z",
+  "options": {
+    "players": 50,
+    "attackers": 10,
+    "durationMs": 120000,
+    "moveIntervalMs": 500,
+    "attackIntervalMs": 1000,
+    "gameWebPort": 84,
+    "gameServerPort": 87,
+    "controlApiPort": 86,
+    "databaseUrl": "[redacted]",
+    "output": "/data/nlp/ligen/web-mir/docs/phase-reports/alpha-03/dungeon/load-50p2a.json",
+    "assertGoals": true,
+    "minAcceptRate": 0.7
+  },
+  "joined": 50,
+  "clientAccepted": 13640,
+  "clientRejected": 156,
+  "acceptRate": 0.9886923746013337,
+  "rejectedByCode": {
+    "COOLDOWN": 93,
+    "OUT_OF_RANGE": 2,
+    "TARGET_DEAD": 61
+  },
+  "reconnectRate": 0,
+  "inboundBytesPerPlayer": 34950.32,
+  "room": {
+    "roomId": "BLKQBTqEm",
+    "mapId": "starter_wilds",
+    "instanceId": "1",
+    "contentVersion": "2026.11.28.1",
+    "players": 50,
+    "wsSentBytes": 112346801,
+    "wsPatchBytes": 59631347,
+    "wsReceivedBytes": 1747516,
+    "wsConnections": 50,
+    "wsDisconnects": 0,
+    "wsReconnects": 0,
+    "acceptedCommands": 14244,
+    "rejectedCommands": 156,
+    "rejectionsByCode": {
+      "COOLDOWN": 93,
+      "OUT_OF_RANGE": 2,
+      "TARGET_DEAD": 61
+    },
+    "chatMessages": 0,
+    "chatFiltered": 0,
+    "chatMuted": 0,
+    "transfers": 0,
+    "combatCommands": 604,
+    "combatEvents": 2783,
+    "monsterKills": 200,
+    "playerDeaths": 0,
+    "pvpKills": 0,
+    "assetCommands": 0,
+    "assetFailures": 0,
+    "lootSpawned": 262,
+    "lootPickedUp": 260,
+    "goldGranted": 1090,
+    "expGranted": 3758,
+    "tick": {
+      "samples": 240,
+      "p50Ms": 1.36,
+      "p95Ms": 3.9,
+      "p99Ms": 5.55,
+      "maxMs": 11.34
+    },
+    "assetTx": {
+      "samples": 240,
+      "p50Ms": 22.02,
+      "p95Ms": 45.81,
+      "p99Ms": 58.7
+    }
+  },
+  "samples": [
+    {
+      "at": "2026-11-28T16:12:15.169Z",
+      "room": {
+        "roomId": "BLKQBTqEm",
+        "mapId": "starter_wilds",
+        "instanceId": "1",
+        "contentVersion": "2026.11.28.1",
+        "players": 50,
+        "wsSentBytes": 15998011,
+        "wsPatchBytes": 6753017,
+        "wsReceivedBytes": 224264,
+        "wsConnections": 50,
+        "wsDisconnects": 0,
+        "wsReconnects": 0,
+        "acceptedCommands": 1838,
+        "rejectedCommands": 22,
+        "rejectionsByCode": {
+          "COOLDOWN": 19,
+          "OUT_OF_RANGE": 2,
+          "TARGET_DEAD": 1
+        },
+        "chatMessages": 0,
+        "chatFiltered": 0,
+        "chatMuted": 0,
+        "transfers": 0,
+        "combatCommands": 108,
+        "combatEvents": 555,
+        "monsterKills": 34,
+        "playerDeaths": 0,
+        "pvpKills": 0,
+        "assetCommands": 0,
+        "assetFailures": 0,
+        "lootSpawned": 46,
+        "lootPickedUp": 45,
+        "goldGranted": 183,
+        "expGranted": 632,
+        "tick": {
+          "samples": 240,
+          "p50Ms": 1.69,
+          "p95Ms": 4.17,
+          "p99Ms": 5.45,
+          "maxMs": 8.9
+        },
+        "assetTx": {
+          "samples": 79,
+          "p50Ms": 29.74,
+          "p95Ms": 79.06,
+          "p99Ms": 93.17
+        }
+      }
+    },
+    {
+      "at": "2026-11-28T16:12:30.187Z",
+      "room": {
+        "roomId": "BLKQBTqEm",
+        "mapId": "starter_wilds",
+        "instanceId": "1",
+        "contentVersion": "2026.11.28.1",
+        "players": 50,
+        "wsSentBytes": 30149539,
+        "wsPatchBytes": 13970675,
+        "wsReceivedBytes": 441635,
+        "wsConnections": 50,
+        "wsDisconnects": 0,
+        "wsReconnects": 0,
+        "acceptedCommands": 3625,
+        "rejectedCommands": 35,
+        "rejectionsByCode": {
+          "COOLDOWN": 28,
+          "OUT_OF_RANGE": 2,
+          "TARGET_DEAD": 5
+        },
+        "chatMessages": 0,
+        "chatFiltered": 0,
+        "chatMuted": 0,
+        "transfers": 0,
+        "combatCommands": 194,
+        "combatEvents": 951,
+        "monsterKills": 65,
+        "playerDeaths": 0,
+        "pvpKills": 0,
+        "assetCommands": 0,
+        "assetFailures": 0,
+        "lootSpawned": 86,
+        "lootPickedUp": 85,
+        "goldGranted": 361,
+        "expGranted": 1206,
+        "tick": {
+          "samples": 240,
+          "p50Ms": 1.38,
+          "p95Ms": 3.75,
+          "p99Ms": 5.93,
+          "maxMs": 7.9
+        },
+        "assetTx": {
+          "samples": 149,
+          "p50Ms": 27.03,
+          "p95Ms": 68.18,
+          "p99Ms": 89.29
+        }
+      }
+    },
+    {
+      "at": "2026-11-28T16:12:45.177Z",
+      "room": {
+        "roomId": "BLKQBTqEm",
+        "mapId": "starter_wilds",
+        "instanceId": "1",
+        "contentVersion": "2026.11.28.1",
+        "players": 50,
+        "wsSentBytes": 43578136,
+        "wsPatchBytes": 21709628,
+        "wsReceivedBytes": 659999,
+        "wsConnections": 50,
+        "wsDisconnects": 0,
+        "wsReconnects": 0,
+        "acceptedCommands": 5407,
+        "rejectedCommands": 53,
+        "rejectionsByCode": {
+          "COOLDOWN": 40,
+          "OUT_OF_RANGE": 2,
+          "TARGET_DEAD": 11
+        },
+        "chatMessages": 0,
+        "chatFiltered": 0,
+        "chatMuted": 0,
+        "transfers": 0,
+        "combatCommands": 259,
+        "combatEvents": 1227,
+        "monsterKills": 84,
+        "playerDeaths": 0,
+        "pvpKills": 0,
+        "assetCommands": 0,
+        "assetFailures": 0,
+        "lootSpawned": 110,
+        "lootPickedUp": 109,
+        "goldGranted": 475,
+        "expGranted": 1599,
+        "tick": {
+          "samples": 240,
+          "p50Ms": 1.52,
+          "p95Ms": 4.1,
+          "p99Ms": 5.13,
+          "maxMs": 6.61
+        },
+        "assetTx": {
+          "samples": 193,
+          "p50Ms": 26.27,
+          "p95Ms": 64.94,
+          "p99Ms": 89.29
+        }
+      }
+    },
+    {
+      "at": "2026-11-28T16:13:00.183Z",
+      "room": {
+        "roomId": "BLKQBTqEm",
+        "mapId": "starter_wilds",
+        "instanceId": "1",
+        "contentVersion": "2026.11.28.1",
+        "players": 50,
+        "wsSentBytes": 57300388,
+        "wsPatchBytes": 29472142,
+        "wsReceivedBytes": 878386,
+        "wsConnections": 50,
+        "wsDisconnects": 0,
+        "wsReconnects": 0,
+        "acceptedCommands": 7189,
+        "rejectedCommands": 71,
+        "rejectionsByCode": {
+          "COOLDOWN": 43,
+          "OUT_OF_RANGE": 2,
+          "TARGET_DEAD": 26
+        },
+        "chatMessages": 0,
+        "chatFiltered": 0,
+        "chatMuted": 0,
+        "transfers": 0,
+        "combatCommands": 317,
+        "combatEvents": 1482,
+        "monsterKills": 104,
+        "playerDeaths": 0,
+        "pvpKills": 0,
+        "assetCommands": 0,
+        "assetFailures": 0,
+        "lootSpawned": 137,
+        "lootPickedUp": 136,
+        "goldGranted": 575,
+        "expGranted": 1955,
+        "tick": {
+          "samples": 240,
+          "p50Ms": 1.52,
+          "p95Ms": 4.03,
+          "p99Ms": 5.01,
+          "maxMs": 6.56
+        },
+        "assetTx": {
+          "samples": 240,
+          "p50Ms": 25.84,
+          "p95Ms": 58.2,
+          "p99Ms": 81.15
+        }
+      }
+    },
+    {
+      "at": "2026-11-28T16:13:15.176Z",
+      "room": {
+        "roomId": "BLKQBTqEm",
+        "mapId": "starter_wilds",
+        "instanceId": "1",
+        "contentVersion": "2026.11.28.1",
+        "players": 50,
+        "wsSentBytes": 70685300,
+        "wsPatchBytes": 36673632,
+        "wsReceivedBytes": 1097365,
+        "wsConnections": 50,
+        "wsDisconnects": 0,
+        "wsReconnects": 0,
+        "acceptedCommands": 8975,
+        "rejectedCommands": 85,
+        "rejectionsByCode": {
+          "COOLDOWN": 49,
+          "OUT_OF_RANGE": 2,
+          "TARGET_DEAD": 34
+        },
+        "chatMessages": 0,
+        "chatFiltered": 0,
+        "chatMuted": 0,
+        "transfers": 0,
+        "combatCommands": 394,
+        "combatEvents": 1794,
+        "monsterKills": 126,
+        "playerDeaths": 0,
+        "pvpKills": 0,
+        "assetCommands": 0,
+        "assetFailures": 0,
+        "lootSpawned": 166,
+        "lootPickedUp": 165,
+        "goldGranted": 678,
+        "expGranted": 2345,
+        "tick": {
+          "samples": 240,
+          "p50Ms": 1.51,
+          "p95Ms": 3.73,
+          "p99Ms": 4.62,
+          "maxMs": 5.4
+        },
+        "assetTx": {
+          "samples": 240,
+          "p50Ms": 24.31,
+          "p95Ms": 46.13,
+          "p99Ms": 65.22
+        }
+      }
+    },
+    {
+      "at": "2026-11-28T16:13:30.180Z",
+      "room": {
+        "roomId": "BLKQBTqEm",
+        "mapId": "starter_wilds",
+        "instanceId": "1",
+        "contentVersion": "2026.11.28.1",
+        "players": 50,
+        "wsSentBytes": 84383342,
+        "wsPatchBytes": 44059556,
+        "wsReceivedBytes": 1316533,
+        "wsConnections": 50,
+        "wsDisconnects": 0,
+        "wsReconnects": 0,
+        "acceptedCommands": 10753,
+        "rejectedCommands": 107,
+        "rejectionsByCode": {
+          "COOLDOWN": 62,
+          "OUT_OF_RANGE": 2,
+          "TARGET_DEAD": 43
+        },
+        "chatMessages": 0,
+        "chatFiltered": 0,
+        "chatMuted": 0,
+        "transfers": 0,
+        "combatCommands": 469,
+        "combatEvents": 2136,
+        "monsterKills": 151,
+        "playerDeaths": 0,
+        "pvpKills": 0,
+        "assetCommands": 0,
+        "assetFailures": 0,
+        "lootSpawned": 200,
+        "lootPickedUp": 199,
+        "goldGranted": 841,
+        "expGranted": 2879,
+        "tick": {
+          "samples": 240,
+          "p50Ms": 1.38,
+          "p95Ms": 3.8,
+          "p99Ms": 5.26,
+          "maxMs": 7.84
+        },
+        "assetTx": {
+          "samples": 240,
+          "p50Ms": 21.57,
+          "p95Ms": 41.8,
+          "p99Ms": 50.84
+        }
+      }
+    },
+    {
+      "at": "2026-11-28T16:13:45.181Z",
+      "room": {
+        "roomId": "BLKQBTqEm",
+        "mapId": "starter_wilds",
+        "instanceId": "1",
+        "contentVersion": "2026.11.28.1",
+        "players": 50,
+        "wsSentBytes": 98052832,
+        "wsPatchBytes": 51809592,
+        "wsReceivedBytes": 1535571,
+        "wsConnections": 50,
+        "wsDisconnects": 0,
+        "wsReconnects": 0,
+        "acceptedCommands": 12529,
+        "rejectedCommands": 131,
+        "rejectionsByCode": {
+          "COOLDOWN": 72,
+          "OUT_OF_RANGE": 2,
+          "TARGET_DEAD": 57
+        },
+        "chatMessages": 0,
+        "chatFiltered": 0,
+        "chatMuted": 0,
+        "transfers": 0,
+        "combatCommands": 525,
+        "combatEvents": 2413,
+        "monsterKills": 173,
+        "playerDeaths": 0,
+        "pvpKills": 0,
+        "assetCommands": 0,
+        "assetFailures": 0,
+        "lootSpawned": 226,
+        "lootPickedUp": 224,
+        "goldGranted": 950,
+        "expGranted": 3265,
+        "tick": {
+          "samples": 240,
+          "p50Ms": 1.48,
+          "p95Ms": 4.15,
+          "p99Ms": 6.58,
+          "maxMs": 6.63
+        },
+        "assetTx": {
+          "samples": 240,
+          "p50Ms": 21.88,
+          "p95Ms": 42.91,
+          "p99Ms": 52.63
+        }
+      }
+    }
+  ],
+  "runtime": [
+    {
+      "at": "2026-11-28T16:12:15.207Z",
+      "eventLoopP99Ms": 20.48,
+      "rssBytes": 220803072,
+      "cpuUserSeconds": 9.574,
+      "dbProbeSeconds": 0
+    },
+    {
+      "at": "2026-11-28T16:12:30.196Z",
+      "eventLoopP99Ms": 20.627,
+      "rssBytes": 234627072,
+      "cpuUserSeconds": 12.327,
+      "dbProbeSeconds": 0
+    },
+    {
+      "at": "2026-11-28T16:12:45.184Z",
+      "eventLoopP99Ms": 20.742,
+      "rssBytes": 304201728,
+      "cpuUserSeconds": 14.898,
+      "dbProbeSeconds": 0
+    },
+    {
+      "at": "2026-11-28T16:13:00.193Z",
+      "eventLoopP99Ms": 20.89,
+      "rssBytes": 332689408,
+      "cpuUserSeconds": 17.376,
+      "dbProbeSeconds": 0.001
+    },
+    {
+      "at": "2026-11-28T16:13:15.180Z",
+      "eventLoopP99Ms": 20.988,
+      "rssBytes": 394375168,
+      "cpuUserSeconds": 19.794,
+      "dbProbeSeconds": 0.001
+    },
+    {
+      "at": "2026-11-28T16:13:30.185Z",
+      "eventLoopP99Ms": 21.152,
+      "rssBytes": 395870208,
+      "cpuUserSeconds": 22.579,
+      "dbProbeSeconds": 0
+    },
+    {
+      "at": "2026-11-28T16:13:45.185Z",
+      "eventLoopP99Ms": 21.398,
+      "rssBytes": 399183872,
+      "cpuUserSeconds": 25.169,
+      "dbProbeSeconds": 0.001
+    }
+  ],
+  "runtimeMax": {
+    "eventLoopP99Ms": 21.398,
+    "rssBytes": 399183872,
+    "dbProbeSeconds": 0.001
+  }
+}

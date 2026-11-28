@@ -651,3 +651,21 @@
   并发与重启后的重复请求。
 - 下次：任何跨两个角色的资产用例（交易、邮件附件、拍卖成交、队伍分配）都先
   写清“锁哪些行、按什么顺序、失败如何回滚”，再用并发测试验证只结算一次。
+
+## EL-051：动态 Room 的实例参数不能放进 `define` 默认值
+
+- 案例：副本要求按队伍创建 Room。第一版把公用依赖与 `mapInstance` 一起传给
+  `server.define('dungeon_instance', WorldMapRoom, defaults)`，再在运行时
+  `matchMaker.createRoom(name, { mapInstance, dungeon })` 传入实例参数。
+  结果是每个实例都拿到同一份 `mapInstance`（或创建失败），因为 Colyseus
+  创建 Room 时执行 `merge({}, clientOptions, handler.options)`，**handler
+  的默认值覆盖同名 clientOptions**。
+- 经验：动态 Room 分成两层——“所有实例共享的依赖”放在 `define` 默认值里；
+  “每个实例不同的事实”（地图实例、实例 id、队伍 id、容量）只能随
+  `createRoom` 传入，并且绝不能出现在默认值中。`maxClients` 也要在
+  `onCreate` 里按实例设置，Colyseus 在 `onCreate` 之后才写入 listing。
+- 附带：动态 Room 要显式 `setPrivate(true)`，只允许 `joinById`；准入不能只
+  依赖“知道 roomId”，仍在 `onAuth` 校验实例成员关系。客户端转移消息带可选
+  `roomId`，普通过图路径与旧客户端保持不变。
+- 下次：引入新的动态 Room（副本、战场、私人房间）时，先写一个最小 Room 验证
+  `define` 默认值与 `createRoom` 参数的覆盖顺序，再接入业务装配。

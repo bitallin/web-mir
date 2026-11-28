@@ -5039,3 +5039,92 @@ LOAD_PLAYERS=50 LOAD_ATTACKERS=10 LOAD_DURATION_MS=120000 \
 ### 提交
 
 - `4f50f2b` `feat(alpha-03): add face-to-face player trading`。
+
+## 2026-11-28 Alpha 0.3 S6-A：三人副本「灰烬祭坛」
+
+### 目标
+
+给队伍一个只属于自己的空间：2–3 人队伍由队长在试炼使者处开启动态实例，
+进入灰烬祭坛挑战小怪与首领，随后离开回到主城。要求服务端权威、实例隔离、
+准入可拒绝、位置不污染持久化、资产继续走既有事务。
+
+### 实际改动
+
+1. **ADR / 契约**：新增 ADR-051；地图 `kind` 增加 `dungeon` 与入口规则；
+   NPC 角色增加 `dungeon`；`session.transfer` 增加可选 `roomId`；
+   `dungeon.enter`/`dungeon.leave` 与 8 个 `DUNGEON_*` 拒绝码；
+   `packages/contracts/src/dungeon.ts`。
+2. **地图与内容**：新增 `content/maps/ashen_altar.tmj`（32×24）、主城
+   `trial_envoy`、三种副本怪物、5 件物品与 3 张掉落表；重新编译四张地图；
+   发布 `2026.11.28.1`（新增 11）并激活。
+3. **服务端**：新增 `DungeonService` 与动态 `dungeon_instance` Room；入口
+   校验（队长、人数、等级、集合、存活）；带 `roomId` 的成员转移；实例内跳过
+   checkpoint、禁用怪物刷新、跳过旧掉落恢复；队伍关系每秒检查，离队/被踢/
+   解散送出；空置销毁；`onAuth` 校验入口地图与队伍归属。
+4. **客户端**：转移按 `roomId` 加入；副本面板与成员就位状态；实例内「副本」
+   标记与「离开副本」；非队长禁用原因。
+5. **测试**：新增契约 6、`DungeonService` 6、真实 Room/PostgreSQL 集成 4、
+   双浏览器 E2E 1；更新地图/内容/掉落清单测试。
+6. **文档**：ADR-051、切片报告、状态、日志、债务（TD-SRV-20、TD-ECO-07）、
+   经验（EL-051）与演进记录同步。
+
+### 命令与结果
+
+```bash
+pnpm format:check
+pnpm lint
+pnpm typecheck
+pnpm test
+pnpm exec playwright test tests/e2e/dungeon.spec.ts --workers=1
+pnpm test:e2e
+pnpm build
+pnpm verify:invariants docs/phase-reports/alpha-03/dungeon/database-invariants.txt
+LOAD_PLAYERS=50 LOAD_ATTACKERS=10 LOAD_DURATION_MS=120000 \
+  LOAD_OUTPUT=docs/phase-reports/alpha-03/dungeon/load-50p2a.json \
+  pnpm --filter @web-legend/game-server load:scenario
+```
+
+- 格式 / lint / 类型：通过（本容器实际 Node v24.22.2）。
+- 单元/集成：95 文件、**698 测试**通过。
+- E2E：副本用例 1/1；全量 **55/55 通过（6.6 分钟）**。
+- 构建：通过。
+- 容量：50 人 × 2 分钟 50/50、接受率 98.9%、200 击杀、0 资产失败；tick
+  p50 1.36ms / p95 **3.9ms** / p99 5.55ms、资产事务 p95 45.81ms。
+- 资产不变量：7/7 为 0。
+- 内容：`2026.11.28.1` 发布并激活（checksum `65ea523b…`，新增 11）；
+  Game Server 日志确认刷新；无数据库迁移、协议版本不变。
+- 开发栈：84–87 已重启到本切片代码（约 16:00）；8584 双浏览器真实完成
+  面板→进入→副本→离开（`dungeon/dev-8584-*.png`）。
+
+### 遇到的问题及解决方法
+
+1. **旧 Release 因新地图失效**：新编译地图引用新怪物，仍激活的
+   `2026.11.27.7` 校验失败，服务器保留旧快照。把怪物/物品/掉落作为草稿发布
+   为 `2026.11.28.1` 并激活后恢复（EL-021 再次应验）。
+2. **Colyseus 选项合并覆盖实例参数**：`merge({}, clientOptions,
+handler.options)` 让 `define` 默认值覆盖同名实例字段；改为默认值只放共享
+   依赖，`mapInstance`/`dungeon` 随 `createRoom` 传入（EL-051）。
+3. **非队长先收到距离错误**：入口校验把权限放在距离之前，远处非队长得到
+   `DUNGEON_NOT_LEADER`。
+4. **重连丢失实例目标**：会话记录增加 `transferTargetRoomId`，重连重发转移时
+   一并携带。
+5. **全量 E2E 重写历史截图**：恢复 `docs/phase-reports` 下被重写的旧 PNG，
+   只保留本切片新证据。
+
+### 尚未解决
+
+- 三人真人长时间试玩与首领完整击杀。
+- 实例注册/回填仅进程内（TD-SRV-20）：重启丢实例；断线超宽限无法回到进行中
+  的实例。
+- 无进入日限/门票/通关锁（TD-ECO-07）。
+- 实例级指标与后台列表、正式美术。
+
+### 下一步计划
+
+1. 副本迭代（断线回填、日限/门票、通关奖励）或排行榜最小版。
+2. 行会经济/公告/职位与交易迭代按试玩反馈推进。
+3. 正式美术、八方向角色帧与远端 CI。
+
+### 提交
+
+- `c2f68f3` `feat(alpha-03): add instanced three-player dungeons`。
