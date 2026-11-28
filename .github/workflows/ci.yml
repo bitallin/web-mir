@@ -64,6 +64,9 @@ jobs:
       - name: Unit and integration tests
         run: pnpm test
 
+      - name: Economic trade gate
+        run: pnpm stress:trade
+
       - name: Build
         run: pnpm build
 

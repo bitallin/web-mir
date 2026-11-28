@@ -32,6 +32,7 @@
     "load:world": "pnpm --filter @web-legend/game-server load:world",
     "load:scenario": "pnpm --filter @web-legend/game-server load:scenario",
     "load:regression": "pnpm --filter @web-legend/game-server load:regression",
+    "stress:trade": "tsx infra/scripts/tradeStress.ts",
     "drill:recovery": "pnpm --filter @web-legend/game-server drill:recovery",
     "drill:outbox": "tsx infra/scripts/outbox-drill.ts",
     "verify:invariants": "bash infra/scripts/database-invariants.sh",
