@@ -7,6 +7,9 @@ import {
   TRADE_MAX_ITEM_STACKS,
   type AssetCommandKind,
   type ContentBundle,
+  type EnhancementResult,
+  type EnhancementRule,
+  type EnhancementView,
   type EquipmentSlot,
   type InventorySnapshot,
   type ItemView,
@@ -21,7 +24,9 @@ import {
   dailyPeriodKey,
   canEquip,
   combatStatsFor,
-  equipmentBonuses,
+  enhancedEquipmentBonuses,
+  enhancedItemBonus,
+  enhancementCost,
   experienceForNextLevel,
   findInventoryPlacement,
   isConsumable,
@@ -141,6 +146,11 @@ export type AssetCommandOutcome = {
   vitals?: { hp: number; mp: number };
 };
 
+export type EnhanceOutcome = AssetCommandOutcome & {
+  /** Null on a deduplicated replay: nothing was spent or upgraded. */
+  enhancement: EnhancementResult | null;
+};
+
 export type KillRewardInput = {
   characterId: string;
   mapId: string;
@@ -208,6 +218,7 @@ export type PickupInput = {
 
 export type EquipInput = { characterId: string; commandId: string; itemId: string };
 export type UnequipInput = { characterId: string; commandId: string; slot: EquipmentSlot };
+export type EnhanceInput = { characterId: string; commandId: string; itemId: string };
 export type UseInput = {
   characterId: string;
   commandId: string;
@@ -294,8 +305,14 @@ export type ClaimQuestOutcome = AssetCommandOutcome & {
   goldGained: number;
 };
 
-function itemView(row: ItemInstance, catalog: ItemCatalog): ItemView {
+function itemView(
+  row: ItemInstance,
+  catalog: ItemCatalog,
+  enhancementRule: EnhancementRule | undefined,
+): ItemView {
   const definition = requireItem(row.templateId, catalog);
+  const level = enhancementRule === undefined ? 0 : row.enhancementLevel;
+  const permille = enhancementRule?.bonusPerLevelPermille ?? 0;
   return {
     itemId: row.id,
     templateId: row.templateId,
@@ -306,13 +323,14 @@ function itemView(row: ItemInstance, catalog: ItemCatalog): ItemView {
     ...(definition.equipSlot === undefined ? {} : { equipSlot: definition.equipSlot }),
     ...(definition.quality === undefined ? {} : { quality: definition.quality }),
     levelRequirement: definition.levelRequirement,
-    attackBonus: definition.attackBonus,
-    defenseBonus: definition.defenseBonus,
-    maxHpBonus: definition.maxHpBonus,
-    maxMpBonus: definition.maxMpBonus,
+    attackBonus: enhancedItemBonus(definition.attackBonus, level, permille),
+    defenseBonus: enhancedItemBonus(definition.defenseBonus, level, permille),
+    maxHpBonus: enhancedItemBonus(definition.maxHpBonus, level, permille),
+    maxMpBonus: enhancedItemBonus(definition.maxMpBonus, level, permille),
     healHp: definition.healHp,
     healMp: definition.healMp,
     tradeable: isTradeableItem(definition),
+    ...(level > 0 ? { enhancementLevel: level } : {}),
   };
 }
 
@@ -484,9 +502,7 @@ export class AssetService {
       const equipped = await listEquippedItems(tx, character.id);
       const stats = statsWithEquipment(
         combatStatsFor(character.classId, progression.level, this.content),
-        equipmentBonuses(
-          equipped.map((entry) => requireItem(entry.templateId, this.content.items)),
-        ),
+        this.equipmentBonusesFor(equipped),
       );
       const hp = leveledUp ? stats.maxHp : clamp(character.hp, 0, stats.maxHp);
       const mp = leveledUp ? stats.maxMp : clamp(character.mp, 0, stats.maxMp);
@@ -657,9 +673,7 @@ export class AssetService {
       const equipped = await listEquippedItems(tx, character.id);
       const stats = statsWithEquipment(
         combatStatsFor(character.classId, progression.level, this.content),
-        equipmentBonuses(
-          equipped.map((entry) => requireItem(entry.templateId, this.content.items)),
-        ),
+        this.equipmentBonusesFor(equipped),
       );
       const hp = leveledUp ? stats.maxHp : clamp(character.hp, 0, stats.maxHp);
       const mp = leveledUp ? stats.maxMp : clamp(character.mp, 0, stats.maxMp);
@@ -763,9 +777,7 @@ export class AssetService {
       const equipped = await listEquippedItems(tx, character.id);
       const stats = statsWithEquipment(
         combatStatsFor(character.classId, progression.level, this.content),
-        equipmentBonuses(
-          equipped.map((entry) => requireItem(entry.templateId, this.content.items)),
-        ),
+        this.equipmentBonusesFor(equipped),
       );
       const hp = leveledUp ? stats.maxHp : clamp(character.hp, 0, stats.maxHp);
       const mp = leveledUp ? stats.maxMp : clamp(character.mp, 0, stats.maxMp);
@@ -1144,6 +1156,137 @@ export class AssetService {
     });
   }
 
+  /**
+   * Upgrades one owned weapon or armor by one level (ADR-054). The price is
+   * paid in gold and one content-defined material in the same transaction as
+   * the level change; a retry with the same command id spends nothing. The
+   * roll is deliberately deterministic: failure odds are an economy decision
+   * that needs drop-rate data before it can be tuned, so the first version
+   * only sells guarantees.
+   */
+  async enhance(input: EnhanceInput): Promise<EnhanceOutcome> {
+    const now = this.now();
+    const rule = this.content.rules?.enhancement;
+    return this.db.transaction(async (tx) => {
+      const [character] = await tx
+        .select()
+        .from(characters)
+        .where(eq(characters.id, input.characterId))
+        .for('update');
+      if (character === undefined) {
+        throw new AssetError('INVALID_SESSION');
+      }
+      if (rule === undefined) {
+        throw new AssetError('ENHANCEMENT_UNAVAILABLE');
+      }
+
+      const inserted = await this.claimCommand(
+        tx,
+        input.characterId,
+        'inventory_enhance',
+        input.commandId,
+      );
+      if (!inserted) {
+        const current = await this.loadAssetsWithin(tx, input.characterId);
+        return {
+          snapshot: current.snapshot,
+          stats: current.stats,
+          deduplicated: true,
+          enhancement: null,
+        };
+      }
+
+      const [item] = await tx
+        .select()
+        .from(itemInstances)
+        .where(
+          and(
+            eq(itemInstances.id, input.itemId),
+            eq(itemInstances.characterId, input.characterId),
+            inArray(itemInstances.container, ['inventory', 'equipment']),
+          ),
+        )
+        .for('update');
+      if (item === undefined) {
+        throw new AssetError('ITEM_NOT_FOUND');
+      }
+
+      const definition = requireItem(item.templateId, this.content.items);
+      if (definition.equipSlot === undefined) {
+        throw new AssetError('ITEM_NOT_ENHANCEABLE');
+      }
+      const cost = enhancementCost(rule, item.enhancementLevel);
+      if (cost === null) {
+        throw new AssetError('ENHANCEMENT_MAXED');
+      }
+
+      const [wallet] = await tx
+        .update(wallets)
+        .set({
+          balance: sql`${wallets.balance} - ${cost.gold}`,
+          version: sql`${wallets.version} + 1`,
+          updatedAt: now,
+        })
+        .where(and(eq(wallets.characterId, input.characterId), gte(wallets.balance, cost.gold)))
+        .returning({ balance: wallets.balance });
+      if (wallet === undefined) {
+        throw new AssetError('INSUFFICIENT_GOLD');
+      }
+      if (cost.materials > 0) {
+        const consumed = await this.consumeInventoryItems(
+          tx,
+          character.id,
+          rule.materialTemplateId,
+          cost.materials,
+          now,
+        );
+        if (!consumed) {
+          throw new AssetError('ENHANCEMENT_MATERIALS_MISSING');
+        }
+      }
+      if (cost.gold > 0) {
+        await tx.insert(currencyLedger).values({
+          characterId: character.id,
+          currencyType: 'gold',
+          delta: -cost.gold,
+          balanceAfter: wallet.balance,
+          reason: 'enhancement',
+          referenceId: item.id,
+          idempotencyKey: `enhance:${input.characterId}:${input.commandId}:gold`,
+          createdAt: now,
+        });
+      }
+
+      const level = item.enhancementLevel + 1;
+      await tx
+        .update(itemInstances)
+        .set({
+          enhancementLevel: level,
+          version: sql`${itemInstances.version} + 1`,
+          updatedAt: now,
+        })
+        .where(eq(itemInstances.id, item.id));
+
+      const loaded = await this.loadAssetsWithin(tx, input.characterId);
+      return {
+        snapshot: loaded.snapshot,
+        stats: loaded.stats,
+        deduplicated: false,
+        enhancement: {
+          itemId: item.id,
+          templateId: item.templateId,
+          name: definition.name,
+          level,
+          maxLevel: rule.maxLevel,
+          goldSpent: cost.gold,
+          materialTemplateId: rule.materialTemplateId,
+          materialSpent: cost.materials,
+          serverTime: now.getTime(),
+        },
+      };
+    });
+  }
+
   async use(input: UseInput): Promise<AssetCommandOutcome> {
     const now = this.now();
     return this.db.transaction(async (tx) => {
@@ -1186,9 +1329,7 @@ export class AssetService {
       const equipped = await listEquippedItems(tx, input.characterId);
       const stats = statsWithEquipment(
         combatStatsFor(character.classId, character.level, this.content),
-        equipmentBonuses(
-          equipped.map((entry) => requireItem(entry.templateId, this.content.items)),
-        ),
+        this.equipmentBonusesFor(equipped),
       );
 
       const currentHp = clamp(Math.floor(input.vitals.hp), 0, stats.maxHp);
@@ -2012,7 +2153,7 @@ export class AssetService {
       if (quest.objective.kind === 'collect') {
         // Turn-in consumes the bag items in the same transaction that pays the
         // reward, so a retry or a concurrent claim can never pay twice (ADR-040).
-        const consumed = await this.consumeCollectItems(
+        const consumed = await this.consumeInventoryItems(
           tx,
           character.id,
           quest.objective.templateId,
@@ -2044,9 +2185,7 @@ export class AssetService {
       const equipped = await listEquippedItems(tx, character.id);
       const stats = statsWithEquipment(
         combatStatsFor(character.classId, progression.level, this.content),
-        equipmentBonuses(
-          equipped.map((entry) => requireItem(entry.templateId, this.content.items)),
-        ),
+        this.equipmentBonusesFor(equipped),
       );
       const hp = leveledUp ? stats.maxHp : clamp(character.hp, 0, stats.maxHp);
       const mp = leveledUp ? stats.maxMp : clamp(character.mp, 0, stats.maxMp);
@@ -2126,9 +2265,9 @@ export class AssetService {
   /**
    * Removes `count` items of one template from the bag, earliest slot first.
    * Returns false without touching anything when the bag holds too few, so the
-   * caller can reject the turn-in cleanly.
+   * caller can reject the turn-in or upgrade cleanly.
    */
-  private async consumeCollectItems(
+  private async consumeInventoryItems(
     executor: DbExecutor,
     characterId: string,
     templateId: string,
@@ -2296,12 +2435,10 @@ export class AssetService {
     const inventory = await listInventoryItems(executor, characterId);
     const equipped = await listEquippedItems(executor, characterId);
     const wallet = await findWallet(executor, characterId);
-    const equippedDefinitions = equipped.map((entry) =>
-      requireItem(entry.templateId, this.content.items),
-    );
+    const enhancementRule = this.content.rules?.enhancement;
     const stats = statsWithEquipment(
       combatStatsFor(character.classId, character.level, this.content),
-      equipmentBonuses(equippedDefinitions),
+      this.equipmentBonusesFor(equipped),
     );
     const weapon = equipped.find((entry) => entry.equipSlot === 'weapon');
     const armor = equipped.find((entry) => entry.equipSlot === 'armor');
@@ -2319,13 +2456,39 @@ export class AssetService {
       attack: stats.attack,
       defense: stats.defense,
       capacity: INVENTORY_CAPACITY,
-      items: inventory.map((entry) => itemView(entry, this.content.items)),
+      items: inventory.map((entry) => itemView(entry, this.content.items, enhancementRule)),
       equipment: {
-        weapon: weapon === undefined ? null : itemView(weapon, this.content.items),
-        armor: armor === undefined ? null : itemView(armor, this.content.items),
+        weapon: weapon === undefined ? null : itemView(weapon, this.content.items, enhancementRule),
+        armor: armor === undefined ? null : itemView(armor, this.content.items, enhancementRule),
       },
+      ...(enhancementRule === undefined
+        ? {}
+        : { enhancement: this.enhancementView(enhancementRule) }),
     };
 
     return { character, snapshot, stats };
+  }
+
+  private enhancementView(rule: EnhancementRule): EnhancementView {
+    const material = requireItem(rule.materialTemplateId, this.content.items);
+    return {
+      maxLevel: rule.maxLevel,
+      bonusPerLevelPermille: rule.bonusPerLevelPermille,
+      materialTemplateId: material.id,
+      materialName: material.name,
+      levels: rule.levels.slice(0, rule.maxLevel).map((entry) => ({ ...entry })),
+    };
+  }
+
+  private equipmentBonusesFor(
+    equipped: readonly Pick<ItemInstance, 'templateId' | 'enhancementLevel'>[],
+  ) {
+    return enhancedEquipmentBonuses(
+      equipped.map((entry) => ({
+        definition: requireItem(entry.templateId, this.content.items),
+        enhancementLevel: entry.enhancementLevel,
+      })),
+      this.content.rules?.enhancement,
+    );
   }
 }

@@ -316,9 +316,71 @@ function validateMaps(bundle: ContentBundle, issues: ContentIssue[]): void {
   }
 }
 
+/**
+ * Gear enhancement costs are paid in gold and one material (ADR-054). A release
+ * that points at a missing or non-material template, or lists the wrong number
+ * of steps, would make the command unusable or spendable on a bound item, so
+ * those combinations are errors rather than warnings.
+ */
+function validateEnhancementRule(bundle: ContentBundle, issues: ContentIssue[]): void {
+  const rule = bundle.rules?.enhancement;
+  if (rule === undefined) {
+    return;
+  }
+  if (rule.levels.length !== rule.maxLevel) {
+    issue(
+      issues,
+      'error',
+      'rules.enhancement.levels',
+      `强化等级费用应为 ${String(rule.maxLevel)} 档，实际 ${String(rule.levels.length)} 档`,
+    );
+  }
+  const material = bundle.items[rule.materialTemplateId];
+  if (material === undefined) {
+    issue(
+      issues,
+      'error',
+      'rules.enhancement.materialTemplateId',
+      `强化材料 "${rule.materialTemplateId}" 不存在`,
+    );
+  } else if (material.kind !== 'material') {
+    issue(
+      issues,
+      'error',
+      'rules.enhancement.materialTemplateId',
+      `强化材料 "${rule.materialTemplateId}" 必须是材料类物品`,
+    );
+  } else if (!material.stackable) {
+    issue(
+      issues,
+      'error',
+      'rules.enhancement.materialTemplateId',
+      `强化材料 "${rule.materialTemplateId}" 必须可堆叠`,
+    );
+  } else if (material.buyPrice !== undefined) {
+    issue(
+      issues,
+      'warning',
+      'rules.enhancement.materialTemplateId',
+      '强化材料可在商店购买，强化成本会被金币直接替代',
+    );
+  }
+  for (const [index, level] of rule.levels.entries()) {
+    if (level.gold === 0 && level.materials === 0) {
+      issue(
+        issues,
+        'error',
+        `rules.enhancement.levels.${String(index)}`,
+        `+${String(index + 1)} 没有金币或材料成本，强化不消耗任何资源`,
+      );
+    }
+  }
+}
+
 function validateRules(bundle: ContentBundle, issues: ContentIssue[]): void {
   validatePartyRule(bundle, issues);
   validateDungeonRule(bundle, issues);
+  validateEnhancementRule(bundle, issues);
   const rule = bundle.rules?.deathPenalty;
   if (rule === undefined) {
     return;

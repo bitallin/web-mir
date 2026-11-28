@@ -330,6 +330,58 @@ describe('content validation', () => {
     ).toBe(true);
   });
 
+  it('ships a five-step enhancement curve paid in gold and stones', () => {
+    const rule = BASE_CONTENT_BUNDLE.rules?.enhancement;
+    expect(rule?.maxLevel).toBe(5);
+    expect(rule?.levels).toHaveLength(5);
+    expect(rule?.materialTemplateId).toBe('enhance_stone');
+    expect(BASE_CONTENT_BUNDLE.items.enhance_stone?.kind).toBe('material');
+    expect(rule?.levels.every((entry) => entry.gold > 0 && entry.materials > 0)).toBe(true);
+  });
+
+  it('rejects an enhancement curve whose step count differs from its cap', () => {
+    const result = validateContentBundle(
+      withMutation((bundle) => {
+        if (bundle.rules?.enhancement !== undefined) {
+          bundle.rules.enhancement.levels = bundle.rules.enhancement.levels.slice(0, 3);
+        }
+      }),
+    );
+    expect(result.valid).toBe(false);
+    expect(
+      result.issues.some(
+        (issue) => issue.path === 'rules.enhancement.levels' && issue.severity === 'error',
+      ),
+    ).toBe(true);
+  });
+
+  it('rejects enhancement material that is missing, equipment or free', () => {
+    for (const [templateId, path] of [
+      ['missing_stone', 'rules.enhancement.materialTemplateId'],
+      ['warrior_sword', 'rules.enhancement.materialTemplateId'],
+    ] as const) {
+      const result = validateContentBundle(
+        withMutation((bundle) => {
+          if (bundle.rules?.enhancement !== undefined) {
+            bundle.rules.enhancement.materialTemplateId = templateId;
+          }
+        }),
+      );
+      expect(result.valid).toBe(false);
+      expect(result.issues.some((issue) => issue.path === path)).toBe(true);
+    }
+
+    const freeStep = validateContentBundle(
+      withMutation((bundle) => {
+        if (bundle.rules?.enhancement !== undefined) {
+          bundle.rules.enhancement.levels[0] = { gold: 0, materials: 0 };
+        }
+      }),
+    );
+    expect(freeStep.valid).toBe(false);
+    expect(freeStep.issues.some((issue) => issue.path === 'rules.enhancement.levels.0')).toBe(true);
+  });
+
   it('rejects an out-of-range auto pickup radius', () => {
     const result = validateContentBundle(
       withMutation((bundle) => {

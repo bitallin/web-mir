@@ -21,6 +21,7 @@ import {
   guildPresenceSchema,
   guildRefreshSchema,
   guildSnapshotSchema,
+  enhancementResultSchema,
   inventorySnapshotSchema,
   levelUpSchema,
   lootClaimedSchema,
@@ -48,6 +49,7 @@ import {
   type CommandAck,
   type CommandRejected,
   type DungeonSnapshot,
+  type EnhancementResult,
   type EquipmentSlot,
   type FriendPresence,
   type FriendRefresh,
@@ -180,6 +182,7 @@ export type WorldClientCallbacks = {
   onDungeonSnapshot: (snapshot: DungeonSnapshot) => void;
   onRankingSnapshot: (snapshot: RankingSnapshot) => void;
   onAssetResult: (result: AssetResult) => void;
+  onEnhancementResult: (result: EnhancementResult) => void;
   onProgress: (progress: CharacterProgress) => void;
   onLevelUp: (levelUp: LevelUp) => void;
   onLootClaimed: (claimed: LootClaimed) => void;
@@ -414,6 +417,21 @@ export class WorldClient {
       return false;
     }
     room.send(CLIENT_MESSAGES.inventoryEquip, {
+      protocolVersion: PROTOCOL_VERSION,
+      commandId: createUuid(),
+      clientSequence: this.sequence,
+      itemId,
+    });
+    this.sequence += 1;
+    return true;
+  }
+
+  sendEnhance(itemId: string): boolean {
+    const room = this.room;
+    if (room === null || this.stopped || this.transferring) {
+      return false;
+    }
+    room.send(CLIENT_MESSAGES.inventoryEnhance, {
       protocolVersion: PROTOCOL_VERSION,
       commandId: createUuid(),
       clientSequence: this.sequence,
@@ -1098,6 +1116,15 @@ export class WorldClient {
         const parsed = lootClaimedSchema.safeParse(payload);
         if (parsed.success) {
           this.options.callbacks.onLootClaimed(parsed.data);
+        }
+      }),
+    );
+
+    this.unsubscribers.push(
+      room.onMessage(SERVER_MESSAGES.inventoryEnhancement, (payload: unknown) => {
+        const parsed = enhancementResultSchema.safeParse(payload);
+        if (parsed.success) {
+          this.options.callbacks.onEnhancementResult(parsed.data);
         }
       }),
     );

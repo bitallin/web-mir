@@ -571,6 +571,21 @@ const RAW_BASE_CONTENT = {
       buyPrice: 18,
       sellPrice: 6,
     },
+    enhance_stone: {
+      id: 'enhance_stone',
+      name: '强化石',
+      kind: 'material',
+      levelRequirement: 1,
+      stackable: true,
+      maxStack: 50,
+      attackBonus: 0,
+      defenseBonus: 0,
+      maxHpBonus: 0,
+      maxMpBonus: 0,
+      healHp: 0,
+      healMp: 0,
+      sellPrice: 20,
+    },
     slime_gel: {
       id: 'slime_gel',
       name: '史莱姆凝胶',
@@ -1251,6 +1266,7 @@ const RAW_BASE_CONTENT = {
       goldMax: 4,
       entries: [
         { templateId: 'slime_gel', chance: 1, minQuantity: 1, maxQuantity: 2 },
+        { templateId: 'enhance_stone', chance: 0.12, minQuantity: 1, maxQuantity: 1 },
         { templateId: 'small_hp_potion', chance: 0.25, minQuantity: 1, maxQuantity: 1 },
       ],
     },
@@ -1260,6 +1276,7 @@ const RAW_BASE_CONTENT = {
       goldMax: 8,
       entries: [
         { templateId: 'wolf_pelt', chance: 1, minQuantity: 1, maxQuantity: 1 },
+        { templateId: 'enhance_stone', chance: 0.18, minQuantity: 1, maxQuantity: 1 },
         { templateId: 'small_mp_potion', chance: 0.2, minQuantity: 1, maxQuantity: 1 },
         { templateId: 'leather_armor', chance: 0.06, minQuantity: 1, maxQuantity: 1 },
         { templateId: 'warrior_battle_axe', chance: 0.02, minQuantity: 1, maxQuantity: 1 },
@@ -1273,6 +1290,7 @@ const RAW_BASE_CONTENT = {
       goldMax: 6,
       entries: [
         { templateId: 'spider_leg', chance: 1, minQuantity: 1, maxQuantity: 1 },
+        { templateId: 'enhance_stone', chance: 0.18, minQuantity: 1, maxQuantity: 1 },
         { templateId: 'small_mp_potion', chance: 0.2, minQuantity: 1, maxQuantity: 1 },
         { templateId: 'chain_armor', chance: 0.05, minQuantity: 1, maxQuantity: 1 },
       ],
@@ -1283,6 +1301,7 @@ const RAW_BASE_CONTENT = {
       goldMax: 18,
       entries: [
         { templateId: 'stone_core', chance: 1, minQuantity: 1, maxQuantity: 1 },
+        { templateId: 'enhance_stone', chance: 1, minQuantity: 1, maxQuantity: 2 },
         { templateId: 'leather_armor', chance: 0.05, minQuantity: 1, maxQuantity: 1 },
         { templateId: 'chain_armor', chance: 0.08, minQuantity: 1, maxQuantity: 1 },
         { templateId: 'plate_armor', chance: 0.04, minQuantity: 1, maxQuantity: 1 },
@@ -1297,6 +1316,7 @@ const RAW_BASE_CONTENT = {
       goldMax: 40,
       entries: [
         { templateId: 'alpha_pelt', chance: 1, minQuantity: 1, maxQuantity: 1 },
+        { templateId: 'enhance_stone', chance: 0.6, minQuantity: 1, maxQuantity: 1 },
         { templateId: 'small_hp_potion', chance: 0.5, minQuantity: 1, maxQuantity: 1 },
         { templateId: 'leather_armor', chance: 0.15, minQuantity: 1, maxQuantity: 1 },
         { templateId: 'plate_armor', chance: 0.08, minQuantity: 1, maxQuantity: 1 },
@@ -1312,6 +1332,7 @@ const RAW_BASE_CONTENT = {
       goldMax: 28,
       entries: [
         { templateId: 'bone_shard', chance: 1, minQuantity: 1, maxQuantity: 2 },
+        { templateId: 'enhance_stone', chance: 0.25, minQuantity: 1, maxQuantity: 1 },
         { templateId: 'small_hp_potion', chance: 0.25, minQuantity: 1, maxQuantity: 1 },
         { templateId: 'stone_plate_armor', chance: 0.04, minQuantity: 1, maxQuantity: 1 },
         { templateId: 'warrior_steel_greataxe', chance: 0.03, minQuantity: 1, maxQuantity: 1 },
@@ -1325,6 +1346,7 @@ const RAW_BASE_CONTENT = {
       goldMax: 34,
       entries: [
         { templateId: 'corrupt_crystal', chance: 1, minQuantity: 1, maxQuantity: 1 },
+        { templateId: 'enhance_stone', chance: 0.25, minQuantity: 1, maxQuantity: 1 },
         { templateId: 'small_mp_potion', chance: 0.3, minQuantity: 1, maxQuantity: 1 },
         { templateId: 'large_hp_potion', chance: 0.08, minQuantity: 1, maxQuantity: 1 },
         { templateId: 'stone_plate_armor', chance: 0.03, minQuantity: 1, maxQuantity: 1 },
@@ -1339,6 +1361,7 @@ const RAW_BASE_CONTENT = {
       goldMax: 110,
       entries: [
         { templateId: 'gargoyle_core', chance: 1, minQuantity: 1, maxQuantity: 1 },
+        { templateId: 'enhance_stone', chance: 0.4, minQuantity: 1, maxQuantity: 2 },
         { templateId: 'large_hp_potion', chance: 0.6, minQuantity: 1, maxQuantity: 1 },
         { templateId: 'large_mp_potion', chance: 0.4, minQuantity: 1, maxQuantity: 1 },
         { templateId: 'gargoyle_guard_armor', chance: 0.12, minQuantity: 1, maxQuantity: 1 },
@@ -1359,6 +1382,7 @@ const RAW_BASE_CONTENT = {
           maxQuantity: 2,
           contested: true,
         },
+        { templateId: 'enhance_stone', chance: 1, minQuantity: 2, maxQuantity: 3 },
         { templateId: 'large_hp_potion', chance: 0.7, minQuantity: 1, maxQuantity: 1 },
         { templateId: 'large_mp_potion', chance: 0.5, minQuantity: 1, maxQuantity: 1 },
         {
@@ -1397,6 +1421,7 @@ const RAW_BASE_CONTENT = {
       goldMax: 40,
       entries: [
         { templateId: 'altar_cinder', chance: 0.35, minQuantity: 1, maxQuantity: 1 },
+        { templateId: 'enhance_stone', chance: 0.4, minQuantity: 1, maxQuantity: 1 },
         { templateId: 'large_hp_potion', chance: 0.35, minQuantity: 1, maxQuantity: 1 },
         { templateId: 'bone_shard', chance: 0.5, minQuantity: 1, maxQuantity: 1 },
       ],
@@ -1407,6 +1432,7 @@ const RAW_BASE_CONTENT = {
       goldMax: 44,
       entries: [
         { templateId: 'altar_cinder', chance: 0.3, minQuantity: 1, maxQuantity: 1 },
+        { templateId: 'enhance_stone', chance: 0.4, minQuantity: 1, maxQuantity: 1 },
         { templateId: 'large_mp_potion', chance: 0.35, minQuantity: 1, maxQuantity: 1 },
         { templateId: 'corrupt_crystal', chance: 0.4, minQuantity: 1, maxQuantity: 1 },
       ],
@@ -1417,6 +1443,7 @@ const RAW_BASE_CONTENT = {
       goldMax: 460,
       entries: [
         { templateId: 'altar_cinder', chance: 1, minQuantity: 2, maxQuantity: 3 },
+        { templateId: 'enhance_stone', chance: 1, minQuantity: 2, maxQuantity: 3 },
         { templateId: 'large_hp_potion', chance: 0.8, minQuantity: 1, maxQuantity: 1 },
         { templateId: 'large_mp_potion', chance: 0.6, minQuantity: 1, maxQuantity: 1 },
         {
@@ -1472,6 +1499,18 @@ const RAW_BASE_CONTENT = {
       dailyEntriesPerCharacter: 3,
       clearReward: { exp: 500, gold: 120 },
     },
+    enhancement: {
+      maxLevel: 5,
+      bonusPerLevelPermille: 150,
+      materialTemplateId: 'enhance_stone',
+      levels: [
+        { gold: 80, materials: 1 },
+        { gold: 200, materials: 2 },
+        { gold: 450, materials: 3 },
+        { gold: 900, materials: 5 },
+        { gold: 1_800, materials: 8 },
+      ],
+    },
   },
   quests: {
     quest_slime_cleanup: {
@@ -1484,7 +1523,10 @@ const RAW_BASE_CONTENT = {
       rewards: {
         exp: 60,
         gold: 20,
-        items: [{ templateId: 'small_hp_potion', quantity: 1 }],
+        items: [
+          { templateId: 'small_hp_potion', quantity: 1 },
+          { templateId: 'enhance_stone', quantity: 1 },
+        ],
       },
     },
     quest_supply_delivery: {
@@ -1532,6 +1574,7 @@ const RAW_BASE_CONTENT = {
         items: [
           { templateId: 'small_hp_potion', quantity: 1 },
           { templateId: 'small_mp_potion', quantity: 1 },
+          { templateId: 'enhance_stone', quantity: 1 },
         ],
       },
     },
@@ -1560,7 +1603,10 @@ const RAW_BASE_CONTENT = {
       rewards: {
         exp: 260,
         gold: 60,
-        items: [{ templateId: 'small_hp_potion', quantity: 2 }],
+        items: [
+          { templateId: 'small_hp_potion', quantity: 2 },
+          { templateId: 'enhance_stone', quantity: 2 },
+        ],
       },
     },
     quest_alpha_wolf: {
@@ -1574,7 +1620,10 @@ const RAW_BASE_CONTENT = {
       rewards: {
         exp: 400,
         gold: 100,
-        items: [{ templateId: 'alpha_pelt', quantity: 1 }],
+        items: [
+          { templateId: 'alpha_pelt', quantity: 1 },
+          { templateId: 'enhance_stone', quantity: 2 },
+        ],
       },
     },
     quest_ruins_bones: {
@@ -1661,7 +1710,10 @@ const RAW_BASE_CONTENT = {
       rewards: {
         exp: 50,
         gold: 15,
-        items: [{ templateId: 'small_hp_potion', quantity: 1 }],
+        items: [
+          { templateId: 'small_hp_potion', quantity: 1 },
+          { templateId: 'enhance_stone', quantity: 1 },
+        ],
       },
     },
     quest_daily_wolf_hunt: {
@@ -1675,7 +1727,10 @@ const RAW_BASE_CONTENT = {
       rewards: {
         exp: 120,
         gold: 30,
-        items: [{ templateId: 'small_mp_potion', quantity: 1 }],
+        items: [
+          { templateId: 'small_mp_potion', quantity: 1 },
+          { templateId: 'enhance_stone', quantity: 1 },
+        ],
       },
     },
     quest_daily_ruins_patrol: {

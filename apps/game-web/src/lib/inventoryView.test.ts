@@ -3,9 +3,11 @@ import { describe, expect, it } from 'vitest';
 import type { ItemView } from '@web-legend/contracts';
 
 import {
+  bagMaterialCount,
   describeDelta,
   equipmentDelta,
   itemStatLine,
+  planEnhancement,
   qualityOf,
   sortBagItems,
 } from './inventoryView';
@@ -141,6 +143,60 @@ describe('item stat line', () => {
     expect(
       itemStatLine(item({ itemId: 'd', templateId: 'cloth', kind: 'armor', defenseBonus: 2 })),
     ).toBe('防御 +2');
+  });
+
+  it('counts enhancement material across bag stacks', () => {
+    expect(
+      bagMaterialCount(
+        [
+          item({ itemId: 'a', templateId: 'enhance_stone', kind: 'material', quantity: 3 }),
+          item({ itemId: 'b', templateId: 'enhance_stone', kind: 'material', quantity: 2 }),
+          item({ itemId: 'c', templateId: 'potion', kind: 'consumable', quantity: 9 }),
+        ],
+        'enhance_stone',
+      ),
+    ).toBe(5);
+    expect(bagMaterialCount([], 'enhance_stone')).toBe(0);
+  });
+
+  it('plans the next upgrade from the private rule and the bag', () => {
+    const enhancement = {
+      maxLevel: 5,
+      bonusPerLevelPermille: 150,
+      materialTemplateId: 'enhance_stone',
+      materialName: '强化石',
+      levels: [
+        { gold: 80, materials: 1 },
+        { gold: 200, materials: 2 },
+      ],
+    };
+    const sword = item({ itemId: 'w', templateId: 'warrior_sword', equipSlot: 'weapon' });
+    expect(planEnhancement(sword, undefined, 999, 99)).toBeNull();
+    expect(
+      planEnhancement(item({ itemId: 'p', templateId: 'potion' }), enhancement, 999, 99),
+    ).toBeNull();
+
+    expect(planEnhancement(sword, enhancement, 80, 1)).toEqual({
+      nextLevel: 1,
+      maxed: false,
+      affordable: true,
+      costLabel: '80 金币 · 1 强化石',
+    });
+    expect(planEnhancement(sword, enhancement, 79, 1)?.affordable).toBe(false);
+    expect(planEnhancement(sword, enhancement, 80, 0)?.affordable).toBe(false);
+
+    const upgraded = { ...sword, enhancementLevel: 1 };
+    expect(planEnhancement(upgraded, enhancement, 200, 2)).toMatchObject({
+      nextLevel: 2,
+      affordable: true,
+    });
+    const maxed = { ...sword, enhancementLevel: 5 };
+    expect(planEnhancement(maxed, enhancement, 999, 99)).toEqual({
+      nextLevel: 5,
+      maxed: true,
+      affordable: false,
+      costLabel: '已满级',
+    });
   });
 
   it('describes consumables, empty gear and materials', () => {

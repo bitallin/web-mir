@@ -47,6 +47,7 @@ declare global {
       pickupDrop: (dropId: string) => boolean;
       equipItem: (itemId: string) => boolean;
       unequipSlot: (slot: 'weapon' | 'armor') => boolean;
+      enhanceItem: (itemId: string) => boolean;
       useItem: (itemId: string) => boolean;
       inviteToParty: (playerId: string) => boolean;
       acceptPartyInvite: () => boolean;

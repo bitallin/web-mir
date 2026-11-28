@@ -69,6 +69,8 @@ import {
   tradeStateSchema,
   TRADE_RANGE_TILES,
   sessionKickedSchema,
+  enhancementResultSchema,
+  inventoryEnhanceSchema,
   inventoryEquipSchema,
   inventorySnapshotSchema,
   inventoryUnequipSchema,
@@ -708,6 +710,9 @@ export class WorldMapRoom extends Room<{ state: WorldStateInstance }> {
     });
     this.onMessage<unknown>(CLIENT_MESSAGES.inventoryUnequip, (client, message) => {
       this.handleInventoryUnequip(client, message);
+    });
+    this.onMessage<unknown>(CLIENT_MESSAGES.inventoryEnhance, (client, message) => {
+      this.handleInventoryEnhance(client, message);
     });
     this.onMessage<unknown>(CLIENT_MESSAGES.inventoryUse, (client, message) => {
       this.handleInventoryUse(client, message);
@@ -4144,6 +4149,40 @@ export class WorldMapRoom extends Room<{ state: WorldStateInstance }> {
       (session, outcome) => {
         if (outcome.vitals !== undefined) {
           this.combat.setPlayerVitals(session.playerId, outcome.vitals);
+        }
+      },
+    );
+  }
+
+  private handleInventoryEnhance(client: Client, raw: unknown): void {
+    const parsed = inventoryEnhanceSchema.safeParse(raw);
+    if (!parsed.success) {
+      this.sendRejection(client, extractCommandMeta(raw), 'INVALID_PAYLOAD');
+      return;
+    }
+    const command = parsed.data;
+    void this.runAssetCommand(
+      client,
+      command,
+      'inventory_enhance',
+      (session) => this.requireAlive(session),
+      (session) =>
+        this.assets.enhance({
+          characterId: session.playerId,
+          commandId: command.commandId,
+          itemId: command.itemId,
+        }),
+      (session, outcome) => {
+        this.combat.updatePlayerProgress(session.playerId, {
+          level: outcome.snapshot.level,
+          stats: outcome.stats,
+        });
+        this.sendProfile(session.client, session.playerId);
+        if (outcome.enhancement !== null) {
+          session.client.send(
+            SERVER_MESSAGES.inventoryEnhancement,
+            enhancementResultSchema.parse(outcome.enhancement),
+          );
         }
       },
     );

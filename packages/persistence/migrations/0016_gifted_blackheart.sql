@@ -1,0 +1,2 @@
+ALTER TABLE "item_instances" ADD COLUMN "enhancement_level" integer DEFAULT 0 NOT NULL;--> statement-breakpoint
+ALTER TABLE "item_instances" ADD CONSTRAINT "item_instances_enhancement_check" CHECK ("item_instances"."enhancement_level" >= 0 AND "item_instances"."enhancement_level" <= 10);

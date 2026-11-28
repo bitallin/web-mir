@@ -44,6 +44,9 @@ export {
   STARTER_GOLD,
   STARTER_KIT,
   canEquip,
+  enhancedEquipmentBonuses,
+  enhancedItemBonus,
+  enhancementCost,
   equipmentBonuses,
   findInventoryPlacement,
   isConsumable,
@@ -58,6 +61,7 @@ export {
   statsWithEquipment,
 } from './items';
 export type {
+  EnhancedEquippedItem,
   EquippedItem,
   EquipmentBonuses,
   InventoryPlacement,

@@ -4,6 +4,8 @@ import {
   INVENTORY_CAPACITY,
   SHOP_MAX_QUANTITY,
   assetResultSchema,
+  enhancementResultSchema,
+  inventoryEnhanceSchema,
   inventoryEquipSchema,
   inventorySnapshotSchema,
   inventoryUseSchema,
@@ -226,6 +228,78 @@ describe('inventory snapshot schema', () => {
         items: [],
         equipment: { weapon: null, armor: null },
       },
+      serverTime: 1,
+    });
+    expect(result.success).toBe(true);
+  });
+});
+
+describe('gear enhancement contracts', () => {
+  const command = {
+    protocolVersion: 1,
+    commandId: COMMAND_ID,
+    clientSequence: 7,
+    itemId: ITEM_ID,
+  };
+
+  it('accepts an enhance command with only the item id', () => {
+    expect(inventoryEnhanceSchema.safeParse(command).success).toBe(true);
+    expect(inventoryEnhanceSchema.safeParse({ ...command, level: 5 }).success).toBe(false);
+    expect(inventoryEnhanceSchema.safeParse({ ...command, gold: 0 }).success).toBe(false);
+  });
+
+  it('carries the upgrade level and enhanced stats on an item view', () => {
+    expect(itemViewSchema.safeParse(item({ enhancementLevel: 3 })).success).toBe(true);
+    expect(itemViewSchema.safeParse(item({ enhancementLevel: 0 })).success).toBe(true);
+    expect(itemViewSchema.safeParse(item({ enhancementLevel: 11 })).success).toBe(false);
+  });
+
+  it('accepts a private enhancement rule in the snapshot and rejects bad costs', () => {
+    const base = {
+      characterId: CHARACTER_ID,
+      level: 1,
+      exp: 0,
+      expToNextLevel: 30,
+      gold: 100,
+      hp: 10,
+      maxHp: 120,
+      mp: 0,
+      maxMp: 30,
+      attack: 12,
+      defense: 8,
+      capacity: INVENTORY_CAPACITY,
+      items: [],
+      equipment: { weapon: null, armor: null },
+      enhancement: {
+        maxLevel: 5,
+        bonusPerLevelPermille: 150,
+        materialTemplateId: 'enhance_stone',
+        materialName: '强化石',
+        levels: [
+          { gold: 80, materials: 1 },
+          { gold: 200, materials: 2 },
+        ],
+      },
+    };
+    expect(inventorySnapshotSchema.safeParse(base).success).toBe(true);
+    expect(
+      inventorySnapshotSchema.safeParse({
+        ...base,
+        enhancement: { ...base.enhancement, levels: [{ gold: -1, materials: 1 }] },
+      }).success,
+    ).toBe(false);
+  });
+
+  it('accepts a committed enhancement result', () => {
+    const result = enhancementResultSchema.safeParse({
+      itemId: ITEM_ID,
+      templateId: 'warrior_sword',
+      name: '铁剑',
+      level: 1,
+      maxLevel: 5,
+      goldSpent: 80,
+      materialTemplateId: 'enhance_stone',
+      materialSpent: 1,
       serverTime: 1,
     });
     expect(result.success).toBe(true);

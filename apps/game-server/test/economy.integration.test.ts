@@ -11,6 +11,7 @@ import {
   characterProgressSchema,
   combatProfileSchema,
   commandRejectedSchema,
+  enhancementResultSchema,
   inventorySnapshotSchema,
   lootClaimedSchema,
   questNavigationSchema,
@@ -23,6 +24,7 @@ import {
   type CommandRejected,
   type CombatProfile,
   type ContentBundle,
+  type EnhancementResult,
   type InventorySnapshot,
   type LootClaimed,
   type QuestNavigation,
@@ -506,6 +508,102 @@ describe.runIf(databaseUrl !== undefined)('world_map economy', () => {
     );
     expect(reloaded.equipment.weapon?.templateId).toBe('warrior_sword');
     expect(reloaded.attack).toBe(18);
+  });
+
+  it('enhances an item over the socket and carries the level into equipped stats', async () => {
+    const actor = await wildsActor({ gold: 500 });
+    const [sword] = await db
+      .insert(itemInstances)
+      .values({
+        templateId: 'warrior_sword',
+        characterId: actor.character.id,
+        container: 'inventory',
+        slotIndex: 5,
+        quantity: 1,
+      })
+      .returning();
+    await db.insert(itemInstances).values({
+      templateId: 'enhance_stone',
+      characterId: actor.character.id,
+      container: 'inventory',
+      slotIndex: 6,
+      quantity: 1,
+    });
+
+    const room = await createWorld(actor.ticket);
+    const inventories: InventorySnapshot[] = [];
+    const results: AssetResult[] = [];
+    const enhancements: EnhancementResult[] = [];
+    room.onMessage('inventory.snapshot', (payload: unknown) => {
+      inventories.push(inventorySnapshotSchema.parse(payload));
+    });
+    room.onMessage('asset.result', (payload: unknown) => {
+      results.push(assetResultSchema.parse(payload));
+    });
+    room.onMessage('inventory.enhance.result', (payload: unknown) => {
+      enhancements.push(enhancementResultSchema.parse(payload));
+    });
+    await waitUntil(
+      () =>
+        inventories.some((snapshot) => snapshot.items.some((item) => item.itemId === sword!.id)),
+      5_000,
+      'starter weapon in the bag',
+    );
+
+    room.send('inventory.enhance', {
+      protocolVersion: PROTOCOL_VERSION,
+      commandId: randomUUID(),
+      clientSequence: 0,
+      itemId: sword!.id,
+    });
+
+    await waitUntil(() => enhancements.length > 0 && results.length > 0, 5_000, 'enhance result');
+    expect(enhancements[0]).toMatchObject({
+      itemId: sword!.id,
+      templateId: 'warrior_sword',
+      name: '铁剑',
+      level: 1,
+      maxLevel: 5,
+      goldSpent: 80,
+      materialSpent: 1,
+    });
+    const upgraded = results.at(-1);
+    expect(upgraded?.kind).toBe('inventory_enhance');
+    expect(upgraded?.snapshot.gold).toBe(420);
+    expect(upgraded?.snapshot.enhancement?.levels).toHaveLength(5);
+    expect(
+      upgraded?.snapshot.items.find((item) => item.itemId === sword!.id)?.enhancementLevel,
+    ).toBe(1);
+    expect(upgraded?.snapshot.items.some((item) => item.templateId === 'enhance_stone')).toBe(
+      false,
+    );
+
+    room.send('inventory.equip', {
+      protocolVersion: PROTOCOL_VERSION,
+      commandId: randomUUID(),
+      clientSequence: 1,
+      itemId: sword!.id,
+    });
+    await waitUntil(
+      () => results.some((result) => result.kind === 'inventory_equip'),
+      5_000,
+      'equip result',
+    );
+    const equipped = results.filter((result) => result.kind === 'inventory_equip').at(-1);
+    expect(equipped?.snapshot.attack).toBe(19);
+    expect(equipped?.snapshot.equipment.weapon?.enhancementLevel).toBe(1);
+
+    await room.leave();
+    await waitForLeaseRelease(actor.character.id);
+    const ticket = await issueTicket(db, actor);
+    const secondRoom = await createWorld(ticket);
+    const reloaded = await waitForMessage<InventorySnapshot>(
+      secondRoom,
+      'inventory.snapshot',
+      (payload) => inventorySnapshotSchema.parse(payload),
+    );
+    expect(reloaded.equipment.weapon?.enhancementLevel).toBe(1);
+    expect(reloaded.attack).toBe(19);
   });
 
   it('serves the town merchant catalog and settles buy and sell over the socket', async () => {

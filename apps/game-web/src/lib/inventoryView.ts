@@ -1,4 +1,4 @@
-import type { ItemKind, ItemQuality, ItemView } from '@web-legend/contracts';
+import type { EnhancementView, ItemKind, ItemQuality, ItemView } from '@web-legend/contracts';
 
 /**
  * Display-only helpers for the bag panel. Ordering and comparison never change
@@ -12,6 +12,52 @@ export const QUALITY_LABELS: Record<ItemQuality, string> = {
 
 export function qualityOf(item: Pick<ItemView, 'quality'>): ItemQuality {
   return item.quality ?? 'common';
+}
+
+/** Total units of one template held in the bag, across every stack. */
+export function bagMaterialCount(
+  items: readonly Pick<ItemView, 'templateId' | 'quantity'>[],
+  templateId: string,
+): number {
+  return items
+    .filter((item) => item.templateId === templateId)
+    .reduce((sum, item) => sum + item.quantity, 0);
+}
+
+export type EnhancementPlan = {
+  nextLevel: number;
+  maxed: boolean;
+  affordable: boolean;
+  costLabel: string;
+};
+
+/**
+ * What the bag would do next for this item. The server still re-checks gold and
+ * materials; this only decides the button label and whether it looks disabled.
+ */
+export function planEnhancement(
+  item: Pick<ItemView, 'equipSlot' | 'enhancementLevel'>,
+  enhancement: EnhancementView | undefined,
+  gold: number,
+  materialCount: number,
+): EnhancementPlan | null {
+  if (enhancement === undefined || item.equipSlot === undefined) {
+    return null;
+  }
+  const level = item.enhancementLevel ?? 0;
+  if (level >= enhancement.maxLevel) {
+    return { nextLevel: level, maxed: true, affordable: false, costLabel: '已满级' };
+  }
+  const cost = enhancement.levels[level];
+  if (cost === undefined) {
+    return null;
+  }
+  return {
+    nextLevel: level + 1,
+    maxed: false,
+    affordable: gold >= cost.gold && materialCount >= cost.materials,
+    costLabel: `${String(cost.gold)} 金币 · ${String(cost.materials)} ${enhancement.materialName}`,
+  };
 }
 
 export type StatDelta = {

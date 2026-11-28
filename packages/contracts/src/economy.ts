@@ -78,6 +78,12 @@ export const itemViewSchema = z
      * server's snapshot still decodes; the client only disables when false.
      */
     tradeable: z.boolean().optional(),
+    /**
+     * Upgrade level of this instance (ADR-054). Absent means +0, so older
+     * payloads keep decoding. The stat fields above are already the enhanced
+     * values; the client never recomputes them.
+     */
+    enhancementLevel: z.number().int().min(0).max(10).optional(),
   })
   .strict();
 
@@ -91,6 +97,37 @@ export const equipmentViewSchema = z
   .strict();
 
 export type EquipmentView = z.infer<typeof equipmentViewSchema>;
+
+/**
+ * Price of one upgrade step. Shared by the content rule and the private
+ * snapshot so both sides read the same shape; the server is still the only
+ * side that spends anything.
+ */
+export const enhancementLevelCostSchema = z
+  .object({
+    gold: z.number().int().min(0).max(1_000_000),
+    materials: z.number().int().min(0).max(100),
+  })
+  .strict();
+
+export type EnhancementLevelCost = z.infer<typeof enhancementLevelCostSchema>;
+
+/**
+ * Private copy of the room's enhancement rule (ADR-054). The client uses it to
+ * show costs and disable actions it knows will fail; the server still recomputes
+ * every price and material count when the command arrives.
+ */
+export const enhancementViewSchema = z
+  .object({
+    maxLevel: z.number().int().min(1).max(10),
+    bonusPerLevelPermille: z.number().int().min(1).max(1_000),
+    materialTemplateId: templateIdSchema,
+    materialName: z.string().min(1).max(24),
+    levels: z.array(enhancementLevelCostSchema).max(10),
+  })
+  .strict();
+
+export type EnhancementView = z.infer<typeof enhancementViewSchema>;
 
 /**
  * Complete private asset state for one character. Delivered after the join
@@ -113,6 +150,8 @@ export const inventorySnapshotSchema = z
     capacity: z.number().int().positive(),
     items: z.array(itemViewSchema).max(INVENTORY_CAPACITY),
     equipment: equipmentViewSchema,
+    /** Absent when the release has no `rules.enhancement` (ADR-054). */
+    enhancement: enhancementViewSchema.optional(),
   })
   .strict();
 
@@ -130,6 +169,7 @@ export const assetCommandKindSchema = z.enum([
   'party_kill_reward',
   'trade_settle',
   'dungeon_clear_reward',
+  'inventory_enhance',
 ]);
 
 export type AssetCommandKind = z.infer<typeof assetCommandKindSchema>;
@@ -175,6 +215,37 @@ export const inventoryUseSchema = z
   .strict();
 
 export type InventoryUse = z.infer<typeof inventoryUseSchema>;
+
+/** One upgrade step for an owned equipment instance (ADR-054). */
+export const inventoryEnhanceSchema = z
+  .object({
+    ...assetCommandBase,
+    itemId: z.uuid(),
+  })
+  .strict();
+
+export type InventoryEnhance = z.infer<typeof inventoryEnhanceSchema>;
+
+/**
+ * Sent only after the upgrade transaction committed. The client uses it for the
+ * toast and the bag pulse; the authoritative level is still the one in the
+ * `inventory.snapshot` that follows it.
+ */
+export const enhancementResultSchema = z
+  .object({
+    itemId: z.uuid(),
+    templateId: templateIdSchema,
+    name: z.string().min(1).max(24),
+    level: z.number().int().min(1).max(10),
+    maxLevel: z.number().int().min(1).max(10),
+    goldSpent: z.number().int().min(0),
+    materialTemplateId: templateIdSchema,
+    materialSpent: z.number().int().min(0),
+    serverTime: z.number().nonnegative(),
+  })
+  .strict();
+
+export type EnhancementResult = z.infer<typeof enhancementResultSchema>;
 
 const merchantIdSchema = z
   .string()

@@ -936,6 +936,30 @@ class WorldSession {
           }
           this.updateState((previous) => ({ ...previous, inventory: result.snapshot }));
         },
+        onEnhancementResult: (result) => {
+          this.sfx.play('levelup');
+          this.pulseBag();
+          const cost = [`${String(result.goldSpent)} 金币`];
+          if (result.materialSpent > 0) {
+            cost.push(`${String(result.materialSpent)} 强化石`);
+          }
+          this.pushNotice(
+            'info',
+            `强化成功：${result.name} +${String(result.level)}（消耗 ${cost.join('、')}）`,
+          );
+          this.updateState((previous) => ({
+            ...previous,
+            combatLog: [
+              ...previous.combatLog,
+              {
+                id: `enhance-${result.itemId}-${String(result.level)}-${String(result.serverTime)}`,
+                text: `强化成功：${result.name} +${String(result.level)}`,
+                tone: 'system' as const,
+                at: Date.now(),
+              },
+            ].slice(-MAX_COMBAT_LOG),
+          }));
+        },
         onProgress: (progress) => {
           const next = withProgress(this.inventory, progress);
           this.inventory = next;
@@ -1185,6 +1209,15 @@ class WorldSession {
 
   unequip(slot: EquipmentSlot): boolean {
     const sent = this.client?.sendUnequip(slot) ?? false;
+    if (sent) {
+      this.commandCount += 1;
+      this.updateState((previous) => ({ ...previous, commandCount: this.commandCount }));
+    }
+    return sent;
+  }
+
+  enhance(itemId: string): boolean {
+    const sent = this.client?.sendEnhance(itemId) ?? false;
     if (sent) {
       this.commandCount += 1;
       this.updateState((previous) => ({ ...previous, commandCount: this.commandCount }));
@@ -2075,6 +2108,7 @@ class WorldSession {
       pickupDrop: (dropId) => this.pickup(dropId),
       equipItem: (itemId) => this.equip(itemId),
       unequipSlot: (slot) => this.unequip(slot),
+      enhanceItem: (itemId) => this.enhance(itemId),
       useItem: (itemId) => this.consumeItem(itemId),
       buyFromShop: (merchantId, templateId, quantity) =>
         this.shopBuy(merchantId, templateId, quantity),
@@ -2144,6 +2178,7 @@ export type WorldSessionControls = {
   pickup: (dropId: string) => boolean;
   equip: (itemId: string) => boolean;
   unequip: (slot: EquipmentSlot) => boolean;
+  enhance: (itemId: string) => boolean;
   consumeItem: (itemId: string) => boolean;
   shopBuy: (merchantId: string, templateId: string, quantity: number) => boolean;
   shopSell: (merchantId: string, itemId: string, quantity: number) => boolean;
@@ -2258,6 +2293,7 @@ export function useWorldSession(
     (slot: EquipmentSlot) => sessionRef.current?.unequip(slot) ?? false,
     [],
   );
+  const enhance = useCallback((itemId: string) => sessionRef.current?.enhance(itemId) ?? false, []);
   const consumeItem = useCallback(
     (itemId: string) => sessionRef.current?.consumeItem(itemId) ?? false,
     [],
@@ -2416,6 +2452,7 @@ export function useWorldSession(
     pickup,
     equip,
     unequip,
+    enhance,
     consumeItem,
     shopBuy,
     shopSell,

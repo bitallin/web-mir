@@ -37,16 +37,16 @@ describe('loot tables', () => {
 
   it('rolls gold and every entry with a fixed number of draws', () => {
     const table = requireLootTable('wild_slime');
-    // Gold, then (chance, quantity) for each of the two entries.
-    const rng = sequenceRng([0.5, 0.1, 0.9, 0.9, 0.0]);
+    // Gold, then (chance, quantity) for each of the three entries.
+    const rng = sequenceRng([0.5, 0.1, 0.9, 0.9, 0.0, 0.9, 0.0]);
     const roll = rollLoot(table, rng);
     const draws = 1 + table.entries.length * 2;
 
-    expect(draws).toBe(5);
+    expect(draws).toBe(7);
     expect(roll.gold).toBe(3);
     expect(roll.exp).toBe(12);
-    // Guaranteed gel rolled 0.1 -> quantity 1..2 with 0.9 -> 2; the potion
-    // chance 0.9 misses its 0.25 threshold.
+    // Guaranteed gel rolled 0.1 -> quantity 1..2 with 0.9 -> 2; the stone and
+    // potion chance rolls of 0.9 miss their lower thresholds.
     expect(roll.items).toEqual([{ templateId: 'slime_gel', quantity: 2 }]);
   });
 

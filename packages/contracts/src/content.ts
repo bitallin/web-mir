@@ -1,7 +1,12 @@
 import { z } from 'zod';
 
 import { characterClassSchema, type CharacterClass } from './character';
-import { equipmentSlotSchema, itemKindSchema, itemQualitySchema } from './economy';
+import {
+  enhancementLevelCostSchema,
+  equipmentSlotSchema,
+  itemKindSchema,
+  itemQualitySchema,
+} from './economy';
 import { tilePointSchema } from './map';
 import { mapIdSchema } from './mapRuntime';
 
@@ -358,6 +363,25 @@ export const dungeonRuleSchema = z
 
 export type DungeonRuleContent = z.infer<typeof dungeonRuleSchema>;
 
+/**
+ * Gear enhancement (ADR-054). Each entry in `levels` is the cost paid to move
+ * one item from level N to N+1; `levels.length` must equal `maxLevel`. Every
+ * level also adds `bonusPerLevelPermille` of the item's own base bonuses, so a
+ * +5 weapon is worth more than the same template at +0 without a second stat
+ * table. Optional on purpose: releases published before enhancement keep their
+ * checksum and simply offer no upgrade path (EL-004).
+ */
+export const enhancementRuleSchema = z
+  .object({
+    maxLevel: z.number().int().min(1).max(10),
+    bonusPerLevelPermille: z.number().int().min(1).max(1_000),
+    materialTemplateId: contentIdSchema,
+    levels: z.array(enhancementLevelCostSchema).min(1).max(10),
+  })
+  .strict();
+
+export type EnhancementRule = z.infer<typeof enhancementRuleSchema>;
+
 export const rulesContentSchema = z
   .object({
     deathPenalty: deathPenaltyRuleSchema.optional(),
@@ -365,6 +389,7 @@ export const rulesContentSchema = z
     dailyReset: dailyResetRuleSchema.optional(),
     loot: lootRuleSchema.optional(),
     dungeon: dungeonRuleSchema.optional(),
+    enhancement: enhancementRuleSchema.optional(),
   })
   .strict();
 

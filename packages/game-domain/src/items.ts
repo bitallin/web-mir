@@ -2,6 +2,7 @@ import { BASE_CONTENT_BUNDLE } from '@web-legend/content-schema/base';
 import type {
   CharacterClass,
   ContentBundle,
+  EnhancementRule,
   ItemContent,
   StarterKitEntry,
 } from '@web-legend/contracts';
@@ -123,6 +124,65 @@ export type EquipmentBonuses = {
   maxHp: number;
   maxMp: number;
 };
+
+/**
+ * One equipped instance as the server sees it: the template plus how far it was
+ * upgraded. Enhancement adds a share of the item's *own* bonuses, so a high-tier
+ * drop is worth more per level than a starter piece without a second stat table
+ * (ADR-054).
+ */
+export type EnhancedEquippedItem = {
+  definition: ItemDefinition;
+  enhancementLevel: number;
+};
+
+/**
+ * One stat as shown to the owner: base plus the upgrade share. The share is
+ * computed once per level and floored, but never below 1 for a stat the item
+ * actually has — otherwise the first upgrade of a cheap weapon would show no
+ * change at all and read as a bug (ADR-054).
+ */
+export function enhancedItemBonus(base: number, level: number, perLevelPermille: number): number {
+  if (level <= 0 || base <= 0) {
+    return base;
+  }
+  const perLevel = Math.max(1, Math.floor((base * perLevelPermille) / 1_000));
+  return base + perLevel * level;
+}
+
+/** The level's cost, or null when the item is already at the rule's cap. */
+export function enhancementCost(
+  rule: EnhancementRule,
+  level: number,
+): EnhancementRule['levels'][number] | null {
+  if (!Number.isInteger(level) || level < 0) {
+    throw new RangeError('enhancement level must be a non-negative integer');
+  }
+  if (level >= rule.maxLevel) {
+    return null;
+  }
+  const entry = rule.levels[level];
+  return entry ?? null;
+}
+
+export function enhancedEquipmentBonuses(
+  equipped: readonly (EnhancedEquippedItem | undefined)[],
+  rule: EnhancementRule | undefined,
+): EquipmentBonuses {
+  const bonuses: EquipmentBonuses = { attack: 0, defense: 0, maxHp: 0, maxMp: 0 };
+  for (const item of equipped) {
+    if (item === undefined) {
+      continue;
+    }
+    const level = rule === undefined ? 0 : item.enhancementLevel;
+    const permille = rule?.bonusPerLevelPermille ?? 0;
+    bonuses.attack += enhancedItemBonus(item.definition.attackBonus, level, permille);
+    bonuses.defense += enhancedItemBonus(item.definition.defenseBonus, level, permille);
+    bonuses.maxHp += enhancedItemBonus(item.definition.maxHpBonus, level, permille);
+    bonuses.maxMp += enhancedItemBonus(item.definition.maxMpBonus, level, permille);
+  }
+  return bonuses;
+}
 
 export function equipmentBonuses(
   equipped: readonly (EquippedItem | undefined)[],

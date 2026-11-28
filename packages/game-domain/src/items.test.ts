@@ -1,11 +1,17 @@
 import { describe, expect, it } from 'vitest';
 
+import { BASE_CONTENT_BUNDLE } from '@web-legend/content-schema/base';
+import type { EnhancementRule } from '@web-legend/contracts';
+
 import { combatStatsFor } from './stats';
 import {
   ITEM_CATALOG,
   STARTER_GOLD,
   STARTER_KIT,
   canEquip,
+  enhancedEquipmentBonuses,
+  enhancedItemBonus,
+  enhancementCost,
   equipmentBonuses,
   findInventoryPlacement,
   isConsumable,
@@ -142,6 +148,64 @@ describe('inventory placement', () => {
         capacity: 24,
       }),
     ).toBeNull();
+  });
+});
+
+describe('gear enhancement', () => {
+  const rule: EnhancementRule = {
+    maxLevel: 3,
+    bonusPerLevelPermille: 200,
+    materialTemplateId: 'enhance_stone',
+    levels: [
+      { gold: 10, materials: 1 },
+      { gold: 20, materials: 2 },
+      { gold: 30, materials: 3 },
+    ],
+  };
+
+  it('adds a floored share of the item own bonus per level', () => {
+    expect(enhancedItemBonus(6, 0, 200)).toBe(6);
+    expect(enhancedItemBonus(6, 1, 200)).toBe(7);
+    expect(enhancedItemBonus(6, 2, 200)).toBe(8);
+    expect(enhancedItemBonus(6, 3, 200)).toBe(9);
+    // Small bases still gain one point per level, never a fraction.
+    expect(enhancedItemBonus(2, 1, 150)).toBe(3);
+    expect(enhancedItemBonus(2, 5, 150)).toBe(7);
+    expect(enhancedItemBonus(0, 5, 200)).toBe(0);
+  });
+
+  it('composes enhanced bonuses across slots and ignores levels without a rule', () => {
+    const sword = requireItem('warrior_sword');
+    const armor = requireItem('cloth_armor');
+    const equipped = [
+      { definition: sword, enhancementLevel: 2 },
+      { definition: armor, enhancementLevel: 1 },
+    ];
+    expect(enhancedEquipmentBonuses(equipped, rule)).toEqual({
+      attack: 8,
+      defense: 3,
+      maxHp: 0,
+      maxMp: 0,
+    });
+    // A release with no rule has no upgrade path; stored levels add nothing.
+    expect(enhancedEquipmentBonuses(equipped, undefined)).toEqual(equipmentBonuses([sword, armor]));
+  });
+
+  it('returns the level cost and refuses to price past the cap', () => {
+    expect(enhancementCost(rule, 0)).toEqual({ gold: 10, materials: 1 });
+    expect(enhancementCost(rule, 2)).toEqual({ gold: 30, materials: 3 });
+    expect(enhancementCost(rule, 3)).toBeNull();
+    expect(() => enhancementCost(rule, -1)).toThrow(RangeError);
+  });
+
+  it('ships a complete baseline rule whose material is a stackable material', () => {
+    const baseline = BASE_CONTENT_BUNDLE.rules?.enhancement;
+    expect(baseline).toBeDefined();
+    expect(baseline?.levels).toHaveLength(baseline?.maxLevel ?? -1);
+    const material = requireItem(baseline?.materialTemplateId ?? '');
+    expect(material.kind).toBe('material');
+    expect(material.stackable).toBe(true);
+    expect(baseline?.levels.every((entry) => entry.gold > 0 && entry.materials > 0)).toBe(true);
   });
 });
 

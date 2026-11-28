@@ -35,6 +35,11 @@ export const itemInstances = pgTable(
     slotIndex: integer('slot_index'),
     equipSlot: text('equip_slot', { enum: EQUIPMENT_SLOT_IDS }),
     quantity: integer('quantity').notNull().default(1),
+    /**
+     * Upgrade level of this instance (ADR-054). The cap is content-driven; the
+     * column bound only keeps a corrupt write out of the database.
+     */
+    enhancementLevel: integer('enhancement_level').notNull().default(0),
     version: integer('version').notNull().default(0),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
@@ -66,6 +71,10 @@ export const itemInstances = pgTable(
       )`,
     ),
     check('item_instances_quantity_check', sql`${table.quantity} > 0`),
+    check(
+      'item_instances_enhancement_check',
+      sql`${table.enhancementLevel} >= 0 AND ${table.enhancementLevel} <= 10`,
+    ),
   ],
 );
 

@@ -73,6 +73,7 @@ declare global {
       pickupDrop: (dropId: string) => boolean;
       equipItem: (itemId: string) => boolean;
       unequipSlot: (slot: EquipmentSlot) => boolean;
+      enhanceItem: (itemId: string) => boolean;
       useItem: (itemId: string) => boolean;
       buyFromShop: (merchantId: string, templateId: string, quantity: number) => boolean;
       sellToShop: (merchantId: string, itemId: string, quantity: number) => boolean;

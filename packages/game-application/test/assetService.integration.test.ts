@@ -162,6 +162,7 @@ describe.runIf(databaseUrl !== undefined)('AssetService with PostgreSQL', () => 
     expect(outcome?.snapshot.exp).toBe(12);
     expect(outcome?.snapshot.gold).toBe(2);
     expect(outcome?.drops.map((drop) => drop.templateId).sort()).toEqual([
+      'enhance_stone',
       'slime_gel',
       'small_hp_potion',
     ]);
@@ -612,6 +613,173 @@ describe.runIf(databaseUrl !== undefined)('AssetService with PostgreSQL', () => 
     expect(secondOutcome.deduplicated).toBe(false);
     expect(firstOutcome.snapshot.equipment.weapon?.itemId).toBe(firstSword.id);
     expect(secondOutcome.snapshot.equipment.weapon?.itemId).toBe(secondSword.id);
+  });
+
+  it('upgrades equipment with gold and stones in one idempotent transaction (ADR-054)', async () => {
+    const warrior = await createCharacter(db, 'warrior', { gold: 2_000 });
+    const sword = await inventoryItem(db, warrior.id, 'warrior_sword');
+    await db.insert(itemInstances).values({
+      templateId: 'enhance_stone',
+      characterId: warrior.id,
+      container: 'inventory',
+      slotIndex: 12,
+      quantity: 3,
+    });
+
+    const commandId = randomUUID();
+    const first = await service.enhance({
+      characterId: warrior.id,
+      commandId,
+      itemId: sword.id,
+    });
+    expect(first.deduplicated).toBe(false);
+    expect(first.enhancement).toMatchObject({
+      itemId: sword.id,
+      templateId: 'warrior_sword',
+      name: '铁剑',
+      level: 1,
+      maxLevel: 5,
+      goldSpent: 80,
+      materialTemplateId: 'enhance_stone',
+      materialSpent: 1,
+    });
+    expect(first.snapshot.gold).toBe(1_920);
+    expect(first.snapshot.items.find((item) => item.templateId === 'enhance_stone')?.quantity).toBe(
+      2,
+    );
+    const upgraded = first.snapshot.items.find((item) => item.itemId === sword.id);
+    expect(upgraded?.enhancementLevel).toBe(1);
+    expect(upgraded?.attackBonus).toBe(7);
+    expect(first.snapshot.enhancement?.maxLevel).toBe(5);
+
+    const ledger = await db
+      .select()
+      .from(currencyLedger)
+      .where(
+        and(eq(currencyLedger.characterId, warrior.id), eq(currencyLedger.reason, 'enhancement')),
+      );
+    expect(ledger).toHaveLength(1);
+    expect(ledger[0]).toMatchObject({ delta: -80, balanceAfter: 1_920 });
+
+    const replay = await service.enhance({
+      characterId: warrior.id,
+      commandId,
+      itemId: sword.id,
+    });
+    expect(replay.deduplicated).toBe(true);
+    expect(replay.enhancement).toBeNull();
+    expect(replay.snapshot.gold).toBe(1_920);
+    expect(
+      replay.snapshot.items.find((item) => item.templateId === 'enhance_stone')?.quantity,
+    ).toBe(2);
+
+    const second = await service.enhance({
+      characterId: warrior.id,
+      commandId: randomUUID(),
+      itemId: sword.id,
+    });
+    expect(second.enhancement?.level).toBe(2);
+    expect(second.snapshot.gold).toBe(1_720);
+    expect(
+      second.snapshot.items.find((item) => item.templateId === 'enhance_stone'),
+    ).toBeUndefined();
+    expect(second.snapshot.items.find((item) => item.itemId === sword.id)?.attackBonus).toBe(8);
+
+    // The third step needs three stones; the rejected attempt must not keep
+    // the 450 gold it would have spent.
+    await expect(
+      service.enhance({ characterId: warrior.id, commandId: randomUUID(), itemId: sword.id }),
+    ).rejects.toMatchObject({
+      code: 'ENHANCEMENT_MATERIALS_MISSING',
+    } satisfies Partial<AssetError>);
+    const afterReject = await service.loadAssets(warrior.id);
+    expect(afterReject.snapshot.gold).toBe(1_720);
+    expect(
+      afterReject.snapshot.items.find((item) => item.itemId === sword.id)?.enhancementLevel,
+    ).toBe(2);
+  });
+
+  it('rejects upgrades without gold, without a rule, at the cap, or of non-equipment', async () => {
+    const poor = await createCharacter(db, 'warrior', { gold: 10 });
+    const poorSword = await inventoryItem(db, poor.id, 'warrior_sword');
+    await db.insert(itemInstances).values({
+      templateId: 'enhance_stone',
+      characterId: poor.id,
+      container: 'inventory',
+      slotIndex: 12,
+      quantity: 5,
+    });
+    await expect(
+      service.enhance({ characterId: poor.id, commandId: randomUUID(), itemId: poorSword.id }),
+    ).rejects.toMatchObject({ code: 'INSUFFICIENT_GOLD' } satisfies Partial<AssetError>);
+
+    const rich = await createCharacter(db, 'warrior', { gold: 10_000 });
+    const potion = await inventoryItem(db, rich.id, 'small_hp_potion');
+    await expect(
+      service.enhance({ characterId: rich.id, commandId: randomUUID(), itemId: potion.id }),
+    ).rejects.toMatchObject({ code: 'ITEM_NOT_ENHANCEABLE' } satisfies Partial<AssetError>);
+
+    const [maxedSword] = await db
+      .insert(itemInstances)
+      .values({
+        templateId: 'warrior_sword',
+        characterId: rich.id,
+        container: 'inventory',
+        slotIndex: 14,
+        quantity: 1,
+        enhancementLevel: 5,
+      })
+      .returning();
+    await db.insert(itemInstances).values({
+      templateId: 'enhance_stone',
+      characterId: rich.id,
+      container: 'inventory',
+      slotIndex: 15,
+      quantity: 10,
+    });
+    await expect(
+      service.enhance({ characterId: rich.id, commandId: randomUUID(), itemId: maxedSword!.id }),
+    ).rejects.toMatchObject({ code: 'ENHANCEMENT_MAXED' } satisfies Partial<AssetError>);
+
+    const withoutUpgrades = new AssetService(db, {
+      now: () => clock,
+      rng: () => 0,
+      content: { ...DEFAULT_CONTENT_BUNDLE, rules: {} },
+    });
+    await expect(
+      withoutUpgrades.enhance({
+        characterId: rich.id,
+        commandId: randomUUID(),
+        itemId: maxedSword!.id,
+      }),
+    ).rejects.toMatchObject({ code: 'ENHANCEMENT_UNAVAILABLE' } satisfies Partial<AssetError>);
+  });
+
+  it('applies an upgrade to equipped gear and raises the committed stats', async () => {
+    const warrior = await createCharacter(db, 'warrior', { gold: 500 });
+    const sword = await inventoryItem(db, warrior.id, 'warrior_sword');
+    const equipped = await service.equip({
+      characterId: warrior.id,
+      commandId: randomUUID(),
+      itemId: sword.id,
+    });
+    const attackBefore = equipped.snapshot.attack;
+    await db.insert(itemInstances).values({
+      templateId: 'enhance_stone',
+      characterId: warrior.id,
+      container: 'inventory',
+      slotIndex: 12,
+      quantity: 1,
+    });
+
+    const outcome = await service.enhance({
+      characterId: warrior.id,
+      commandId: randomUUID(),
+      itemId: sword.id,
+    });
+    expect(outcome.snapshot.equipment.weapon?.enhancementLevel).toBe(1);
+    expect(outcome.snapshot.attack).toBe(attackBefore + 1);
+    expect(outcome.snapshot.items.some((item) => item.itemId === sword.id)).toBe(false);
   });
 
   it('refuses to unequip into a full bag', async () => {

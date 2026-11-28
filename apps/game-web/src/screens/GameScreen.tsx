@@ -31,9 +31,11 @@ import {
   mapNameFor,
 } from '../game/mapCatalog';
 import {
+  bagMaterialCount,
   describeDelta,
   equipmentDelta,
   itemStatLine,
+  planEnhancement,
   qualityOf,
   sortBagItems,
   QUALITY_LABELS,
@@ -218,6 +220,7 @@ export function GameScreen({ character, onExit }: GameScreenProps) {
     pickup,
     equip,
     unequip,
+    enhance,
     consumeItem,
     shopBuy,
     shopSell,
@@ -368,6 +371,12 @@ export function GameScreen({ character, onExit }: GameScreenProps) {
     }
     return delta === '' ? '较当前 属性相同' : `较当前 ${delta}`;
   };
+
+  const enhancement = inventory?.enhancement;
+  const enhancementStones =
+    enhancement === undefined ? 0 : bagMaterialCount(items, enhancement.materialTemplateId);
+  const enhancementFor = (item: ItemView) =>
+    planEnhancement(item, enhancement, gold, enhancementStones);
   const mapBundle = useMemo(() => mapBundleFor(state.mapId), [state.mapId]);
   const pvpEnabled = state.combatProfile?.pvpEnabled ?? mapBundle.manifest.pvpMode === 'open';
   const inDungeon = mapBundle.manifest.kind === 'dungeon';
@@ -3469,12 +3478,44 @@ export function GameScreen({ character, onExit }: GameScreenProps) {
                       kind={equipment.weapon.kind}
                       quality={qualityOf(equipment.weapon)}
                     />
-                    <strong>{equipment.weapon.name}</strong>
+                    <strong>
+                      {equipment.weapon.name}
+                      {equipment.weapon.enhancementLevel !== undefined ? (
+                        <em
+                          className="item-enhance-tag"
+                          data-testid="equipped-enhancement-level"
+                        >{`+${String(equipment.weapon.enhancementLevel)}`}</em>
+                      ) : null}
+                    </strong>
                     {qualityOf(equipment.weapon) === 'rare' ? (
                       <em className="item-quality-tag">{QUALITY_LABELS.rare}</em>
                     ) : null}
                   </span>
                   <span>{itemStatLine(equipment.weapon)}</span>
+                  {(() => {
+                    const weapon = equipment.weapon;
+                    if (weapon === null) {
+                      return null;
+                    }
+                    const upgrade = enhancementFor(weapon);
+                    return upgrade === null ? null : (
+                      <button
+                        type="button"
+                        data-testid="enhance-equipped-weapon"
+                        data-item-id={weapon.itemId}
+                        data-level={weapon.enhancementLevel ?? 0}
+                        data-next-level={upgrade.nextLevel}
+                        data-affordable={upgrade.affordable}
+                        title={upgrade.costLabel}
+                        disabled={!upgrade.affordable}
+                        onClick={() => {
+                          enhance(weapon.itemId);
+                        }}
+                      >
+                        {upgrade.maxed ? '已满级' : `强化 +${String(upgrade.nextLevel)}`}
+                      </button>
+                    );
+                  })()}
                   <button
                     type="button"
                     data-testid="unequip-weapon"
@@ -3509,12 +3550,44 @@ export function GameScreen({ character, onExit }: GameScreenProps) {
                       kind={equipment.armor.kind}
                       quality={qualityOf(equipment.armor)}
                     />
-                    <strong>{equipment.armor.name}</strong>
+                    <strong>
+                      {equipment.armor.name}
+                      {equipment.armor.enhancementLevel !== undefined ? (
+                        <em
+                          className="item-enhance-tag"
+                          data-testid="equipped-enhancement-level"
+                        >{`+${String(equipment.armor.enhancementLevel)}`}</em>
+                      ) : null}
+                    </strong>
                     {qualityOf(equipment.armor) === 'rare' ? (
                       <em className="item-quality-tag">{QUALITY_LABELS.rare}</em>
                     ) : null}
                   </span>
                   <span>{itemStatLine(equipment.armor)}</span>
+                  {(() => {
+                    const armor = equipment.armor;
+                    if (armor === null) {
+                      return null;
+                    }
+                    const upgrade = enhancementFor(armor);
+                    return upgrade === null ? null : (
+                      <button
+                        type="button"
+                        data-testid="enhance-equipped-armor"
+                        data-item-id={armor.itemId}
+                        data-level={armor.enhancementLevel ?? 0}
+                        data-next-level={upgrade.nextLevel}
+                        data-affordable={upgrade.affordable}
+                        title={upgrade.costLabel}
+                        disabled={!upgrade.affordable}
+                        onClick={() => {
+                          enhance(armor.itemId);
+                        }}
+                      >
+                        {upgrade.maxed ? '已满级' : `强化 +${String(upgrade.nextLevel)}`}
+                      </button>
+                    );
+                  })()}
                   <button
                     type="button"
                     data-testid="unequip-armor"
@@ -3555,6 +3628,9 @@ export function GameScreen({ character, onExit }: GameScreenProps) {
                   />
                   <span className="bag-item-name">
                     {item.name}
+                    {item.enhancementLevel !== undefined ? (
+                      <em className="item-enhance-tag">{`+${String(item.enhancementLevel)}`}</em>
+                    ) : null}
                     {qualityOf(item) === 'rare' ? (
                       <em className="bag-item-quality">{QUALITY_LABELS.rare}</em>
                     ) : null}
@@ -3593,11 +3669,35 @@ export function GameScreen({ character, onExit }: GameScreenProps) {
                     使用
                   </button>
                 ) : null}
+                {(() => {
+                  const upgrade = enhancementFor(item);
+                  return upgrade === null ? null : (
+                    <button
+                      type="button"
+                      data-testid="enhance-item"
+                      data-item-id={item.itemId}
+                      data-level={item.enhancementLevel ?? 0}
+                      data-next-level={upgrade.nextLevel}
+                      data-affordable={upgrade.affordable}
+                      title={upgrade.costLabel}
+                      disabled={!upgrade.affordable}
+                      onClick={() => {
+                        enhance(item.itemId);
+                      }}
+                    >
+                      {upgrade.maxed ? '已满级' : `强化 +${String(upgrade.nextLevel)}`}
+                    </button>
+                  );
+                })()}
               </li>
             ))}
             {items.length === 0 ? <li className="empty">背包是空的</li> : null}
           </ul>
-          <p className="bag-hint">装备与使用由服务器事务确认；金币与经验在击杀结算后写入数据库。</p>
+          <p className="bag-hint" data-testid="enhancement-hint">
+            {enhancement === undefined
+              ? '装备与使用由服务器事务确认；金币与经验在击杀结算后写入数据库。'
+              : `强化消耗金币与${enhancement.materialName}（持有 ${String(enhancementStones)}）；每级增加 ${String(enhancement.bonusPerLevelPermille / 10)}% 装备属性，最高 +${String(enhancement.maxLevel)}，由服务器事务确认。`}
+          </p>
         </aside>
       ) : null}
 
