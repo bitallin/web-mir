@@ -29,6 +29,8 @@ export {
   realmActiveContent,
 } from './content';
 export type { ContentActivation, ContentDraft, ContentRelease } from './content';
+export { characterDungeonEntries } from './dungeons';
+export type { CharacterDungeonEntry, NewCharacterDungeonEntry } from './dungeons';
 export { FRIENDSHIP_STATUS_IDS, friendships } from './friendships';
 export type { Friendship, FriendshipStatusId, NewFriendship } from './friendships';
 export { GUILD_ROLE_IDS, guildApplications, guildMembers, guilds } from './guilds';

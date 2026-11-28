@@ -20,6 +20,7 @@ import type {
   CombatEvent,
   CombatProfile,
   CombatTargetChanged,
+  DungeonSnapshot,
   EquipmentSlot,
   InventorySnapshot,
   LevelUp,
@@ -112,6 +113,8 @@ export type SessionState = {
   questRequest: { npcId: string; seq: number } | null;
   /** A nearby dungeon-gate click; GameScreen opens the instance panel (ADR-051). */
   dungeonRequest: { npcId: string; seq: number } | null;
+  /** The local character's daily entry budget for the clicked gate (ADR-052). */
+  dungeonStatus: DungeonSnapshot | null;
   /** Server-owned party roster; null when the player is not in a party. */
   party: PartyView | null;
   /** An unanswered party invitation addressed to the local player. */
@@ -200,6 +203,7 @@ function initialState(character: CharacterView): SessionState {
     questNavigation: null,
     questRequest: null,
     dungeonRequest: null,
+    dungeonStatus: null,
     party: null,
     partyInvite: null,
     friends: null,
@@ -911,6 +915,9 @@ class WorldSession {
           }
           this.updateState((previous) => ({ ...previous, trade }));
         },
+        onDungeonSnapshot: (snapshot) => {
+          this.updateState((previous) => ({ ...previous, dungeonStatus: snapshot }));
+        },
         onAssetResult: (result) => {
           this.inventory = result.snapshot;
           if (import.meta.env.DEV) {
@@ -1271,6 +1278,11 @@ class WorldSession {
       this.updateState((previous) => ({ ...previous, commandCount: this.commandCount }));
     }
     return sent;
+  }
+
+  /** Read-only: asks the server how many entries remain behind this gate. */
+  requestDungeonStatus(npcId: string): boolean {
+    return this.client?.sendDungeonStatus(npcId) ?? false;
   }
 
   /** Asks the server to accept a quest at its giver; the server re-checks range. */
@@ -1966,6 +1978,7 @@ class WorldSession {
             },
       questRequest: null,
       dungeonRequest: null,
+      dungeonStatus: null,
       partyInvite: null,
       trade: null,
       tradeInvite: null,
@@ -2128,6 +2141,7 @@ export type WorldSessionControls = {
   stopQuestNavigation: () => boolean;
   enterDungeon: (npcId: string) => boolean;
   leaveDungeon: () => boolean;
+  requestDungeonStatus: (npcId: string) => boolean;
   inviteToParty: (targetPlayerId: string) => boolean;
   acceptPartyInvite: () => boolean;
   declinePartyInvite: () => boolean;
@@ -2367,6 +2381,10 @@ export function useWorldSession(
     [],
   );
   const leaveDungeon = useCallback(() => sessionRef.current?.leaveDungeon() ?? false, []);
+  const requestDungeonStatus = useCallback(
+    (npcId: string) => sessionRef.current?.requestDungeonStatus(npcId) ?? false,
+    [],
+  );
 
   return {
     state,
@@ -2390,6 +2408,7 @@ export function useWorldSession(
     stopQuestNavigation,
     enterDungeon,
     leaveDungeon,
+    requestDungeonStatus,
     inviteToParty,
     acceptPartyInvite,
     declinePartyInvite,

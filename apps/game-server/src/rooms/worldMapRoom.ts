@@ -31,6 +31,8 @@ import {
   combatTargetChangedSchema,
   dungeonEnterCommandSchema,
   dungeonLeaveCommandSchema,
+  dungeonSnapshotSchema,
+  dungeonStatusCommandSchema,
   commandAckSchema,
   commandRejectedSchema,
   DEFAULT_AUTO_PICKUP_RANGE_TILES,
@@ -159,11 +161,14 @@ import {
 import {
   AssetError,
   AssetService,
+  DungeonDailyLimitError,
+  DungeonRunService,
   FriendsService,
   GuildService,
   SocialError,
   type DeathPenaltyInput,
   type DeathPenaltyOutcome,
+  type DungeonClearOutcome,
   type KillQuestUpdate,
   type KillRewardInput,
   type KillRewardOutcome,
@@ -477,11 +482,15 @@ export class WorldMapRoom extends Room<{ state: WorldStateInstance }> {
   private friends!: FriendsService;
   private guilds!: GuildService;
   private guildInvites!: GuildInviteService;
+  /** Daily entry counters and clear rewards (ADR-052). */
+  private dungeonRuns!: DungeonRunService;
   /** Trades are face-to-face, so the table is scoped to this map room. */
   private readonly trades = new TradeRegistry();
   /** Set only for a dynamically created instance (ADR-051). */
   private dungeon: DungeonInstanceConfig | null = null;
   private dungeons: DungeonService | undefined;
+  /** One clear bonus per instance, however often the boss death is seen. */
+  private dungeonClearRewarded = false;
   private emptyDisposeTimer: NodeJS.Timeout | null = null;
   private directory!: PlayerDirectory;
   /** Current content snapshot's party rule; defaults keep the feature usable. */
@@ -548,6 +557,7 @@ export class WorldMapRoom extends Room<{ state: WorldStateInstance }> {
       new PartyService({ directory: this.directory, maxMembers: this.partyRule.maxMembers });
     this.friends = new FriendsService(options.database);
     this.guilds = new GuildService(options.database);
+    this.dungeonRuns = new DungeonRunService(options.database, this.content.bundle);
     this.guildInvites =
       options.guildInviteService ?? new GuildInviteService({ directory: this.directory });
     this.directory.registerRoom(this.roomId, {
@@ -802,6 +812,9 @@ export class WorldMapRoom extends Room<{ state: WorldStateInstance }> {
     });
     this.onMessage<unknown>(CLIENT_MESSAGES.dungeonLeave, (client, message) => {
       this.handleDungeonLeave(client, message);
+    });
+    this.onMessage<unknown>(CLIENT_MESSAGES.dungeonStatus, (client, message) => {
+      this.handleDungeonStatus(client, message);
     });
 
     this.clock.setInterval(() => {
@@ -1886,6 +1899,33 @@ export class WorldMapRoom extends Room<{ state: WorldStateInstance }> {
       return;
     }
 
+    // Charge the daily entry before moving anyone. The spend is all-or-nothing
+    // across the party, so a member who is out of runs blocks the whole run
+    // instead of entering with a mixed roster (ADR-052).
+    try {
+      await this.dungeonRuns.consume(plan.memberIds, instance.mapId);
+    } catch (error) {
+      this.dungeons.release(instance.roomId);
+      if (error instanceof DungeonDailyLimitError) {
+        this.failPartyCommand(opened, 'DUNGEON_DAILY_LIMIT');
+        this.options.logger.info(
+          {
+            roomId: this.roomId,
+            partyId: plan.partyId,
+            characterId: error.characterId,
+          },
+          'dungeon entry rejected: daily limit reached',
+        );
+        return;
+      }
+      this.failPartyCommand(opened, 'SERVICE_UNAVAILABLE');
+      this.options.logger.error(
+        { err: error, roomId: this.roomId, partyId: plan.partyId },
+        'failed to charge dungeon entries',
+      );
+      return;
+    }
+
     let transferred = 0;
     for (const memberId of plan.memberIds) {
       const memberSession = this.registry.findByPlayerId(memberId);
@@ -1963,6 +2003,63 @@ export class WorldMapRoom extends Room<{ state: WorldStateInstance }> {
         this.failPartyCommand(opened, 'SERVICE_UNAVAILABLE');
       }
     });
+  }
+
+  /**
+   * Reports the caller's own remaining entries for the gate they clicked. It
+   * is a read-only command: no party is required, so anyone can see the budget
+   * before forming a group. The client hides the counter when `dailyLimit` is 0.
+   */
+  private handleDungeonStatus(client: Client, raw: unknown): void {
+    const parsed = dungeonStatusCommandSchema.safeParse(raw);
+    if (!parsed.success) {
+      this.sendRejection(client, extractCommandMeta(raw), 'INVALID_PAYLOAD');
+      return;
+    }
+    const command = parsed.data;
+    const opened = this.openSocialCommand(
+      client,
+      command,
+      (session) => {
+        const manifest = findDungeonByEntryNpc(this.map.mapId, command.npcId);
+        if (manifest?.dungeon === undefined) {
+          return 'DUNGEON_UNAVAILABLE';
+        }
+        const npc = this.map.runtime.manifest.npcPoints.find((point) => point.id === command.npcId);
+        if (npc === undefined || npc.role !== 'dungeon') {
+          return 'INVALID_TARGET';
+        }
+        return this.combat.getPlayer(session.playerId) === undefined ? 'INVALID_SESSION' : null;
+      },
+      (session) => session.recentDungeon,
+    );
+    if (opened === null) {
+      return;
+    }
+    void this.sendDungeonStatus(opened, command.npcId);
+  }
+
+  private async sendDungeonStatus(opened: OpenSocialCommand, npcId: string): Promise<void> {
+    const manifest = findDungeonByEntryNpc(this.map.mapId, npcId);
+    if (manifest === undefined) {
+      this.failPartyCommand(opened, 'DUNGEON_UNAVAILABLE');
+      return;
+    }
+    try {
+      const status = await this.dungeonRuns.status(opened.session.playerId, manifest.mapId);
+      const snapshot = dungeonSnapshotSchema.parse({
+        ...status,
+        serverTime: Date.now(),
+      });
+      opened.session.client.send(SERVER_MESSAGES.dungeonSnapshot, snapshot);
+      this.completePartyCommand();
+    } catch (error) {
+      this.failPartyCommand(opened, 'SERVICE_UNAVAILABLE');
+      this.options.logger.error(
+        { err: error, roomId: this.roomId, characterId: opened.session.playerId },
+        'dungeon status failed',
+      );
+    }
   }
 
   /** Returns the character to the entrance; the instance disposes when empty. */
@@ -2710,6 +2807,7 @@ export class WorldMapRoom extends Room<{ state: WorldStateInstance }> {
           );
           if (this.dungeon !== null) {
             this.broadcastSystemNotice('info', '副本首领已被击败，可从副本面板离开');
+            this.scheduleDungeonClearRewards();
           }
         }
         continue;
@@ -3532,6 +3630,85 @@ export class WorldMapRoom extends Room<{ state: WorldStateInstance }> {
     session.assetSnapshot = outcome.snapshot;
     this.sendProgress(session, outcome.leveledUp);
     this.sendProfile(session.client, characterId);
+    if (outcome.leveledUp) {
+      this.broadcastSystemNotice(
+        'info',
+        `${session.displayName} 升到了 Lv.${String(outcome.snapshot.level)}`,
+      );
+    }
+  }
+
+  /**
+   * Pays the clear bonus to everyone still inside the instance at the boss
+   * death. Rewards are queued through the shared asset queue and keyed by the
+   * instance id, so a retried death event cannot pay twice (ADR-052).
+   */
+  private scheduleDungeonClearRewards(): void {
+    const dungeon = this.dungeon;
+    if (dungeon === null || this.dungeonClearRewarded) {
+      return;
+    }
+    this.dungeonClearRewarded = true;
+    for (const session of this.registry.all()) {
+      const characterId = session.playerId;
+      void this.enqueueAsset(() =>
+        this.grantDungeonClearRewardWithRetry(characterId, dungeon.instanceId),
+      ).catch((error: unknown) => {
+        this.metrics.recordAssetFailure();
+        this.options.logger.error(
+          { err: error, roomId: this.roomId, characterId, instanceId: dungeon.instanceId },
+          'failed to grant dungeon clear reward',
+        );
+      });
+    }
+  }
+
+  private async grantDungeonClearRewardWithRetry(
+    characterId: string,
+    instanceId: string,
+  ): Promise<void> {
+    for (let attempt = 1; attempt <= REWARD_RETRY_ATTEMPTS; attempt += 1) {
+      try {
+        const outcome = await this.assets.grantDungeonClearReward({ characterId, instanceId });
+        if (outcome !== null) {
+          this.applyDungeonClearReward(characterId, outcome);
+        }
+        return;
+      } catch (error) {
+        if (attempt >= REWARD_RETRY_ATTEMPTS) {
+          throw error;
+        }
+        this.options.logger.warn(
+          { err: error, roomId: this.roomId, characterId, instanceId, attempt },
+          'dungeon clear reward transaction failed; retrying',
+        );
+        await new Promise<void>((resolve) => setTimeout(resolve, 200 * attempt));
+      }
+    }
+  }
+
+  private applyDungeonClearReward(characterId: string, outcome: DungeonClearOutcome): void {
+    this.metrics.recordExpGranted(outcome.expGained);
+    this.metrics.recordGoldGranted(outcome.goldGained);
+    this.combat.updatePlayerProgress(characterId, {
+      level: outcome.snapshot.level,
+      stats: outcome.stats,
+      refill: outcome.leveledUp,
+    });
+    const session = this.registry.findByPlayerId(characterId);
+    if (session === undefined) {
+      // The database is already authoritative; the next join loads it.
+      return;
+    }
+    session.assetSnapshot = outcome.snapshot;
+    this.sendAssetSnapshot(session.client, session);
+    this.sendProgress(session, outcome.leveledUp);
+    this.sendProfile(session.client, characterId);
+    this.sendSystemNotice(
+      session.client,
+      'info',
+      `副本通关奖励：${String(outcome.expGained)} 经验、${String(outcome.goldGained)} 金币`,
+    );
     if (outcome.leveledUp) {
       this.broadcastSystemNotice(
         'info',

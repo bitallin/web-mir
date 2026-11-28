@@ -237,6 +237,7 @@ export {
   dailyResetRuleSchema,
   deathPenaltyRuleSchema,
   directDamageEffectSchema,
+  dungeonRuleSchema,
   healEffectSchema,
   itemContentSchema,
   lootEntrySchema,
@@ -268,6 +269,7 @@ export type {
   ContentSectionData,
   DailyResetRule,
   DeathPenaltyRule,
+  DungeonRuleContent,
   ItemContent,
   LootEntryContent,
   LootRuleContent,
@@ -615,5 +617,15 @@ export type {
   MapTileset,
 } from './mapRuntime';
 
-export { dungeonEnterCommandSchema, dungeonLeaveCommandSchema } from './dungeon';
-export type { DungeonEnterCommand, DungeonLeaveCommand } from './dungeon';
+export {
+  dungeonEnterCommandSchema,
+  dungeonLeaveCommandSchema,
+  dungeonSnapshotSchema,
+  dungeonStatusCommandSchema,
+} from './dungeon';
+export type {
+  DungeonEnterCommand,
+  DungeonLeaveCommand,
+  DungeonSnapshot,
+  DungeonStatusCommand,
+} from './dungeon';

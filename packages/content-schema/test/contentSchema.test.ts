@@ -290,6 +290,46 @@ describe('content validation', () => {
     ).toBeUndefined();
   });
 
+  it('ships a dungeon daily loop with a clear reward', () => {
+    expect(BASE_CONTENT_BUNDLE.rules?.dungeon).toEqual({
+      dailyEntriesPerCharacter: 3,
+      clearReward: { exp: 500, gold: 120 },
+    });
+  });
+
+  it('rejects a dungeon limit with no reset boundary', () => {
+    const result = validateContentBundle(
+      withMutation((bundle) => {
+        if (bundle.rules !== undefined) {
+          delete bundle.rules.dailyReset;
+        }
+      }),
+    );
+    expect(result.valid).toBe(false);
+    expect(
+      result.issues.some((issue) => issue.path === 'rules.dungeon' && issue.severity === 'error'),
+    ).toBe(true);
+  });
+
+  it('warns when a dungeon clear pays nothing', () => {
+    const result = validateContentBundle(
+      withMutation((bundle) => {
+        if (bundle.rules?.dungeon !== undefined) {
+          bundle.rules.dungeon = {
+            ...bundle.rules.dungeon,
+            clearReward: { exp: 0, gold: 0 },
+          };
+        }
+      }),
+    );
+    expect(result.valid).toBe(true);
+    expect(
+      result.issues.some(
+        (issue) => issue.path === 'rules.dungeon.clearReward' && issue.severity === 'warning',
+      ),
+    ).toBe(true);
+  });
+
   it('rejects an out-of-range auto pickup radius', () => {
     const result = validateContentBundle(
       withMutation((bundle) => {

@@ -337,12 +337,34 @@ export const lootRuleSchema = z
 
 export type LootRuleContent = z.infer<typeof lootRuleSchema>;
 
+/**
+ * Dungeon daily loop (ADR-052). Applies to every compiled dungeon map: each
+ * character may enter at most `dailyEntriesPerCharacter` times per realm day,
+ * and the first boss kill of an instance pays `clearReward` to every member
+ * still inside. Daily counters need `rules.dailyReset`, which validation
+ * enforces so a release can never offer a limit with no reset boundary.
+ */
+export const dungeonRuleSchema = z
+  .object({
+    dailyEntriesPerCharacter: z.number().int().min(1).max(20),
+    clearReward: z
+      .object({
+        exp: z.number().int().min(0).max(100_000),
+        gold: z.number().int().min(0).max(1_000_000),
+      })
+      .strict(),
+  })
+  .strict();
+
+export type DungeonRuleContent = z.infer<typeof dungeonRuleSchema>;
+
 export const rulesContentSchema = z
   .object({
     deathPenalty: deathPenaltyRuleSchema.optional(),
     party: partyRuleSchema.optional(),
     dailyReset: dailyResetRuleSchema.optional(),
     loot: lootRuleSchema.optional(),
+    dungeon: dungeonRuleSchema.optional(),
   })
   .strict();
 

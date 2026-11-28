@@ -3320,12 +3320,18 @@ body {
 
 .dungeon-requirements,
 .dungeon-hint,
-.dungeon-party-size {
+.dungeon-party-size,
+.dungeon-daily {
   margin: 0;
   padding: 0 14px;
   color: var(--muted);
   font-size: 12px;
   line-height: 1.5;
+}
+
+.dungeon-daily {
+  color: #d9c07a;
+  font-variant-numeric: tabular-nums;
 }
 
 .dungeon-members {

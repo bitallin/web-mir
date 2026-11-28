@@ -29,3 +29,29 @@ export type DungeonEnterCommand = z.infer<typeof dungeonEnterCommandSchema>;
 export const dungeonLeaveCommandSchema = z.object(dungeonCommandBase).strict();
 
 export type DungeonLeaveCommand = z.infer<typeof dungeonLeaveCommandSchema>;
+
+/** The client asks only about the dungeon behind the gate it just clicked. */
+export const dungeonStatusCommandSchema = z
+  .object({
+    ...dungeonCommandBase,
+    npcId: z.string().min(1).max(32),
+  })
+  .strict();
+
+export type DungeonStatusCommand = z.infer<typeof dungeonStatusCommandSchema>;
+
+/**
+ * Daily entry budget for one character (ADR-052). `dailyLimit: 0` means the
+ * release does not configure a limit; the client then hides the counter.
+ */
+export const dungeonSnapshotSchema = z
+  .object({
+    dungeonMapId: z.string().min(3).max(48),
+    dailyLimit: z.number().int().min(0).max(20),
+    used: z.number().int().min(0).max(10_000),
+    remaining: z.number().int().min(0).max(20),
+    serverTime: z.number().nonnegative(),
+  })
+  .strict();
+
+export type DungeonSnapshot = z.infer<typeof dungeonSnapshotSchema>;

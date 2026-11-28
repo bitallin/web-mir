@@ -225,6 +225,7 @@ export function GameScreen({ character, onExit }: GameScreenProps) {
     stopQuestNavigation,
     enterDungeon,
     leaveDungeon,
+    requestDungeonStatus,
     inviteToParty,
     acceptPartyInvite,
     declinePartyInvite,
@@ -376,6 +377,14 @@ export function GameScreen({ character, onExit }: GameScreenProps) {
       ? null
       : (mapBundle.manifest.npcPoints.find((npc) => npc.id === dungeonNpcId) ?? null);
   const dungeonRules = dungeonGate?.dungeon ?? null;
+  const dungeonDaily =
+    dungeonGate !== null &&
+    state.dungeonStatus !== null &&
+    state.dungeonStatus.dungeonMapId === dungeonGate.mapId &&
+    state.dungeonStatus.dailyLimit > 0
+      ? state.dungeonStatus
+      : null;
+  const dungeonOutOfRuns = dungeonDaily !== null && dungeonDaily.remaining <= 0;
   const dungeonEntry = useMemo(() => {
     if (dungeonRules === null || dungeonNpc === null) {
       return null;
@@ -818,7 +827,8 @@ export function GameScreen({ character, onExit }: GameScreenProps) {
     setBagOpen(false);
     setFriendsOpen(false);
     setGuildOpen(false);
-  }, [state.dungeonRequest]);
+    requestDungeonStatus(request.npcId);
+  }, [state.dungeonRequest, requestDungeonStatus]);
 
   // The dock follows the map's own quest givers; a stale panel from the
   // previous map must not cover the destination's combat view.
@@ -2241,6 +2251,16 @@ export function GameScreen({ character, onExit }: GameScreenProps) {
             等级 ≥ {dungeonRules.minLevel} · 队伍 {dungeonRules.partyMin}–{dungeonRules.partyMax} 人
             · 所有队员须站在试炼使者附近
           </p>
+          {dungeonDaily !== null ? (
+            <p
+              className="dungeon-daily"
+              data-testid="dungeon-daily"
+              data-remaining={dungeonDaily.remaining}
+              data-limit={dungeonDaily.dailyLimit}
+            >
+              今日剩余 {dungeonDaily.remaining} 次 · 每天 {dungeonDaily.dailyLimit} 次
+            </p>
+          ) : null}
           {dungeonEntry === null || !dungeonEntry.hasParty ? (
             <p className="dungeon-hint" data-testid="dungeon-no-party">
               需要先组队，并由队长开启副本。
@@ -2278,7 +2298,7 @@ export function GameScreen({ character, onExit }: GameScreenProps) {
                 type="button"
                 className="dungeon-enter"
                 data-testid="dungeon-enter"
-                disabled={!dungeonEntry.canEnter || dungeonNpcId === null}
+                disabled={!dungeonEntry.canEnter || dungeonOutOfRuns || dungeonNpcId === null}
                 onClick={() => {
                   if (dungeonNpcId !== null) {
                     enterDungeon(dungeonNpcId);
@@ -2290,6 +2310,11 @@ export function GameScreen({ character, onExit }: GameScreenProps) {
               {!dungeonEntry.isLeader ? (
                 <p className="dungeon-hint" data-testid="dungeon-not-leader">
                   只有队长可以开启副本。
+                </p>
+              ) : null}
+              {dungeonOutOfRuns ? (
+                <p className="dungeon-hint" data-testid="dungeon-daily-limit">
+                  今日副本次数已用完，明天再来吧。
                 </p>
               ) : null}
               {dungeonEntry.isLeader && !dungeonEntry.canEnter ? (

@@ -110,6 +110,10 @@ test('a party opens the ashen altar instance and returns to town on exit', async
   await expect(panel).toBeVisible({ timeout: 10_000 });
   await expect(panel.getByTestId('dungeon-requirements')).toContainText('等级 ≥ 8');
   await expect(panel.getByTestId('dungeon-requirements')).toContainText('队伍 2–3 人');
+  await expect(panel.getByTestId('dungeon-daily')).toContainText('今日剩余 3 次', {
+    timeout: 10_000,
+  });
+  await expect(panel.getByTestId('dungeon-daily')).toHaveAttribute('data-remaining', '3');
   await expect(panel.getByTestId('dungeon-member')).toHaveCount(2);
   for (const row of await panel.getByTestId('dungeon-member').all()) {
     await expect(row).toHaveAttribute('data-ready', 'true');
@@ -151,5 +155,14 @@ test('a party opens the ashen altar instance and returns to town on exit', async
   }
   await expect(alice.page.getByTestId('party-panel')).toBeVisible({ timeout: 15_000 });
   await expect(alice.page.getByTestId('party-member')).toHaveCount(2);
+
+  // The spent entry is visible on the next look at the gate (ADR-052).
+  await alice.page.evaluate(() => window.__webLegendDebug?.interactNpc('trial_envoy'));
+  const reopened = alice.page.getByTestId('dungeon-panel');
+  await expect(reopened).toBeVisible({ timeout: 10_000 });
+  await expect(reopened.getByTestId('dungeon-daily')).toContainText('今日剩余 2 次', {
+    timeout: 10_000,
+  });
+  await expect(reopened.getByTestId('dungeon-daily')).toHaveAttribute('data-remaining', '2');
   await alice.page.screenshot({ path: join(ARTIFACT_DIR, 'dev-e2e-dungeon-returned.png') });
 });

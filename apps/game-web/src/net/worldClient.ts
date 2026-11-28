@@ -12,6 +12,7 @@ import {
   combatTargetChangedSchema,
   commandAckSchema,
   commandRejectedSchema,
+  dungeonSnapshotSchema,
   friendPresenceSchema,
   friendRefreshSchema,
   friendSnapshotSchema,
@@ -45,6 +46,7 @@ import {
   type CombatTargetChanged,
   type CommandAck,
   type CommandRejected,
+  type DungeonSnapshot,
   type EquipmentSlot,
   type FriendPresence,
   type FriendRefresh,
@@ -172,6 +174,7 @@ export type WorldClientCallbacks = {
   onGuildDirectory: (directory: GuildDirectory) => void;
   onTradeInvite: (invite: TradeInviteView) => void;
   onTradeState: (state: TradeState) => void;
+  onDungeonSnapshot: (snapshot: DungeonSnapshot) => void;
   onAssetResult: (result: AssetResult) => void;
   onProgress: (progress: CharacterProgress) => void;
   onLevelUp: (levelUp: LevelUp) => void;
@@ -558,6 +561,10 @@ export class WorldClient {
 
   sendDungeonLeave(): boolean {
     return this.sendSocialCommand(CLIENT_MESSAGES.dungeonLeave, {});
+  }
+
+  sendDungeonStatus(npcId: string): boolean {
+    return this.sendSocialCommand(CLIENT_MESSAGES.dungeonStatus, { npcId });
   }
 
   sendFriendRequest(targetPlayerId: string): boolean {
@@ -1029,6 +1036,15 @@ export class WorldClient {
         const parsed = tradeStateSchema.safeParse(payload);
         if (parsed.success) {
           this.options.callbacks.onTradeState(parsed.data);
+        }
+      }),
+    );
+
+    this.unsubscribers.push(
+      room.onMessage(SERVER_MESSAGES.dungeonSnapshot, (payload: unknown) => {
+        const parsed = dungeonSnapshotSchema.safeParse(payload);
+        if (parsed.success) {
+          this.options.callbacks.onDungeonSnapshot(parsed.data);
         }
       }),
     );

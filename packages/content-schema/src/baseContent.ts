@@ -1468,6 +1468,10 @@ const RAW_BASE_CONTENT = {
       autoPickupRangeTiles: 3,
       contestedDelayMs: 60_000,
     },
+    dungeon: {
+      dailyEntriesPerCharacter: 3,
+      clearReward: { exp: 500, gold: 120 },
+    },
   },
   quests: {
     quest_slime_cleanup: {

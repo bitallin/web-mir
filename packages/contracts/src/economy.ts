@@ -129,6 +129,7 @@ export const assetCommandKindSchema = z.enum([
   'quest_claim',
   'party_kill_reward',
   'trade_settle',
+  'dungeon_clear_reward',
 ]);
 
 export type AssetCommandKind = z.infer<typeof assetCommandKindSchema>;

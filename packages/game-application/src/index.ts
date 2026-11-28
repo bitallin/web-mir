@@ -1,5 +1,11 @@
 export { AssetError, SocialError } from './errors';
 export { AssetService } from './assetService';
+export {
+  DungeonDailyLimitError,
+  DungeonRunService,
+  type DungeonDailyStatus,
+  type DungeonRunServiceOptions,
+} from './dungeonRunService';
 export { FriendsService } from './friendsService';
 export { GuildService } from './guildService';
 export type {
@@ -32,6 +38,8 @@ export type {
   ClaimQuestOutcome,
   DeathPenaltyInput,
   DeathPenaltyOutcome,
+  DungeonClearInput,
+  DungeonClearOutcome,
   EquipInput,
   KillQuestUpdate,
   KillRewardInput,

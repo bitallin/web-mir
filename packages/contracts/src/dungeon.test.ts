@@ -1,6 +1,11 @@
 import { describe, expect, it } from 'vitest';
 
-import { dungeonEnterCommandSchema, dungeonLeaveCommandSchema } from './dungeon';
+import {
+  dungeonEnterCommandSchema,
+  dungeonLeaveCommandSchema,
+  dungeonSnapshotSchema,
+  dungeonStatusCommandSchema,
+} from './dungeon';
 import { sessionTransferSchema } from './realtime';
 
 const base = {
@@ -25,6 +30,60 @@ describe('dungeon commands', () => {
     expect(dungeonLeaveCommandSchema.safeParse({ ...base, npcId: 'trial_envoy' }).success).toBe(
       false,
     );
+  });
+
+  it('asks for the daily budget behind a gate', () => {
+    expect(dungeonStatusCommandSchema.parse({ ...base, npcId: 'trial_envoy' }).npcId).toBe(
+      'trial_envoy',
+    );
+    expect(dungeonStatusCommandSchema.safeParse({ ...base, npcId: '' }).success).toBe(false);
+    expect(
+      dungeonStatusCommandSchema.safeParse({
+        ...base,
+        npcId: 'trial_envoy',
+        dailyLimit: 3,
+      }).success,
+    ).toBe(false);
+  });
+});
+
+describe('dungeon snapshot', () => {
+  it('carries the budget and keeps unlimited as zero', () => {
+    const snapshot = dungeonSnapshotSchema.parse({
+      dungeonMapId: 'ashen_altar',
+      dailyLimit: 3,
+      used: 1,
+      remaining: 2,
+      serverTime: 1_000,
+    });
+    expect(snapshot.remaining).toBe(2);
+    expect(
+      dungeonSnapshotSchema.safeParse({
+        dungeonMapId: 'ashen_altar',
+        dailyLimit: 0,
+        used: 0,
+        remaining: 0,
+        serverTime: 1_000,
+      }).success,
+    ).toBe(true);
+    expect(
+      dungeonSnapshotSchema.safeParse({
+        dungeonMapId: 'ashen_altar',
+        dailyLimit: 3,
+        used: 1,
+        remaining: 3,
+        serverTime: 1_000,
+      }).success,
+    ).toBe(true);
+    expect(
+      dungeonSnapshotSchema.safeParse({
+        dungeonMapId: 'ashen_altar',
+        dailyLimit: 3,
+        used: 1,
+        remaining: -1,
+        serverTime: 1_000,
+      }).success,
+    ).toBe(false);
   });
 });
 

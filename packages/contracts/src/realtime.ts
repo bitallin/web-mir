@@ -62,6 +62,7 @@ export const CLIENT_MESSAGES = {
   tradeCancel: 'trade.cancel',
   dungeonEnter: 'dungeon.enter',
   dungeonLeave: 'dungeon.leave',
+  dungeonStatus: 'dungeon.status',
 } as const;
 
 export const SERVER_MESSAGES = {
@@ -95,6 +96,7 @@ export const SERVER_MESSAGES = {
   guildDirectory: 'guild.directory',
   tradeInvite: 'trade.invite',
   tradeState: 'trade.state',
+  dungeonSnapshot: 'dungeon.snapshot',
 } as const;
 
 /**
@@ -365,6 +367,7 @@ export const COMMAND_REJECTION_CODES = [
   'DUNGEON_ALREADY_ACTIVE',
   'DUNGEON_UNAVAILABLE',
   'DUNGEON_NOT_IN_INSTANCE',
+  'DUNGEON_DAILY_LIMIT',
   'SERVICE_UNAVAILABLE',
 ] as const;
 
@@ -454,6 +457,7 @@ export const COMMAND_REJECTION_MESSAGES: Record<CommandRejectionCode, string> = 
   DUNGEON_ALREADY_ACTIVE: '队伍已有进行中的副本',
   DUNGEON_UNAVAILABLE: '副本暂时无法开启，请稍后再试',
   DUNGEON_NOT_IN_INSTANCE: '你当前不在副本中',
+  DUNGEON_DAILY_LIMIT: '有队员今日副本次数已用完，明天再来吧',
   SERVICE_UNAVAILABLE: '资产服务暂不可用，请稍后重试',
 };
 

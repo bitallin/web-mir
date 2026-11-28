@@ -173,6 +173,20 @@ export type PartyKillRewardOutcome = {
   leveledUp: boolean;
 };
 
+export type DungeonClearInput = {
+  characterId: string;
+  /** One clear reward per instance and character, so retries cannot pay twice. */
+  instanceId: string;
+};
+
+export type DungeonClearOutcome = {
+  snapshot: InventorySnapshot;
+  stats: CombatStats;
+  expGained: number;
+  goldGained: number;
+  leveledUp: boolean;
+};
+
 export type DeathPenaltyOutcome = {
   snapshot: InventorySnapshot;
   xpLost: number;
@@ -597,6 +611,108 @@ export class AssetService {
         leveledUp,
         drops,
         questUpdates,
+      };
+    });
+  }
+
+  /**
+   * Pays the dungeon clear bonus to one member still inside the instance
+   * (ADR-052). The idempotency key is the instance id rather than the boss
+   * death event, so a duplicated death broadcast, a room retry or a reconnect
+   * cannot pay the same member twice for one run.
+   */
+  async grantDungeonClearReward(input: DungeonClearInput): Promise<DungeonClearOutcome | null> {
+    const reward = this.content.rules?.dungeon?.clearReward;
+    if (reward === undefined) {
+      return null;
+    }
+    const now = this.now();
+
+    return this.db.transaction(async (tx) => {
+      const [character] = await tx
+        .select()
+        .from(characters)
+        .where(eq(characters.id, input.characterId))
+        .for('update');
+      if (character === undefined) {
+        throw new AssetError('INVALID_SESSION');
+      }
+
+      const claimed = await tx
+        .insert(assetCommands)
+        .values({
+          characterId: input.characterId,
+          kind: 'dungeon_clear_reward',
+          idempotencyKey: `dungeon-clear:${input.instanceId}:${input.characterId}`,
+          createdAt: now,
+        })
+        .onConflictDoNothing({ target: assetCommands.idempotencyKey })
+        .returning({ id: assetCommands.id });
+      if (claimed.length === 0) {
+        return null;
+      }
+
+      const progression = applyExperience(character.level, character.exp, reward.exp);
+      const leveledUp = progression.levelsGained > 0;
+      const equipped = await listEquippedItems(tx, character.id);
+      const stats = statsWithEquipment(
+        combatStatsFor(character.classId, progression.level, this.content),
+        equipmentBonuses(
+          equipped.map((entry) => requireItem(entry.templateId, this.content.items)),
+        ),
+      );
+      const hp = leveledUp ? stats.maxHp : clamp(character.hp, 0, stats.maxHp);
+      const mp = leveledUp ? stats.maxMp : clamp(character.mp, 0, stats.maxMp);
+
+      await tx
+        .update(characters)
+        .set({
+          level: progression.level,
+          exp: progression.exp,
+          hp,
+          mp,
+          maxHp: stats.maxHp,
+          maxMp: stats.maxMp,
+          version: sql`${characters.version} + 1`,
+          updatedAt: now,
+        })
+        .where(eq(characters.id, character.id));
+
+      if (reward.gold > 0) {
+        const [wallet] = await tx
+          .insert(wallets)
+          .values({ characterId: character.id, balance: reward.gold, version: 1, updatedAt: now })
+          .onConflictDoUpdate({
+            target: wallets.characterId,
+            set: {
+              balance: sql`${wallets.balance} + ${reward.gold}`,
+              version: sql`${wallets.version} + 1`,
+              updatedAt: now,
+            },
+          })
+          .returning({ balance: wallets.balance });
+        if (wallet === undefined) {
+          throw new AssetError('SERVICE_UNAVAILABLE');
+        }
+        await tx.insert(currencyLedger).values({
+          characterId: character.id,
+          currencyType: 'gold',
+          delta: reward.gold,
+          balanceAfter: wallet.balance,
+          reason: 'dungeon_clear',
+          referenceId: input.instanceId,
+          idempotencyKey: `dungeon-clear:${input.instanceId}:${input.characterId}:gold`,
+          createdAt: now,
+        });
+      }
+
+      const loaded = await this.loadAssetsWithin(tx, character.id);
+      return {
+        snapshot: loaded.snapshot,
+        stats: loaded.stats,
+        expGained: reward.exp,
+        goldGained: reward.gold,
+        leveledUp,
       };
     });
   }

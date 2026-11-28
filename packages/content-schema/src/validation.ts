@@ -318,6 +318,7 @@ function validateMaps(bundle: ContentBundle, issues: ContentIssue[]): void {
 
 function validateRules(bundle: ContentBundle, issues: ContentIssue[]): void {
   validatePartyRule(bundle, issues);
+  validateDungeonRule(bundle, issues);
   const rule = bundle.rules?.deathPenalty;
   if (rule === undefined) {
     return;
@@ -344,6 +345,24 @@ function validateRules(bundle: ContentBundle, issues: ContentIssue[]): void {
       'rules.deathPenalty.xpLossPermille',
       '单次死亡损失超过当前等级经验的 30%，可能让低等级玩家挫败',
     );
+  }
+}
+
+/**
+ * Dungeon entry limits reset with the same realm day as dailies (ADR-052).
+ * A release that caps entries without a reset boundary would lock players out
+ * permanently, so that combination is an error rather than a warning.
+ */
+function validateDungeonRule(bundle: ContentBundle, issues: ContentIssue[]): void {
+  const rule = bundle.rules?.dungeon;
+  if (rule === undefined) {
+    return;
+  }
+  if (bundle.rules?.dailyReset === undefined) {
+    issue(issues, 'error', 'rules.dungeon', '副本日限需要 rules.dailyReset 描述重置时间');
+  }
+  if (rule.clearReward.exp === 0 && rule.clearReward.gold === 0) {
+    issue(issues, 'warning', 'rules.dungeon.clearReward', '通关奖励为空，通关没有额外回报');
   }
 }
 
