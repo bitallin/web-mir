@@ -100,6 +100,7 @@ declare global {
       inventoryState: () => {
         characterId: string;
         gold: number;
+        honor?: number;
         items: { itemId: string; templateId: string; name: string; quantity: number }[];
       } | null;
       acceptQuest: (questId: string) => boolean;

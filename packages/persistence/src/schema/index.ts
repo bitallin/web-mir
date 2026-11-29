@@ -73,6 +73,8 @@ export {
   outboxEvents,
 } from './outbox';
 export type { NewOutboxEvent, OutboxEvent } from './outbox';
+export { pvpKillEvents } from './pvp';
+export type { NewPvpKillEvent, PvpKillEvent } from './pvp';
 export { REALM_STATUSES, realms } from './realms';
 export type { NewRealm, Realm, RealmStatus } from './realms';
 export { QUEST_STATUS_IDS, characterQuests } from './quests';

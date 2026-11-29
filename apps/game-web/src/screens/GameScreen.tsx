@@ -330,6 +330,7 @@ export function GameScreen({ character, onExit }: GameScreenProps) {
   const exp = inventory?.exp ?? character.exp;
   const expToNextLevel = inventory?.expToNextLevel ?? 0;
   const gold = inventory?.gold ?? 0;
+  const honor = inventory?.honor ?? 0;
   const displayedItems = bagSorted ? sortBagItems(items) : items;
   const trade = state.trade;
   const tradeIsOpen = trade !== null && trade.status === 'open';
@@ -457,6 +458,14 @@ export function GameScreen({ character, onExit }: GameScreenProps) {
     () =>
       new Map((shopCatalog?.sellPrices ?? []).map((entry) => [entry.templateId, entry.sellPrice])),
     [shopCatalog],
+  );
+  const merchantCurrency = nearbyMerchant?.currency ?? 'gold';
+  const merchantOffers = useMemo(
+    () =>
+      (shopCatalog?.offers ?? []).filter(
+        (offer) => (offer.honorPrice !== undefined) === (merchantCurrency === 'honor'),
+      ),
+    [shopCatalog, merchantCurrency],
   );
 
   const quests = state.quests;
@@ -847,6 +856,13 @@ export function GameScreen({ character, onExit }: GameScreenProps) {
     }
   }, [nearbyMerchant]);
 
+  // An honour vendor does not buy items; never leave a stale sell tab open.
+  useEffect(() => {
+    if (merchantCurrency === 'honor') {
+      setShopTab('buy');
+    }
+  }, [merchantCurrency]);
+
   useEffect(() => {
     const request = state.shopRequest;
     if (request === null || nearbyMerchant === null || nearbyMerchant.id !== request.npcId) {
@@ -1101,7 +1117,7 @@ export function GameScreen({ character, onExit }: GameScreenProps) {
                     }
                   }}
                 >
-                  杂货商
+                  {nearbyMerchant.name}
                 </button>
               ) : null}
               <button
@@ -2180,10 +2196,14 @@ export function GameScreen({ character, onExit }: GameScreenProps) {
       </aside>
 
       {shopOpen && nearbyMerchant !== null && shopCatalog !== null ? (
-        <aside className="hud shop-panel" data-testid="shop-panel" aria-label="杂货商">
+        <aside className="hud shop-panel" data-testid="shop-panel" aria-label="商店">
           <div className="panel-heading">
             <h2>{nearbyMerchant.name}</h2>
-            <span data-testid="shop-gold">金币 {gold}</span>
+            {merchantCurrency === 'honor' ? (
+              <span data-testid="shop-honor">荣誉 {honor}</span>
+            ) : (
+              <span data-testid="shop-gold">金币 {gold}</span>
+            )}
             <button
               type="button"
               className="panel-close"
@@ -2206,23 +2226,30 @@ export function GameScreen({ character, onExit }: GameScreenProps) {
             >
               购买
             </button>
-            <button
-              type="button"
-              data-testid="shop-tab-sell"
-              aria-pressed={shopTab === 'sell'}
-              onClick={() => {
-                setShopTab('sell');
-              }}
-            >
-              出售
-            </button>
+            {merchantCurrency === 'honor' ? null : (
+              <button
+                type="button"
+                data-testid="shop-tab-sell"
+                aria-pressed={shopTab === 'sell'}
+                onClick={() => {
+                  setShopTab('sell');
+                }}
+              >
+                出售
+              </button>
+            )}
           </div>
 
           {shopTab === 'buy' ? (
             <ul className="shop-list" data-testid="shop-offers">
-              {shopCatalog.offers.map((offer) => {
+              {merchantOffers.map((offer) => {
                 // Never offer a quantity the content or protocol will reject.
                 const bulkQuantity = Math.min(5, offer.maxStack, SHOP_MAX_QUANTITY);
+                const unitPrice = offer.honorPrice ?? offer.buyPrice;
+                const currencyLabel = offer.honorPrice === undefined ? '金币' : '荣誉';
+                const affordable = offer.honorPrice === undefined ? gold : honor;
+                const levelLocked =
+                  offer.honorPrice !== undefined && level < offer.levelRequirement;
                 return (
                   <li
                     key={offer.templateId}
@@ -2230,6 +2257,7 @@ export function GameScreen({ character, onExit }: GameScreenProps) {
                     data-testid="shop-offer"
                     data-template-id={offer.templateId}
                     data-price={offer.buyPrice}
+                    data-honor-price={offer.honorPrice ?? 0}
                     data-quality={qualityOf(offer)}
                   >
                     <div className="shop-offer-main">
@@ -2252,11 +2280,13 @@ export function GameScreen({ character, onExit }: GameScreenProps) {
                         </span>
                       </div>
                     </div>
-                    <span className="shop-price">{offer.buyPrice} 金币</span>
+                    <span className="shop-price">
+                      {unitPrice} {currencyLabel}
+                    </span>
                     <button
                       type="button"
                       data-testid="shop-buy"
-                      disabled={gold < offer.buyPrice}
+                      disabled={levelLocked || affordable < unitPrice}
                       onClick={() => {
                         buyOffer(offer, 1);
                       }}
@@ -2267,7 +2297,7 @@ export function GameScreen({ character, onExit }: GameScreenProps) {
                       <button
                         type="button"
                         data-testid="shop-buy-five"
-                        disabled={gold < offer.buyPrice * bulkQuantity}
+                        disabled={affordable < unitPrice * bulkQuantity}
                         onClick={() => {
                           buyOffer(offer, bulkQuantity);
                         }}
@@ -2278,7 +2308,7 @@ export function GameScreen({ character, onExit }: GameScreenProps) {
                   </li>
                 );
               })}
-              {shopCatalog.offers.length === 0 ? (
+              {merchantOffers.length === 0 ? (
                 <li className="empty">商人暂时没有可出售的商品</li>
               ) : null}
             </ul>
@@ -2343,7 +2373,11 @@ export function GameScreen({ character, onExit }: GameScreenProps) {
               ) : null}
             </ul>
           )}
-          <p className="shop-hint">交易由服务器结算：金币与背包同时更新，刷新或重登不会丢失。</p>
+          <p className="shop-hint">
+            {merchantCurrency === 'honor'
+              ? '交易由服务器结算：荣誉与背包同时更新，刷新或重登不会丢失。'
+              : '交易由服务器结算：金币与背包同时更新，刷新或重登不会丢失。'}
+          </p>
         </aside>
       ) : null}
 

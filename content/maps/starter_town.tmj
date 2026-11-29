@@ -5299,6 +5299,45 @@
           "width": 0,
           "x": 736,
           "y": 256
+        },
+        {
+          "height": 0,
+          "id": 14,
+          "name": "",
+          "point": true,
+          "properties": [
+            {
+              "name": "tileX",
+              "type": "int",
+              "value": 8
+            },
+            {
+              "name": "tileY",
+              "type": "int",
+              "value": 12
+            },
+            {
+              "name": "npcId",
+              "type": "string",
+              "value": "honor_keeper"
+            },
+            {
+              "name": "npcName",
+              "type": "string",
+              "value": "荣誉使者"
+            },
+            {
+              "name": "role",
+              "type": "string",
+              "value": "honor"
+            }
+          ],
+          "rotation": 0,
+          "type": "",
+          "visible": true,
+          "width": 0,
+          "x": 272,
+          "y": 400
         }
       ],
       "opacity": 1,

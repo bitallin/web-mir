@@ -265,6 +265,7 @@ function withProgress(
     exp: progress.exp,
     expToNextLevel: progress.expToNextLevel,
     gold: progress.gold,
+    ...(progress.honor === undefined ? {} : { honor: progress.honor }),
     hp: progress.hp,
     maxHp: progress.maxHp,
     mp: progress.mp,

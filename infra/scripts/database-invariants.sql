@@ -23,12 +23,26 @@ select json_object_agg(container, n) from (
 \echo wallet-ledger-mismatch
 select count(*) as n from wallets w
 left join (
-  select character_id, sum(delta) as total from currency_ledger group by character_id
+  select character_id, sum(delta) as total from currency_ledger
+  where currency_type = 'gold'
+  group by character_id
 ) l on l.character_id = w.character_id
 where coalesce(l.total, 0) <> w.balance;
 
 \echo negative-wallets
 select count(*) as n from wallets where balance < 0;
+
+\echo honor-ledger-mismatch
+select count(*) as n from characters c
+left join (
+  select character_id, sum(delta) as total from currency_ledger
+  where currency_type = 'honor'
+  group by character_id
+) l on l.character_id = c.id
+where c.honor <> coalesce(l.total, 0);
+
+\echo negative-honor
+select count(*) as n from characters where honor < 0;
 
 \echo dup-equip-slot
 select count(*) as n from (

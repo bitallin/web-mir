@@ -101,6 +101,12 @@ const ITEM_ICONS: Record<string, Spec> = {
   mage_altar_staff: spec('staff', 0x9b5be0, 0xe6ccff, 0x46266e),
   taoist_altar_sword: spec('sword', 0x8f6be0, 0xe0d0ff, 0x3f2a75),
   altar_warden_plate: spec('armor', 0x8a5fc0, 0xd8c0ff, 0x3d2560),
+  // Honour vendor rewards (ADR-059).
+  warrior_honor_blade: spec('sword', 0xe0b258, 0xfff4c8, 0x8a6520),
+  mage_honor_staff: spec('staff', 0xd9a94f, 0xffefc0, 0x7a5a20),
+  taoist_honor_sword: spec('sword', 0xc9c07a, 0xfff9d8, 0x6e6536),
+  honor_guard_armor: spec('armor', 0xc9a84f, 0xfff0b8, 0x6e5920),
+  honor_tonic: spec('potion', 0xd9a34f, 0xffe8b0, 0x7a5220),
   // Materials.
   enhance_stone: spec('crystal', 0x7fd0ff, 0xe8f8ff, 0x356f96),
   slime_gel: spec('gel', 0x8fc46b, 0xdaf5b0, 0x4f7a35),

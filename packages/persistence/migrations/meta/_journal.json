@@ -127,6 +127,20 @@
       "when": 1795933010869,
       "tag": "0017_daffy_machine_man",
       "breakpoints": true
+    },
+    {
+      "idx": 18,
+      "version": "7",
+      "when": 1795951131322,
+      "tag": "0018_public_rawhide_kid",
+      "breakpoints": true
+    },
+    {
+      "idx": 19,
+      "version": "7",
+      "when": 1795951336532,
+      "tag": "0019_honor_ledger_backfill",
+      "breakpoints": true
     }
   ]
 }

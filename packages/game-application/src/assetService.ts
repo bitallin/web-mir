@@ -1,5 +1,6 @@
 import {
   DEFAULT_CONTESTED_DELAY_MS,
+  DEFAULT_PVP_DIMINISHING,
   DEFAULT_PVP_HONOR_LEVEL_GAP,
   INVENTORY_CAPACITY,
   LOOT_EXPIRY_MS,
@@ -16,6 +17,7 @@ import {
   type ItemView,
   type LootClaimed,
   type QuestContent,
+  type ShopCurrency,
 } from '@web-legend/contracts';
 import {
   DEFAULT_CONTENT_BUNDLE,
@@ -30,6 +32,7 @@ import {
   enhancementCost,
   experienceForNextLevel,
   findInventoryPlacement,
+  honorForPvpKill,
   isConsumable,
   isShopQuantityAllowed,
   isTradeableItem,
@@ -63,6 +66,7 @@ import {
   lockInventoryItemsByTemplate,
   markCharacterQuestClaimed,
   purgeExpiredWorldDrops,
+  pvpKillEvents,
   wallets,
   worldDrops,
   type Character,
@@ -71,7 +75,7 @@ import {
   type ExpiredDropCleanup,
   type ItemInstance,
 } from '@web-legend/persistence';
-import { and, asc, eq, gte, inArray, sql } from 'drizzle-orm';
+import { and, asc, count, eq, gte, inArray, sql } from 'drizzle-orm';
 
 import { AssetError } from './errors';
 
@@ -178,7 +182,11 @@ export type PvpKillInput = {
 export type PvpKillOutcome = {
   /** False when the victim was below the content level gap. */
   counted: boolean;
+  /** Honour before same-victim diminishing returns. */
+  honorBase: number;
   honorGained: number;
+  /** True when diminishing returns cut the full reward for this kill. */
+  honorSuppressed: boolean;
   killerKills: number;
   killerHonor: number;
   victimDeaths: number;
@@ -288,6 +296,7 @@ export type ShopBuyOutcome = AssetCommandOutcome & {
     quantity: number;
     unitPrice: number;
     totalCost: number;
+    currency: ShopCurrency;
   } | null;
 };
 
@@ -653,11 +662,13 @@ export class AssetService {
   }
 
   /**
-   * Records one player kill (ADR-058). Both character rows are locked in id
-   * order to keep concurrent cross-writes deadlock-free. A kill counts, and
+   * Records one player kill (ADR-058/059). Both character rows are locked in
+   * id order to keep concurrent cross-writes deadlock-free. A kill counts, and
    * pays the release's honour, only when the victim is no more than
-   * `honorLevelGap` levels below the killer; deaths always count. The death
-   * event id makes a retry idempotent, exactly like a kill reward.
+   * `honorLevelGap` levels below the killer; deaths always count. Repeated
+   * kills of the same victim inside the content window pay diminishing
+   * honour. The death event id makes a retry idempotent, exactly like a kill
+   * reward.
    */
   async recordPvpKill(input: PvpKillInput): Promise<PvpKillOutcome | null> {
     if (input.killerCharacterId === input.victimCharacterId) {
@@ -696,12 +707,47 @@ export class AssetService {
       }
 
       const counted = victim.level >= killer.level - honorGap;
-      const honorGained = counted ? (rule?.honorPerKill ?? 0) : 0;
+      const honorBase = counted ? (rule?.honorPerKill ?? 0) : 0;
+      let honorGained = 0;
+      if (counted) {
+        const windowSeconds =
+          rule?.diminishing?.windowSeconds ?? DEFAULT_PVP_DIMINISHING.windowSeconds;
+        const windowStart = new Date(now.getTime() - windowSeconds * 1_000);
+        const [prior] = await tx
+          .select({ value: count() })
+          .from(pvpKillEvents)
+          .where(
+            and(
+              eq(pvpKillEvents.killerId, killer.id),
+              eq(pvpKillEvents.victimId, victim.id),
+              gte(pvpKillEvents.createdAt, windowStart),
+            ),
+          );
+        honorGained = honorForPvpKill(rule, prior?.value ?? 0);
+      }
+      const honorSuppressed = counted && honorGained < honorBase;
       const killerKills = killer.pvpKills + (counted ? 1 : 0);
       const killerHonor = killer.honor + honorGained;
       const victimDeaths = victim.pvpDeaths + 1;
 
       if (counted) {
+        await tx.insert(pvpKillEvents).values({
+          killerId: killer.id,
+          victimId: victim.id,
+          deathId: input.deathId,
+          honorAwarded: honorGained,
+          createdAt: now,
+        });
+        await tx.insert(currencyLedger).values({
+          characterId: killer.id,
+          currencyType: 'honor',
+          delta: honorGained,
+          balanceAfter: killerHonor,
+          reason: 'pvp_kill',
+          referenceId: input.deathId,
+          idempotencyKey: `honor:${input.deathId}`,
+          createdAt: now,
+        });
         await tx
           .update(characters)
           .set({
@@ -721,7 +767,15 @@ export class AssetService {
         })
         .where(eq(characters.id, victim.id));
 
-      return { counted, honorGained, killerKills, killerHonor, victimDeaths };
+      return {
+        counted,
+        honorBase,
+        honorGained,
+        honorSuppressed,
+        killerKills,
+        killerHonor,
+        victimDeaths,
+      };
     });
   }
 
@@ -1482,7 +1536,15 @@ export class AssetService {
         throw new AssetError('INVALID_SESSION');
       }
 
-      const inserted = await this.claimCommand(tx, input.characterId, 'shop_buy', input.commandId);
+      const definition = this.content.items[input.templateId];
+      const honorPrice = definition?.honorPrice ?? 0;
+      if (definition === undefined || (itemBuyPrice(definition) <= 0 && honorPrice <= 0)) {
+        throw new AssetError('NOT_SOLD_HERE');
+      }
+      // Honour purchases are a separate command kind so the audit trail tells
+      // a PvP reward redemption apart from a gold purchase (ADR-059).
+      const kind: AssetCommandKind = honorPrice > 0 ? 'honor_purchase' : 'shop_buy';
+      const inserted = await this.claimCommand(tx, input.characterId, kind, input.commandId);
       if (!inserted) {
         const current = await this.loadAssetsWithin(tx, input.characterId);
         return {
@@ -1493,10 +1555,6 @@ export class AssetService {
         };
       }
 
-      const definition = this.content.items[input.templateId];
-      if (definition === undefined || itemBuyPrice(definition) <= 0) {
-        throw new AssetError('NOT_SOLD_HERE');
-      }
       if (definition.classId !== undefined && definition.classId !== character.classId) {
         throw new AssetError('CLASS_RESTRICTED');
       }
@@ -1504,22 +1562,56 @@ export class AssetService {
         throw new AssetError('INVALID_QUANTITY');
       }
 
-      const unitPrice = itemBuyPrice(definition);
-      const totalCost = purchaseCost(definition, input.quantity);
+      const unitPrice = honorPrice > 0 ? honorPrice : itemBuyPrice(definition);
+      const totalCost =
+        honorPrice > 0 ? honorPrice * input.quantity : purchaseCost(definition, input.quantity);
+      const currency: ShopCurrency = honorPrice > 0 ? 'honor' : 'gold';
+      let goldBalanceAfter: number | null = null;
 
-      // Conditional update makes the balance check and the debit one atomic
-      // step; a concurrent purchase can never drive the wallet negative.
-      const [wallet] = await tx
-        .update(wallets)
-        .set({
-          balance: sql`${wallets.balance} - ${totalCost}`,
-          version: sql`${wallets.version} + 1`,
-          updatedAt: now,
-        })
-        .where(and(eq(wallets.characterId, input.characterId), gte(wallets.balance, totalCost)))
-        .returning({ balance: wallets.balance });
-      if (wallet === undefined) {
-        throw new AssetError('INSUFFICIENT_GOLD');
+      if (honorPrice > 0) {
+        if (character.level < definition.levelRequirement) {
+          throw new AssetError('LEVEL_TOO_LOW');
+        }
+        // The conditional decrement is the balance check and the debit in one
+        // statement, so two vendors can never spend the same honour twice.
+        const [updated] = await tx
+          .update(characters)
+          .set({
+            honor: sql`${characters.honor} - ${totalCost}`,
+            version: sql`${characters.version} + 1`,
+            updatedAt: now,
+          })
+          .where(and(eq(characters.id, input.characterId), gte(characters.honor, totalCost)))
+          .returning({ honor: characters.honor });
+        if (updated === undefined) {
+          throw new AssetError('INSUFFICIENT_HONOR');
+        }
+        await tx.insert(currencyLedger).values({
+          characterId: input.characterId,
+          currencyType: 'honor',
+          delta: -totalCost,
+          balanceAfter: updated.honor,
+          reason: 'honor_purchase',
+          referenceId: `${input.merchantId}:${input.templateId}`,
+          idempotencyKey: `honor_purchase:${input.characterId}:${input.commandId}`,
+          createdAt: now,
+        });
+      } else {
+        // Conditional update makes the balance check and the debit one atomic
+        // step; a concurrent purchase can never drive the wallet negative.
+        const [wallet] = await tx
+          .update(wallets)
+          .set({
+            balance: sql`${wallets.balance} - ${totalCost}`,
+            version: sql`${wallets.version} + 1`,
+            updatedAt: now,
+          })
+          .where(and(eq(wallets.characterId, input.characterId), gte(wallets.balance, totalCost)))
+          .returning({ balance: wallets.balance });
+        if (wallet === undefined) {
+          throw new AssetError('INSUFFICIENT_GOLD');
+        }
+        goldBalanceAfter = wallet.balance;
       }
 
       const inventory = await listInventoryItems(tx, input.characterId);
@@ -1562,18 +1654,20 @@ export class AssetService {
         });
       }
 
-      await tx.insert(currencyLedger).values({
-        characterId: input.characterId,
-        currencyType: 'gold',
-        delta: -totalCost,
-        balanceAfter: wallet.balance,
-        reason: 'shop_purchase',
-        referenceId: `${input.merchantId}:${input.templateId}`,
-        // Include the kind: asset_commands claims are kind-scoped, so the same
-        // commandId must also produce distinct ledger keys for buy and sell.
-        idempotencyKey: `shop_buy:${input.characterId}:${input.commandId}:gold`,
-        createdAt: now,
-      });
+      if (goldBalanceAfter !== null) {
+        await tx.insert(currencyLedger).values({
+          characterId: input.characterId,
+          currencyType: 'gold',
+          delta: -totalCost,
+          balanceAfter: goldBalanceAfter,
+          reason: 'shop_purchase',
+          referenceId: `${input.merchantId}:${input.templateId}`,
+          // Include the kind: asset_commands claims are kind-scoped, so the same
+          // commandId must also produce distinct ledger keys for buy and sell.
+          idempotencyKey: `shop_buy:${input.characterId}:${input.commandId}:gold`,
+          createdAt: now,
+        });
+      }
 
       const loaded = await this.loadAssetsWithin(tx, input.characterId);
       return {
@@ -1585,6 +1679,7 @@ export class AssetService {
           quantity: input.quantity,
           unitPrice,
           totalCost,
+          currency,
         },
       };
     });
@@ -2543,6 +2638,7 @@ export class AssetService {
       exp: character.exp,
       expToNextLevel: experienceForNextLevel(character.level),
       gold: wallet?.balance ?? 0,
+      honor: character.honor,
       hp: clamp(character.hp, 0, stats.maxHp),
       maxHp: stats.maxHp,
       mp: clamp(character.mp, 0, stats.maxMp),

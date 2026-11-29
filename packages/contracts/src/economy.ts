@@ -25,6 +25,15 @@ export const SHOP_RANGE_TILES = 3 as const;
 /** One shop command may move at most this many units. */
 export const SHOP_MAX_QUANTITY = 99 as const;
 
+/**
+ * What a vendor charges. Gold vendors are the existing merchants; honour
+ * vendors sell PvP rewards for the prestige score earned from counted kills
+ * (ADR-059). A vendor only ever shows offers of its own currency.
+ */
+export const SHOP_CURRENCIES = ['gold', 'honor'] as const;
+export const shopCurrencySchema = z.enum(SHOP_CURRENCIES);
+export type ShopCurrency = z.infer<typeof shopCurrencySchema>;
+
 export const ITEM_KINDS = ['weapon', 'armor', 'consumable', 'material'] as const;
 export const itemKindSchema = z.enum(ITEM_KINDS);
 export type ItemKind = z.infer<typeof itemKindSchema>;
@@ -141,6 +150,8 @@ export const inventorySnapshotSchema = z
     exp: z.number().int().nonnegative(),
     expToNextLevel: z.number().int().nonnegative(),
     gold: z.number().int().nonnegative(),
+    /** Prestige score from counted PvP kills (ADR-058/059). Absent in older payloads. */
+    honor: z.number().int().nonnegative().optional(),
     hp: z.number().int().nonnegative(),
     maxHp: z.number().int().positive(),
     mp: z.number().int().nonnegative(),
@@ -171,6 +182,7 @@ export const assetCommandKindSchema = z.enum([
   'dungeon_clear_reward',
   'inventory_enhance',
   'pvp_kill_record',
+  'honor_purchase',
 ]);
 
 export type AssetCommandKind = z.infer<typeof assetCommandKindSchema>;
@@ -281,12 +293,18 @@ export const shopMerchantSchema = z
     id: merchantIdSchema,
     name: z.string().min(1).max(32),
     tile: tilePointSchema,
+    /** Absent means a gold merchant, so older catalogs keep decoding. */
+    currency: shopCurrencySchema.optional(),
   })
   .strict();
 
 export type ShopMerchant = z.infer<typeof shopMerchantSchema>;
 
-/** One purchasable template. Prices always come from the server content bundle. */
+/**
+ * One purchasable template. Prices always come from the server content bundle.
+ * Exactly one of `buyPrice` (gold) and `honorPrice` (honour) is positive, so
+ * the same vendor screen can render both without a currency field.
+ */
 export const shopOfferSchema = z
   .object({
     templateId: templateIdSchema,
@@ -294,7 +312,8 @@ export const shopOfferSchema = z
     kind: itemKindSchema,
     /** Optional for the same reason as `itemViewSchema.quality`: old content. */
     quality: itemQualitySchema.optional(),
-    buyPrice: z.number().int().positive(),
+    buyPrice: z.number().int().nonnegative(),
+    honorPrice: z.number().int().positive().optional(),
     levelRequirement: z.number().int().min(1),
     stackable: z.boolean(),
     maxStack: z.number().int().min(1).max(1_000),
@@ -305,7 +324,10 @@ export const shopOfferSchema = z
     healHp: z.number().int().nonnegative(),
     healMp: z.number().int().nonnegative(),
   })
-  .strict();
+  .strict()
+  .refine((offer) => offer.buyPrice > 0 !== (offer.honorPrice !== undefined), {
+    message: 'offer must have exactly one of buyPrice and honorPrice',
+  });
 
 export type ShopOffer = z.infer<typeof shopOfferSchema>;
 
@@ -352,6 +374,8 @@ export const characterProgressSchema = z
     exp: z.number().int().nonnegative(),
     expToNextLevel: z.number().int().nonnegative(),
     gold: z.number().int().nonnegative(),
+    /** Prestige score from counted PvP kills (ADR-058/059). Absent in older payloads. */
+    honor: z.number().int().nonnegative().optional(),
     hp: z.number().int().nonnegative(),
     maxHp: z.number().int().positive(),
     mp: z.number().int().nonnegative(),

@@ -156,6 +156,7 @@ describe('inventory snapshot schema', () => {
       exp: 5,
       expToNextLevel: 30,
       gold: 7,
+      honor: 15,
       hp: 100,
       maxHp: 120,
       mp: 20,
@@ -180,6 +181,7 @@ describe('inventory snapshot schema', () => {
     });
     expect(snapshot.items).toHaveLength(1);
     expect(snapshot.equipment.weapon?.attackBonus).toBe(6);
+    expect(snapshot.honor).toBe(15);
   });
 
   it('rejects more items than the bag can hold and forged bonuses', () => {
@@ -333,6 +335,27 @@ describe('shop offers', () => {
 
   it('rejects a quality the client cannot render', () => {
     expect(shopCatalogSchema.safeParse(catalog([{ ...offer, quality: 'legendary' }])).success).toBe(
+      false,
+    );
+  });
+
+  it('carries an honour-priced offer and an honour vendor', () => {
+    const honorOffer = { ...offer, buyPrice: 0, honorPrice: 500 };
+    expect(shopCatalogSchema.safeParse(catalog([honorOffer])).success).toBe(true);
+    expect(
+      shopCatalogSchema.safeParse({
+        merchants: [
+          { id: 'honor_keeper', name: '荣誉使者', tile: { x: 18, y: 12 }, currency: 'honor' },
+        ],
+        offers: [honorOffer],
+        sellPrices: [],
+      }).success,
+    ).toBe(true);
+  });
+
+  it('rejects an offer with no price or with both currencies', () => {
+    expect(shopCatalogSchema.safeParse(catalog([{ ...offer, buyPrice: 0 }])).success).toBe(false);
+    expect(shopCatalogSchema.safeParse(catalog([{ ...offer, honorPrice: 500 }])).success).toBe(
       false,
     );
   });

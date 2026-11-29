@@ -867,6 +867,74 @@ describe('quest validation', () => {
   });
 });
 
+describe('honour vendor content', () => {
+  it('ships honour-only items that cannot be converted back to gold', () => {
+    const honorItems = Object.values(BASE_CONTENT_BUNDLE.items).filter(
+      (item) => (item.honorPrice ?? 0) > 0,
+    );
+    expect(honorItems).toHaveLength(5);
+    for (const item of honorItems) {
+      expect(item.buyPrice).toBeUndefined();
+      expect(item.sellPrice).toBeUndefined();
+    }
+  });
+
+  it('rejects an honour item that is also sold for gold', () => {
+    const result = validateContentBundle(
+      withMutation((bundle) => {
+        const item = bundle.items['honor_guard_armor'];
+        if (item !== undefined) {
+          item.buyPrice = 100;
+        }
+      }),
+    );
+    expect(result.valid).toBe(false);
+    expect(
+      result.issues.some(
+        (issue) =>
+          issue.path === 'items.honor_guard_armor.honorPrice' && issue.severity === 'error',
+      ),
+    ).toBe(true);
+  });
+
+  it('rejects an honour item with a gold sell price', () => {
+    const result = validateContentBundle(
+      withMutation((bundle) => {
+        const item = bundle.items['honor_guard_armor'];
+        if (item !== undefined) {
+          item.sellPrice = 50;
+        }
+      }),
+    );
+    expect(result.valid).toBe(false);
+    expect(
+      result.issues.some(
+        (issue) => issue.path === 'items.honor_guard_armor.sellPrice' && issue.severity === 'error',
+      ),
+    ).toBe(true);
+  });
+
+  it('counts the honour price as an acquisition source', () => {
+    const result = validateContentBundle(BASE_CONTENT_BUNDLE);
+    expect(
+      result.issues.some(
+        (issue) => issue.path === 'items.honor_guard_armor' && issue.message.includes('无法获得'),
+      ),
+    ).toBe(false);
+  });
+
+  it('rejects a diminishing window outside the allowed range', () => {
+    const result = validateContentBundle(
+      withMutation((bundle) => {
+        if (bundle.rules?.pvp?.diminishing !== undefined) {
+          bundle.rules.pvp.diminishing.windowSeconds = 30;
+        }
+      }),
+    );
+    expect(result.valid).toBe(false);
+  });
+});
+
 describe('release versions', () => {
   it('uses UTC date and a daily sequence', () => {
     expect(buildReleaseVersion(new Date('2026-11-25T23:59:00Z'), 3)).toBe('2026.11.25.3');

@@ -20,6 +20,7 @@ import {
   insertAccount,
   insertCharacterWithItems,
   itemInstances,
+  pvpKillEvents,
   realms,
   worldDrops,
   type Character,
@@ -108,6 +109,26 @@ async function inventoryItem(
     throw new Error(`no inventory item "${templateId}"`);
   }
   return { id: row.id, slotIndex: row.slotIndex, quantity: row.quantity };
+}
+
+/** Seeds a spendable honour balance together with its opening ledger row. */
+async function seedHonor(
+  db: Database,
+  characterId: string,
+  amount: number,
+  createdAt: Date,
+): Promise<void> {
+  await db.update(characters).set({ honor: amount }).where(eq(characters.id, characterId));
+  await db.insert(currencyLedger).values({
+    characterId,
+    currencyType: 'honor',
+    delta: amount,
+    balanceAfter: amount,
+    reason: 'test_setup',
+    referenceId: 'test',
+    idempotencyKey: `honor_test:${randomUUID()}`,
+    createdAt,
+  });
 }
 
 async function ownerDrops(service: AssetService, mapId = 'starter_wilds') {
@@ -943,6 +964,7 @@ describe.runIf(databaseUrl !== undefined)('AssetService with PostgreSQL', () => 
       quantity: 2,
       unitPrice: 15,
       totalCost: 30,
+      currency: 'gold',
     });
     expect(outcome.snapshot.gold).toBe(70);
 
@@ -2127,7 +2149,9 @@ describe.runIf(databaseUrl !== undefined)('AssetService with PostgreSQL', () => 
     const outcome = await service.recordPvpKill(input);
     expect(outcome).toEqual({
       counted: true,
+      honorBase: 10,
       honorGained: 10,
+      honorSuppressed: false,
       killerKills: 1,
       killerHonor: 10,
       victimDeaths: 1,
@@ -2151,7 +2175,9 @@ describe.runIf(databaseUrl !== undefined)('AssetService with PostgreSQL', () => 
     });
     expect(outcome).toEqual({
       counted: false,
+      honorBase: 0,
       honorGained: 0,
+      honorSuppressed: false,
       killerKills: 0,
       killerHonor: 0,
       victimDeaths: 1,
@@ -2208,5 +2234,163 @@ describe.runIf(databaseUrl !== undefined)('AssetService with PostgreSQL', () => 
     });
     [row] = await db.select().from(characters).where(eq(characters.id, character.id));
     expect(row?.bossKills).toBe(1);
+  });
+
+  it('diminishes honour for repeated same-victim kills and resets after the window', async () => {
+    const original = new Date(clock);
+    try {
+      const killer = await createCharacter(db, 'warrior', { level: 12 });
+      const victim = await createCharacter(db, 'mage', { level: 11 });
+      const honors: number[] = [];
+      for (let index = 0; index < 7; index += 1) {
+        clock = new Date(clock.getTime() + 1_000);
+        const outcome = await service.recordPvpKill({
+          killerCharacterId: killer.id,
+          victimCharacterId: victim.id,
+          deathId: randomUUID(),
+        });
+        expect(outcome).not.toBeNull();
+        honors.push(outcome?.honorGained ?? -1);
+      }
+      expect(honors).toEqual([10, 10, 10, 5, 5, 5, 0]);
+
+      const events = await db
+        .select()
+        .from(pvpKillEvents)
+        .where(eq(pvpKillEvents.killerId, killer.id));
+      expect(events).toHaveLength(7);
+      expect(events.reduce((sum, event) => sum + event.honorAwarded, 0)).toBe(45);
+
+      // The rolling window starts again, so the next kill pays in full.
+      clock = new Date(clock.getTime() + 31 * 60 * 1_000);
+      const reset = await service.recordPvpKill({
+        killerCharacterId: killer.id,
+        victimCharacterId: victim.id,
+        deathId: randomUUID(),
+      });
+      expect(reset).toMatchObject({
+        counted: true,
+        honorBase: 10,
+        honorGained: 10,
+        honorSuppressed: false,
+      });
+
+      const [row] = await db.select().from(characters).where(eq(characters.id, killer.id));
+      expect(row?.honor).toBe(55);
+      const ledger = await db
+        .select()
+        .from(currencyLedger)
+        .where(
+          and(eq(currencyLedger.characterId, killer.id), eq(currencyLedger.currencyType, 'honor')),
+        );
+      expect(ledger.reduce((sum, entry) => sum + entry.delta, 0)).toBe(55);
+    } finally {
+      clock = original;
+    }
+  });
+
+  it('buys honour items with honour, writes the ledger and replays once', async () => {
+    const character = await createCharacter(db, 'warrior', { level: 10 });
+    await seedHonor(db, character.id, 60, clock);
+    const commandId = randomUUID();
+    const input = {
+      characterId: character.id,
+      commandId,
+      merchantId: 'honor_keeper',
+      templateId: 'honor_tonic',
+      quantity: 2,
+    };
+
+    const outcome = await service.buy(input);
+    expect(outcome.purchased).toEqual({
+      templateId: 'honor_tonic',
+      quantity: 2,
+      unitPrice: 10,
+      totalCost: 20,
+      currency: 'honor',
+    });
+    expect(outcome.snapshot.honor).toBe(40);
+    const item = await inventoryItem(db, character.id, 'honor_tonic');
+    expect(item.quantity).toBe(2);
+
+    const replay = await service.buy(input);
+    expect(replay.deduplicated).toBe(true);
+    expect(replay.purchased).toBeNull();
+    expect(replay.snapshot.honor).toBe(40);
+
+    const ledger = await db
+      .select()
+      .from(currencyLedger)
+      .where(
+        and(eq(currencyLedger.characterId, character.id), eq(currencyLedger.currencyType, 'honor')),
+      );
+    expect(ledger.map((entry) => entry.reason).sort()).toEqual(['honor_purchase', 'test_setup']);
+    expect(ledger.reduce((sum, entry) => sum + entry.delta, 0)).toBe(40);
+  });
+
+  it('rejects honour purchases without enough honour or the required level', async () => {
+    const poor = await createCharacter(db, 'warrior', { level: 10 });
+    await expect(
+      service.buy({
+        characterId: poor.id,
+        commandId: randomUUID(),
+        merchantId: 'honor_keeper',
+        templateId: 'honor_guard_armor',
+        quantity: 1,
+      }),
+    ).rejects.toMatchObject({ code: 'INSUFFICIENT_HONOR' } satisfies Partial<AssetError>);
+    expect((await service.loadAssets(poor.id)).snapshot.honor).toBe(0);
+
+    const lowLevel = await createCharacter(db, 'warrior', { level: 9 });
+    await seedHonor(db, lowLevel.id, 400, clock);
+    await expect(
+      service.buy({
+        characterId: lowLevel.id,
+        commandId: randomUUID(),
+        merchantId: 'honor_keeper',
+        templateId: 'honor_guard_armor',
+        quantity: 1,
+      }),
+    ).rejects.toMatchObject({ code: 'LEVEL_TOO_LOW' } satisfies Partial<AssetError>);
+    expect((await service.loadAssets(lowLevel.id)).snapshot.honor).toBe(400);
+
+    const mage = await createCharacter(db, 'mage', { level: 10 });
+    await seedHonor(db, mage.id, 600, clock);
+    await expect(
+      service.buy({
+        characterId: mage.id,
+        commandId: randomUUID(),
+        merchantId: 'honor_keeper',
+        templateId: 'warrior_honor_blade',
+        quantity: 1,
+      }),
+    ).rejects.toMatchObject({ code: 'CLASS_RESTRICTED' } satisfies Partial<AssetError>);
+    expect((await service.loadAssets(mage.id)).snapshot.honor).toBe(600);
+  });
+
+  it('rolls an honour purchase back when the bag is full', async () => {
+    const character = await createCharacter(db, 'warrior', { level: 10 });
+    await seedHonor(db, character.id, 60, clock);
+    await db.delete(itemInstances).where(eq(itemInstances.characterId, character.id));
+    await db.insert(itemInstances).values(
+      Array.from({ length: INVENTORY_CAPACITY }, (_, slot) => ({
+        templateId: 'wolf_pelt',
+        characterId: character.id,
+        container: 'inventory' as const,
+        slotIndex: slot,
+        quantity: 1,
+      })),
+    );
+
+    await expect(
+      service.buy({
+        characterId: character.id,
+        commandId: randomUUID(),
+        merchantId: 'honor_keeper',
+        templateId: 'honor_tonic',
+        quantity: 1,
+      }),
+    ).rejects.toMatchObject({ code: 'INVENTORY_FULL' } satisfies Partial<AssetError>);
+    expect((await service.loadAssets(character.id)).snapshot.honor).toBe(60);
   });
 });

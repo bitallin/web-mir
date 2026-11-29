@@ -47,8 +47,11 @@ check_zero() {
 }
 
 check_zero wallet_ledger_mismatch \
-  "select count(*) from wallets w left join (select character_id, sum(delta) total from currency_ledger group by character_id) l on l.character_id=w.character_id where coalesce(l.total,0)<>w.balance"
+  "select count(*) from wallets w left join (select character_id, sum(delta) total from currency_ledger where currency_type='gold' group by character_id) l on l.character_id=w.character_id where coalesce(l.total,0)<>w.balance"
 check_zero negative_wallets "select count(*) from wallets where balance < 0"
+check_zero honor_ledger_mismatch \
+  "select count(*) from characters c left join (select character_id, sum(delta) total from currency_ledger where currency_type='honor' group by character_id) l on l.character_id=c.id where c.honor<>coalesce(l.total,0)"
+check_zero negative_honor "select count(*) from characters where honor < 0"
 check_zero dup_equip_slot "select count(*) from (select character_id, equip_slot from item_instances where container='equipment' group by character_id, equip_slot having count(*)>1) d"
 check_zero dup_inv_slot "select count(*) from (select character_id, slot_index from item_instances where container='inventory' group by character_id, slot_index having count(*)>1) d"
 check_zero ground_without_drop "select count(*) from item_instances i left join world_drops d on d.item_instance_id=i.id where i.container='ground' and d.id is null"

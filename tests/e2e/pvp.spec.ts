@@ -287,6 +287,62 @@ test('wilds pvp records a kill with honour and revives without exp or loot', asy
   await alice.page.getByTestId('ranking-tab-boss').click();
   await expect(alice.page.getByTestId('ranking-self')).toContainText('还没有首领击杀记录');
   await alice.page.getByTestId('ranking-close').click();
+
+  // The honour earned above is spendable at the town vendor (ADR-059). Walk
+  // back through the real portal and buy the cheapest honour reward, so the
+  // whole earn-to-spend loop is exercised in one browser session.
+  await moveTo(alice.page, 1, 16);
+  await expect(alice.page.getByTestId('map-name')).toHaveAttribute('data-map-id', 'starter_town', {
+    timeout: 30_000,
+  });
+  // The first intent after a transfer can race the new room's session; keep
+  // submitting the same walk until the authoritative row reports the tile.
+  await expect
+    .poll(
+      async () => {
+        await moveTo(alice.page, 8, 14);
+        return await selfRow(alice.page).getAttribute('data-tile-x');
+      },
+      { timeout: 30_000 },
+    )
+    .toBe('8');
+  await expect(selfRow(alice.page)).toHaveAttribute('data-tile-y', '14');
+
+  const keeperPoint = await alice.page.evaluate(
+    () => window.__webLegendDebug?.npcScreenPoint('honor_keeper') ?? null,
+  );
+  expect(keeperPoint).not.toBeNull();
+  if (keeperPoint === null) {
+    return;
+  }
+  await alice.page.mouse.click(keeperPoint.x, keeperPoint.y);
+  await expect(alice.page.getByTestId('shop-panel')).toBeVisible();
+  await expect(alice.page.getByTestId('shop-honor')).toHaveText('荣誉 10');
+  const honorOffer = alice.page.locator(
+    '[data-testid="shop-offer"][data-template-id="honor_tonic"]',
+  );
+  await expect(honorOffer).toHaveAttribute('data-honor-price', '10');
+  await expect(alice.page.getByTestId('shop-tab-sell')).toHaveCount(0);
+  await alice.page.screenshot({ path: join(RECORD_DIR, 'e2e-honor-vendor.png') });
+
+  const goldBeforePurchase = (await alice.page.getByTestId('shop-honor').textContent())?.trim();
+  expect(goldBeforePurchase).toBe('荣誉 10');
+  await honorOffer.getByTestId('shop-buy').click();
+  await expect(alice.page.getByTestId('shop-honor')).toHaveText('荣誉 0', { timeout: 10_000 });
+  await expect
+    .poll(
+      async () =>
+        alice.page.evaluate(() => {
+          const state = window.__webLegendDebug?.inventoryState();
+          return {
+            honor: state?.honor ?? null,
+            tonics: state?.items.find((item) => item.templateId === 'honor_tonic')?.quantity ?? 0,
+          };
+        }),
+      { timeout: 10_000 },
+    )
+    .toEqual({ honor: 0, tonics: 1 });
+  await alice.page.screenshot({ path: join(RECORD_DIR, 'e2e-honor-purchased.png') });
 });
 
 test('minimap, character panel and filtered chat work in the world', async ({ browser }) => {

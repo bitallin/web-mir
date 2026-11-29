@@ -762,6 +762,92 @@ describe.runIf(databaseUrl !== undefined)('world_map economy', () => {
     );
   });
 
+  it('sells honour rewards at the honour keeper and nowhere else', async () => {
+    // (8,14) is two tiles from the honour keeper at (8,12).
+    const actor = await createActor(db, 'Honor', {
+      mapId: STARTER_TOWN_MAP_ID,
+      position: tileUnits({ x: 8, y: 14 }),
+      level: 10,
+    });
+    await db.update(characters).set({ honor: 60 }).where(eq(characters.id, actor.character.id));
+    const room = await createWorld(actor.ticket, STARTER_TOWN_MAP_ID);
+    const catalogs: ShopCatalog[] = [];
+    const results: AssetResult[] = [];
+    const rejections: CommandRejected[] = [];
+    room.onMessage('shop.catalog', (payload: unknown) => {
+      catalogs.push(shopCatalogSchema.parse(payload));
+    });
+    room.onMessage('asset.result', (payload: unknown) => {
+      results.push(assetResultSchema.parse(payload));
+    });
+    room.onMessage('command.rejected', (payload: unknown) => {
+      rejections.push(commandRejectedSchema.parse(payload));
+    });
+
+    await waitUntil(() => catalogs.length > 0, 5_000, 'shop catalog');
+    const catalog = catalogs[0];
+    expect(catalog?.merchants.find((merchant) => merchant.id === 'honor_keeper')?.currency).toBe(
+      'honor',
+    );
+    const tonic = catalog?.offers.find((offer) => offer.templateId === 'honor_tonic');
+    expect(tonic).toMatchObject({ buyPrice: 0, honorPrice: 10 });
+    expect(catalog?.offers.some((offer) => offer.templateId === 'warrior_honor_blade')).toBe(true);
+    expect(catalog?.offers.some((offer) => offer.templateId === 'mage_honor_staff')).toBe(false);
+    expect(catalog?.sellPrices.some((price) => price.templateId === 'honor_tonic')).toBe(false);
+
+    room.send('shop.buy', {
+      protocolVersion: PROTOCOL_VERSION,
+      commandId: randomUUID(),
+      clientSequence: 0,
+      merchantId: 'honor_keeper',
+      templateId: 'honor_tonic',
+      quantity: 2,
+    });
+    await waitUntil(() => results.length > 0, 5_000, 'honour purchase result');
+    expect(results[0]?.snapshot.honor).toBe(40);
+    expect(
+      results[0]?.snapshot.items.find((item) => item.templateId === 'honor_tonic')?.quantity,
+    ).toBe(2);
+
+    // An honour vendor never buys items back, so selling there is rejected.
+    const tonicItem = results[0]?.snapshot.items.find((item) => item.templateId === 'honor_tonic');
+    expect(tonicItem).toBeDefined();
+    room.send('shop.sell', {
+      protocolVersion: PROTOCOL_VERSION,
+      commandId: randomUUID(),
+      clientSequence: 1,
+      merchantId: 'honor_keeper',
+      itemId: tonicItem!.itemId,
+      quantity: 1,
+    });
+    await waitUntil(() => rejections.length > 0, 5_000, 'honour sell rejection');
+    expect(rejections[0]?.code).toBe('SHOP_UNAVAILABLE');
+
+    // The gold merchant also refuses the honour item, even at the right range.
+    const goldShop = await townActor({ gold: 100 });
+    const goldRoom = await createWorld(goldShop.ticket, STARTER_TOWN_MAP_ID);
+    const goldRejections: CommandRejected[] = [];
+    goldRoom.onMessage('command.rejected', (payload: unknown) => {
+      goldRejections.push(commandRejectedSchema.parse(payload));
+    });
+    await waitUntil(
+      () => goldRoom.state.players.get(goldShop.character.id) !== undefined,
+      5_000,
+      'gold shop player joined',
+    );
+    goldRoom.send('shop.buy', {
+      protocolVersion: PROTOCOL_VERSION,
+      commandId: randomUUID(),
+      clientSequence: 0,
+      merchantId: 'town_merchant',
+      templateId: 'honor_tonic',
+      quantity: 1,
+    });
+    await waitUntil(() => goldRejections.length > 0, 5_000, 'wrong vendor rejection');
+    expect(goldRejections[0]?.code).toBe('NOT_SOLD_HERE');
+    await goldRoom.leave();
+  });
+
   it('serves quests at the guard and accepts one idempotently', async () => {
     // (24,12) is inside QUEST_NPC_RANGE_TILES of the guard at (26,12).
     const actor = await createActor(db, 'Quest', {

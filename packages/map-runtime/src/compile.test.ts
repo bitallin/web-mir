@@ -91,7 +91,8 @@ describe('Tiled map compilation', () => {
     expect(town?.pvpMode).toBe('none');
     expect(wilds?.pvpMode).toBe('open');
     expect(ruins?.pvpMode).toBe('open');
-    expect(town?.npcPoints).toHaveLength(3);
+    expect(town?.npcPoints).toHaveLength(4);
+    expect(town?.npcPoints.find((npc) => npc.id === 'honor_keeper')?.role).toBe('honor');
     const altar = compiled.find((map) => map.mapId === 'ashen_altar');
     expect(altar?.kind).toBe('dungeon');
     expect(altar?.pvpMode).toBe('none');

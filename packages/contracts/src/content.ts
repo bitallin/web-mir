@@ -244,6 +244,12 @@ export const itemContentSchema = z
      */
     buyPrice: z.number().int().min(0).max(1_000_000).optional(),
     sellPrice: z.number().int().min(0).max(1_000_000).optional(),
+    /**
+     * Price at the honour vendor (ADR-059). Honour items are bought with the
+     * prestige score from PvP kills, never gold, and cannot be sold or traded
+     * back for gold, so they stay out of the gold economy.
+     */
+    honorPrice: z.number().int().min(1).max(1_000_000).optional(),
   })
   .strict();
 
@@ -434,12 +440,38 @@ export const DEFAULT_PVP_HONOR_LEVEL_GAP = 10;
  * PvP records and light honour (ADR-058). A kill counts for the board and
  * pays honour only when the victim's level is at least
  * `killerLevel - honorLevelGap`; deaths always count. Honour is a persisted
- * prestige score, not a spendable currency yet.
+ * prestige score spent at honour vendors (ADR-059), never on gold or trade.
  */
+/**
+ * Honour diminishing returns for repeated kills of the same victim (ADR-059).
+ * Counted kills inside the rolling window pay full honour for the first
+ * `fullKills`, `reducedPercent` of it for the next `reducedKills`, and nothing
+ * after that. The rule lives in content so a later calibration needs no code
+ * release; absent means `DEFAULT_PVP_DIMINISHING`.
+ */
+export const pvpDiminishingRuleSchema = z
+  .object({
+    windowSeconds: z.number().int().min(60).max(86_400),
+    fullKills: z.number().int().min(1).max(20),
+    reducedKills: z.number().int().min(0).max(20),
+    reducedPercent: z.number().int().min(0).max(100),
+  })
+  .strict();
+
+export type PvpDiminishingRule = z.infer<typeof pvpDiminishingRuleSchema>;
+
+export const DEFAULT_PVP_DIMINISHING: PvpDiminishingRule = {
+  windowSeconds: 1_800,
+  fullKills: 3,
+  reducedKills: 3,
+  reducedPercent: 50,
+};
+
 export const pvpRuleSchema = z
   .object({
     honorPerKill: z.number().int().min(0).max(10_000),
     honorLevelGap: z.number().int().min(0).max(100),
+    diminishing: pvpDiminishingRuleSchema.optional(),
   })
   .strict();
 

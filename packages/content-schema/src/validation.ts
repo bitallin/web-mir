@@ -248,13 +248,26 @@ function validateItems(bundle: ContentBundle, issues: ContentIssue[]): void {
     if (buyPrice > 0 && sellPrice >= buyPrice) {
       issue(issues, 'error', path, '收购价必须低于出售价，否则玩家可无限兑换金币');
     }
+    const honorPrice = item.honorPrice ?? 0;
+    if (honorPrice > 0 && buyPrice > 0) {
+      issue(issues, 'error', `${path}.honorPrice`, '荣誉物品不能同时在金币商店出售');
+    }
+    if (honorPrice > 0 && sellPrice > 0) {
+      issue(issues, 'error', `${path}.sellPrice`, '荣誉物品不能有出售价，否则可以用荣誉兑换金币');
+    }
     if (
       (item.kind === 'weapon' || item.kind === 'armor') &&
       buyPrice === 0 &&
+      honorPrice === 0 &&
       !looted.has(key) &&
       !starter.has(key)
     ) {
-      issue(issues, 'warning', path, '装备当前无法获得：加入掉落表、设置出售价或作为初始装备');
+      issue(
+        issues,
+        'warning',
+        path,
+        '装备当前无法获得：加入掉落表、设置出售价、荣誉价格或作为初始装备',
+      );
     }
   }
 }
@@ -559,12 +572,12 @@ function validateCollectObjective(
       '收集目标必须是材料或消耗品，不能是装备',
     );
   }
-  if (quest.repeat === 'daily' && (item.buyPrice ?? 0) > 0) {
+  if (quest.repeat === 'daily' && ((item.buyPrice ?? 0) > 0 || (item.honorPrice ?? 0) > 0)) {
     issue(
       issues,
       'error',
       `${path}.objective.templateId`,
-      '每日收集任务不能要求可从商店购买的物品，否则金币可以直接兑换奖励',
+      '每日收集任务不能要求可从商店购买的物品，否则金币或荣誉可以直接兑换奖励',
     );
   }
   if (quest.rewards.items.some((entry) => entry.templateId === item.id)) {
@@ -578,7 +591,7 @@ function validateCollectObjective(
   const dropped = Object.values(bundle.lootTables).some((table) =>
     table.entries.some((entry) => entry.templateId === item.id),
   );
-  if (!dropped && (item.buyPrice ?? 0) === 0) {
+  if (!dropped && (item.buyPrice ?? 0) === 0 && (item.honorPrice ?? 0) === 0) {
     issue(
       issues,
       'warning',

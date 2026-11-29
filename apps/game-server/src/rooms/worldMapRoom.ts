@@ -4318,18 +4318,31 @@ export class WorldMapRoom extends Room<{ state: WorldStateInstance }> {
     };
     void this.enqueueAsset(() => this.recordPvpWithRetry(input))
       .then((outcome) => {
-        if (outcome === null || outcome.honorGained <= 0) {
+        if (outcome === null || !outcome.counted) {
           return;
         }
         const session = this.registry.findByPlayerId(killerId);
         if (session === undefined) {
           return;
         }
-        this.sendSystemNotice(
-          session.client,
-          'info',
-          `击败 ${victimName}，获得 ${String(outcome.honorGained)} 点荣誉`,
-        );
+        // The honour balance is part of the private asset snapshot; refresh it
+        // immediately so the vendor screen never shows a stale score.
+        session.assetSnapshot = { ...session.assetSnapshot, honor: outcome.killerHonor };
+        this.sendAssetSnapshot(session.client, session);
+        if (outcome.honorGained > 0) {
+          const suffix = outcome.honorSuppressed ? '（重复击杀同一目标，荣誉递减）' : '';
+          this.sendSystemNotice(
+            session.client,
+            'info',
+            `击败 ${victimName}，获得 ${String(outcome.honorGained)} 点荣誉${suffix}`,
+          );
+        } else if (outcome.honorBase > 0) {
+          this.sendSystemNotice(
+            session.client,
+            'info',
+            `击败 ${victimName}，但重复击杀同一目标，本次未获得荣誉`,
+          );
+        }
       })
       .catch((error: unknown) => {
         this.metrics.recordAssetFailure();
@@ -4469,6 +4482,7 @@ export class WorldMapRoom extends Room<{ state: WorldStateInstance }> {
       exp: snapshot.exp,
       expToNextLevel: snapshot.expToNextLevel,
       gold: snapshot.gold,
+      honor: snapshot.honor ?? 0,
       hp: snapshot.hp,
       maxHp: snapshot.maxHp,
       mp: snapshot.mp,
@@ -4697,7 +4711,7 @@ export class WorldMapRoom extends Room<{ state: WorldStateInstance }> {
       'shop_buy',
       (session) => {
         const alive = this.requireAlive(session);
-        return alive ?? this.validateMerchant(session, command.merchantId);
+        return alive ?? this.validateMerchant(session, command.merchantId, command.templateId);
       },
       (session) =>
         this.assets.buy({
@@ -4738,36 +4752,54 @@ export class WorldMapRoom extends Room<{ state: WorldStateInstance }> {
     );
   }
 
+  /**
+   * Validates the vendor and, for a purchase, that the offer uses the vendor's
+   * own currency (ADR-059). Selling to an honour vendor is not supported, so a
+   * sale passes no template id and is rejected there.
+   */
   private validateMerchant(
     session: SessionRecord,
     merchantId: string,
+    templateId?: string,
   ): CommandRejectionCode | null {
     const player = this.combat.getPlayer(session.playerId);
     if (player === undefined) {
       return 'INVALID_SESSION';
     }
     const merchant = this.map.runtime.manifest.npcPoints.find(
-      (npc) => npc.id === merchantId && npc.role === 'merchant',
+      (npc) => npc.id === merchantId && (npc.role === 'merchant' || npc.role === 'honor'),
     );
     if (merchant === undefined) {
       return 'SHOP_UNAVAILABLE';
     }
     const tile = tileOfUnits(player);
     const distance = Math.hypot(tile.x - merchant.tile.x, tile.y - merchant.tile.y);
-    return distance > SHOP_RANGE_TILES ? 'SHOP_UNAVAILABLE' : null;
+    if (distance > SHOP_RANGE_TILES) {
+      return 'SHOP_UNAVAILABLE';
+    }
+    if (templateId === undefined) {
+      return merchant.role === 'honor' ? 'SHOP_UNAVAILABLE' : null;
+    }
+    const item = this.content.bundle.items[templateId];
+    if (item === undefined) {
+      return 'NOT_SOLD_HERE';
+    }
+    const honorOffer = (item.honorPrice ?? 0) > 0;
+    return (merchant.role === 'honor') === honorOffer ? null : 'NOT_SOLD_HERE';
   }
 
   private sendShopCatalog(client: Client, session: SessionRecord): void {
     const player = this.state.players.get(session.playerId);
     const merchants: ShopMerchant[] = [];
     for (const npc of this.map.runtime.manifest.npcPoints) {
-      if (npc.role !== 'merchant') {
+      if (npc.role !== 'merchant' && npc.role !== 'honor') {
         continue;
       }
       const parsed = shopMerchantSchema.safeParse({
         id: npc.id,
         name: npc.name,
         tile: npc.tile,
+        ...(npc.role === 'honor' ? { currency: 'honor' as const } : {}),
       });
       if (!parsed.success) {
         this.options.logger.warn(
@@ -4782,25 +4814,29 @@ export class WorldMapRoom extends Room<{ state: WorldStateInstance }> {
     const offers: ShopOffer[] = items
       .filter(
         (item) =>
-          itemBuyPrice(item) > 0 &&
+          (itemBuyPrice(item) > 0 || (item.honorPrice ?? 0) > 0) &&
           (item.classId === undefined || item.classId === player?.classId),
       )
-      .map((item) => ({
-        templateId: item.id,
-        name: item.name,
-        kind: item.kind,
-        ...(item.quality === undefined ? {} : { quality: item.quality }),
-        buyPrice: itemBuyPrice(item),
-        levelRequirement: item.levelRequirement,
-        stackable: item.stackable,
-        maxStack: item.maxStack,
-        attackBonus: item.attackBonus,
-        defenseBonus: item.defenseBonus,
-        maxHpBonus: item.maxHpBonus,
-        maxMpBonus: item.maxMpBonus,
-        healHp: item.healHp,
-        healMp: item.healMp,
-      }));
+      .map((item) => {
+        const honorPrice = item.honorPrice ?? 0;
+        return {
+          templateId: item.id,
+          name: item.name,
+          kind: item.kind,
+          ...(item.quality === undefined ? {} : { quality: item.quality }),
+          buyPrice: honorPrice > 0 ? 0 : itemBuyPrice(item),
+          ...(honorPrice > 0 ? { honorPrice } : {}),
+          levelRequirement: item.levelRequirement,
+          stackable: item.stackable,
+          maxStack: item.maxStack,
+          attackBonus: item.attackBonus,
+          defenseBonus: item.defenseBonus,
+          maxHpBonus: item.maxHpBonus,
+          maxMpBonus: item.maxMpBonus,
+          healHp: item.healHp,
+          healMp: item.healMp,
+        };
+      });
     const sellPrices: ShopSellPrice[] = items
       .filter((item) => itemSellPrice(item) > 0)
       .map((item) => ({ templateId: item.id, sellPrice: itemSellPrice(item) }));
