@@ -20,13 +20,21 @@ declare global {
       castSkill: (skillId: string, targetId: string) => boolean;
       monsterScreenPoint: (monsterId: string) => { x: number; y: number } | null;
       playerScreenPoint: (playerId: string) => { x: number; y: number } | null;
-      selfAppearance: () => { textureKey: string; clip: string; frame: string };
+      selfAppearance: () => {
+        textureKey: string;
+        clip: string;
+        frame: string;
+        history: string[];
+      };
       selfId: () => string;
       selfUnitPosition: () => { x: number; y: number } | null;
       selfServerPosition: () => { x: number; y: number } | null;
-      playerAppearance: (
-        playerId: string,
-      ) => { textureKey: string; clip: string; frame: string } | null;
+      playerAppearance: (playerId: string) => {
+        textureKey: string;
+        clip: string;
+        frame: string;
+        history: string[];
+      } | null;
       activeTelegraphs: () => {
         monsterId: string;
         x: number;

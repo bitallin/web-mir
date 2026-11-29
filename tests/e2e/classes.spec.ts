@@ -82,7 +82,9 @@ async function transferToWilds(page: Page): Promise<void> {
   });
 }
 
-async function appearance(page: Page): Promise<{ textureKey: string; clip: string } | null> {
+async function appearance(
+  page: Page,
+): Promise<{ textureKey: string; clip: string; history: string[] } | null> {
   return page.evaluate(() => window.__webLegendDebug?.selfAppearance() ?? null);
 }
 
@@ -153,13 +155,20 @@ test('a warrior swings the basic attack clip at a slime', async ({ browser }) =>
 
   // A single basic swing, not engage: auto-combat now casts the release's
   // class skills, and this test is about the basic attack clip (ADR-055).
+  // The attack clip is shorter than a loaded sampling interval, so read the
+  // transition history instead of racing the scene clock.
+  const historyBefore = (await appearance(page))?.history.length ?? 0;
   await page.evaluate((monsterId) => window.__webLegendDebug?.basicAttack(monsterId), SLIME_ID);
   await expect
-    .poll(async () => (await appearance(page))?.clip, {
-      timeout: 10_000,
-      intervals: [50, 100, 200],
-    })
-    .toBe('attack');
+    .poll(
+      async () =>
+        (await appearance(page))?.history.slice(historyBefore).includes('attack') ?? false,
+      {
+        timeout: 10_000,
+        intervals: [50, 100, 200],
+      },
+    )
+    .toBe(true);
   await screenshotWorld(page, 'warrior-attack.png');
 });
 

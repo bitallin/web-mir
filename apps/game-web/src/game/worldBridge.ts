@@ -20,6 +20,8 @@ export type PlayerAppearance = {
   textureKey: string;
   clip: CharacterClip;
   frame: string;
+  /** Recent clip transitions, so a test need not catch a short one-shot. */
+  history: CharacterClip[];
 };
 
 /** A monster attack warning currently drawn on the ground. */

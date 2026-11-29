@@ -2241,6 +2241,7 @@ class WorldSession {
           textureKey: 'unknown',
           clip: 'idle',
           frame: '',
+          history: [],
         },
       selfId: () => this.options.character.id,
       selfUnitPosition: () => this.bridge.selfUnitPosition(),

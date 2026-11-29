@@ -117,6 +117,12 @@ class PlayerVisual {
   private elapsed = 0;
   private clipElapsed = 0;
   private clip: CharacterClip = 'idle';
+  /**
+   * Short one-shots (attack, hurt) can start and end between two E2E samples
+   * under software rendering. Keeping the transitions lets a test assert that
+   * the clip really played without racing the scene clock.
+   */
+  private readonly clipHistory: CharacterClip[] = [];
   private oneShot: OneShot | null = null;
   private facing = 2;
   private moving = false;
@@ -279,6 +285,10 @@ class PlayerVisual {
     } else {
       this.clip = clip;
       this.clipElapsed = 0;
+      this.clipHistory.push(clip);
+      if (this.clipHistory.length > 64) {
+        this.clipHistory.shift();
+      }
     }
     const animation = animationFor(this.animations, clip);
     const frame = animation === undefined ? 0 : frameIndexFor(animation, this.clipElapsed);
@@ -328,6 +338,7 @@ class PlayerVisual {
       textureKey: this.character.key,
       clip: this.clip,
       frame: this.sprite.frame.name,
+      history: [...this.clipHistory],
     };
   }
 
