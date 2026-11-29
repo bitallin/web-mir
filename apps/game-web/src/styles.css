@@ -1516,6 +1516,11 @@ body {
   color: #e0c88f;
 }
 
+.chat-channel-tag.world {
+  border-color: #2f5a63;
+  color: #8fe3f2;
+}
+
 .chat-panel ul {
   margin: 0;
   padding: 6px 0;
@@ -1622,6 +1627,12 @@ body {
 
 .chat-form button:hover {
   border-color: var(--gold);
+}
+
+.chat-form button:disabled {
+  border-color: #2c343d;
+  color: var(--muted);
+  cursor: not-allowed;
 }
 
 .chat-form .chat-whisper-close {

@@ -41,6 +41,7 @@ export type WorldRoomTuning = {
   commandRateRefillPerSecond?: number;
   chatRateCapacity?: number;
   chatRateRefillPerSecond?: number;
+  worldChatCooldownMs?: number;
   chatFilter?: ChatFilter;
   checkpointIntervalMs?: number;
   interestCellSize?: number;

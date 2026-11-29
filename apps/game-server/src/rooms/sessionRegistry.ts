@@ -56,6 +56,8 @@ export type SessionRecord = {
   recentAcks: Map<string, CommandAck>;
   rateBucket: TokenBucket;
   chatBucket: TokenBucket;
+  /** Earliest server time this session may speak in the realm-wide channel. */
+  worldChatReadyAt: number;
   recentChatIds: Set<string>;
   recentCombat: Map<string, CombatEvent[]>;
   recentAssets: Map<string, AssetCommandKind>;

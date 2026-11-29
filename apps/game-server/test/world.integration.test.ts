@@ -859,6 +859,109 @@ describe.runIf(databaseUrl !== undefined)('world_map room', () => {
     }
   });
 
+  it('delivers world chat across map rooms and throttles the sender', async () => {
+    const alice = await createActor(db, 'Alice');
+    const bob = await createActor(db, 'Bob', {
+      mapId: RUINED_FIELDS_MAP_ID,
+      position: tileUnits({ x: 4, y: 18 }),
+    });
+    const town = await createWorld(alice.ticket);
+    const ruins = await createWorld(bob.ticket, RUINED_FIELDS_MAP_ID);
+    await waitUntil(
+      () => town.state.players.has(alice.character.id),
+      5_000,
+      'alice joined the town room',
+    );
+    await waitUntil(
+      () => ruins.state.players.has(bob.character.id),
+      5_000,
+      'bob joined the ruins room',
+    );
+
+    const aliceMessages: ChatMessage[] = [];
+    const bobMessages: ChatMessage[] = [];
+    const aliceRejections: CommandRejected[] = [];
+    const offAlice = town.onMessage('chat.message', (payload: unknown) => {
+      aliceMessages.push(chatMessageSchema.parse(payload));
+    });
+    const offBob = ruins.onMessage('chat.message', (payload: unknown) => {
+      bobMessages.push(chatMessageSchema.parse(payload));
+    });
+    const offReject = town.onMessage('command.rejected', (payload: unknown) => {
+      aliceRejections.push(commandRejectedSchema.parse(payload));
+    });
+
+    try {
+      // Map chat stays inside the town room even though both players share
+      // the process directory.
+      town.send('chat.send', {
+        protocolVersion: PROTOCOL_VERSION,
+        clientMessageId: randomUUID(),
+        channel: 'map',
+        message: 'only the town should see this',
+      });
+      await waitUntil(
+        () => aliceMessages.some((message) => message.message === 'only the town should see this'),
+        5_000,
+        'map chat echo',
+      );
+      expect(
+        bobMessages.some((message) => message.message === 'only the town should see this'),
+      ).toBe(false);
+
+      town.send('chat.send', {
+        protocolVersion: PROTOCOL_VERSION,
+        clientMessageId: randomUUID(),
+        channel: 'world',
+        message: 'boss is up in the ruins',
+      });
+      await waitUntil(
+        () =>
+          bobMessages.some(
+            (message) =>
+              message.channel === 'world' && message.message === 'boss is up in the ruins',
+          ),
+        5_000,
+        'cross-map world chat',
+      );
+      expect(
+        bobMessages.find((message) => message.message === 'boss is up in the ruins'),
+      ).toMatchObject({
+        channel: 'world',
+        playerId: alice.character.id,
+      });
+      await waitUntil(
+        () =>
+          aliceMessages.some(
+            (message) =>
+              message.channel === 'world' && message.message === 'boss is up in the ruins',
+          ),
+        5_000,
+        'world chat echo',
+      );
+
+      town.send('chat.send', {
+        protocolVersion: PROTOCOL_VERSION,
+        clientMessageId: randomUUID(),
+        channel: 'world',
+        message: 'too soon',
+      });
+      await waitUntil(
+        () =>
+          aliceRejections.some(
+            (rejection) => rejection.code === 'RATE_LIMITED' && (rejection.retryAfterMs ?? 0) > 0,
+          ),
+        5_000,
+        'world chat cooldown',
+      );
+      expect(bobMessages.some((message) => message.message === 'too soon')).toBe(false);
+    } finally {
+      offAlice();
+      offBob();
+      offReject();
+    }
+  });
+
   it('transfers through a portal without duplicating the character and back again', async () => {
     const alice = await createActor(db, 'Alice', {
       position: tileUnits({ x: 38, y: 15 }),

@@ -116,6 +116,7 @@ export {
   PLAYER_SPEED_UNITS_PER_SECOND,
   SERVER_MESSAGES,
   TILE_UNITS,
+  WORLD_CHAT_COOLDOWN_MS,
   chatChannelSchema,
   chatMessageSchema,
   chatSendSchema,

@@ -108,6 +108,24 @@ export class PlayerDirectory {
     }
   }
 
+  /**
+   * World chat is the only channel addressed to the whole process. Presence is
+   * the source of truth, so players between rooms are skipped rather than
+   * written into a room that no longer hosts them.
+   */
+  broadcast(delivery: PlayerDelivery): number {
+    let delivered = 0;
+    for (const presence of this.presence.values()) {
+      if (!presence.connected || presence.roomId === null) {
+        continue;
+      }
+      if (this.deliver(presence.playerId, delivery)) {
+        delivered += 1;
+      }
+    }
+    return delivered;
+  }
+
   roomIdOf(playerId: string): string | null {
     return this.presence.get(playerId)?.roomId ?? null;
   }

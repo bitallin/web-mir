@@ -17,6 +17,7 @@ import {
   PROTOCOL_VERSION,
   SERVER_MESSAGES,
   TILE_UNITS,
+  WORLD_CHAT_COOLDOWN_MS,
   assetResultSchema,
   auctionBrowseCommandSchema,
   auctionBuyCommandSchema,
@@ -311,6 +312,8 @@ export type WorldMapRoomOptions = {
   commandRateRefillPerSecond?: number;
   chatRateCapacity?: number;
   chatRateRefillPerSecond?: number;
+  /** Realm-wide channel throttle; defaults to the protocol constant. */
+  worldChatCooldownMs?: number;
   /** Replaces the built-in moderation rules; tests inject a narrow rule set. */
   chatFilter?: ChatFilter;
   checkpointIntervalMs?: number;
@@ -1073,6 +1076,7 @@ export class WorldMapRoom extends Room<{ state: WorldStateInstance }> {
           this.options.chatRateRefillPerSecond ?? DEFAULT_CHAT_RATE_REFILL_PER_SECOND,
         startMs: Date.now(),
       }),
+      worldChatReadyAt: 0,
       recentChatIds: new Set(),
       recentCombat: new Map(),
       recentAssets: new Map(),
@@ -3512,6 +3516,36 @@ export class WorldMapRoom extends Room<{ state: WorldStateInstance }> {
     }
 
     const channel = parsed.data.channel;
+    if (channel === 'world') {
+      // The realm-wide channel is the easiest to flood; the per-session chat
+      // bucket above is deliberately generous for nearby conversation.
+      const now = Date.now();
+      if (now < session.worldChatReadyAt) {
+        const seconds = Math.ceil((session.worldChatReadyAt - now) / 1_000);
+        this.sendRejection(client, {}, 'RATE_LIMITED', {
+          message: `世界频道冷却中，还需 ${String(seconds)} 秒`,
+          retryAfterMs: session.worldChatReadyAt - now,
+        });
+        return;
+      }
+      const cooldownMs = this.options.worldChatCooldownMs ?? WORLD_CHAT_COOLDOWN_MS;
+      session.worldChatReadyAt = now + cooldownMs;
+
+      const message = chatMessageSchema.parse({
+        messageId: randomUUID(),
+        playerId: session.playerId,
+        displayName,
+        message: filtered.text.slice(0, CHAT_MESSAGE_MAX_LENGTH),
+        channel: 'world',
+        serverTime: now,
+      } satisfies ChatMessage);
+      // Presence includes the sender, so this both echoes the line and fans it
+      // out across every room hosted by this process (the realm).
+      this.directory.broadcast({ kind: 'chat', message });
+      this.metrics.recordChatMessage();
+      return;
+    }
+
     if (channel === 'whisper') {
       const targetPlayerId = parsed.data.targetPlayerId;
       if (targetPlayerId === undefined || targetPlayerId === session.playerId) {

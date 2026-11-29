@@ -10,6 +10,7 @@ import {
   TILE_UNITS,
   TRADE_MAX_ITEM_STACKS,
   TRADE_RANGE_TILES,
+  WORLD_CHAT_COOLDOWN_MS,
   type CharacterView,
   type CombatTargetChanged,
   type ItemView,
@@ -147,12 +148,13 @@ export function GameScreen({ character, onExit }: GameScreenProps) {
   const chatHistoryRef = useRef<string[]>([]);
   const chatHistoryIndexRef = useRef(-1);
   const [chatDraft, setChatDraft] = useState('');
-  const [chatFilter, setChatFilter] = useState<'all' | 'map' | 'party' | 'guild' | 'whisper'>(
-    'all',
-  );
-  const [chatSendChannel, setChatSendChannel] = useState<'map' | 'party' | 'guild' | 'whisper'>(
-    'map',
-  );
+  const [chatFilter, setChatFilter] = useState<
+    'all' | 'map' | 'world' | 'party' | 'guild' | 'whisper'
+  >('all');
+  const [chatSendChannel, setChatSendChannel] = useState<
+    'map' | 'world' | 'party' | 'guild' | 'whisper'
+  >('map');
+  const [worldChatReadyAt, setWorldChatReadyAt] = useState(0);
   const [whisperTarget, setWhisperTarget] = useState<{
     playerId: string;
     displayName: string;
@@ -658,6 +660,9 @@ export function GameScreen({ character, onExit }: GameScreenProps) {
     if (chatSendChannel === 'whisper' && whisperTarget === null) {
       return;
     }
+    if (chatSendChannel === 'world' && Date.now() < worldChatReadyAt) {
+      return;
+    }
     if (!sendChat(draft, chatSendChannel, whisperTarget?.playerId)) {
       return;
     }
@@ -672,7 +677,7 @@ export function GameScreen({ character, onExit }: GameScreenProps) {
     }
     chatHistoryIndexRef.current = -1;
     setChatDraft('');
-  }, [chatDraft, chatSendChannel, whisperTarget, sendChat]);
+  }, [chatDraft, chatSendChannel, whisperTarget, sendChat, worldChatReadyAt]);
 
   const startWhisperTo = useCallback((playerId: string, displayName: string) => {
     setWhisperTarget({ playerId, displayName });
@@ -822,6 +827,20 @@ export function GameScreen({ character, onExit }: GameScreenProps) {
   // A whisper hidden by the current tab (or a collapsed panel) must still be
   // discoverable; the tab gets a dot until it is actually visible.
   const lastMessage = state.messages[state.messages.length - 1];
+  // The server echo of our own world line starts the local countdown; a
+  // filtered or rejected message therefore never locks the composer.
+  useEffect(() => {
+    if (
+      lastMessage === undefined ||
+      lastMessage.channel !== 'world' ||
+      lastMessage.playerId !== state.selfId
+    ) {
+      return;
+    }
+    setWorldChatReadyAt(Date.now() + WORLD_CHAT_COOLDOWN_MS);
+  }, [lastMessage, state.selfId]);
+  const worldChatRemaining = Math.max(0, worldChatReadyAt - now);
+
   useEffect(() => {
     if (lastMessage === undefined) {
       return;
@@ -2026,6 +2045,7 @@ export function GameScreen({ character, onExit }: GameScreenProps) {
               [
                 ['all', '全部'],
                 ['map', '附近'],
+                ['world', '世界'],
                 ['party', '队伍'],
                 ['guild', '行会'],
                 ['whisper', '私聊'],
@@ -2066,13 +2086,15 @@ export function GameScreen({ character, onExit }: GameScreenProps) {
             ))}
           </div>
           <span>
-            {chatFilter === 'party'
-              ? `${state.party?.members.length ?? 0} 人`
-              : chatFilter === 'guild'
-                ? (state.guild?.name ?? '未加入行会')
-                : chatFilter === 'whisper'
-                  ? (whisperTarget?.displayName ?? '未选择对象')
-                  : mapName}
+            {chatFilter === 'world'
+              ? '世界'
+              : chatFilter === 'party'
+                ? `${state.party?.members.length ?? 0} 人`
+                : chatFilter === 'guild'
+                  ? (state.guild?.name ?? '未加入行会')
+                  : chatFilter === 'whisper'
+                    ? (whisperTarget?.displayName ?? '未选择对象')
+                    : mapName}
           </span>
           <button
             type="button"
@@ -2106,17 +2128,19 @@ export function GameScreen({ character, onExit }: GameScreenProps) {
         >
           {visibleMessages.length === 0 ? (
             <li className="empty">
-              {chatFilter === 'party'
-                ? '队伍消息只有队伍成员能看到'
-                : chatFilter === 'guild'
-                  ? '行会消息只有行会成员能看到'
-                  : chatFilter === 'map'
-                    ? '同地图的玩家都能看到这里的消息'
-                    : chatFilter === 'whisper'
-                      ? whisperTarget === null
-                        ? '在好友列表点击「私聊」开始对话'
-                        : `正在与 ${whisperTarget.displayName} 私聊，只有你们两人能看到`
-                      : '附近、队伍、行会与私聊消息会一起显示在这里'}
+              {chatFilter === 'world'
+                ? '世界频道对当前区服的所有在线玩家可见'
+                : chatFilter === 'party'
+                  ? '队伍消息只有队伍成员能看到'
+                  : chatFilter === 'guild'
+                    ? '行会消息只有行会成员能看到'
+                    : chatFilter === 'map'
+                      ? '同地图的玩家都能看到这里的消息'
+                      : chatFilter === 'whisper'
+                        ? whisperTarget === null
+                          ? '在好友列表点击「私聊」开始对话'
+                          : `正在与 ${whisperTarget.displayName} 私聊，只有你们两人能看到`
+                        : '附近、世界、队伍、行会与私聊消息会一起显示在这里'}
             </li>
           ) : null}
           {visibleMessages.map((message) => (
@@ -2126,6 +2150,9 @@ export function GameScreen({ character, onExit }: GameScreenProps) {
               data-player-id={message.playerId}
               data-channel={message.channel}
             >
+              {message.channel === 'world' ? (
+                <span className="chat-channel-tag world">世界</span>
+              ) : null}
               {message.channel === 'party' ? <span className="chat-channel-tag">队伍</span> : null}
               {message.channel === 'guild' ? (
                 <span className="chat-channel-tag guild">行会</span>
@@ -2171,7 +2198,9 @@ export function GameScreen({ character, onExit }: GameScreenProps) {
             value={chatSendChannel}
             onChange={(event) => {
               const next = event.currentTarget.value;
-              if (next === 'party') {
+              if (next === 'world') {
+                setChatSendChannel('world');
+              } else if (next === 'party') {
                 setChatSendChannel('party');
               } else if (next === 'guild') {
                 setChatSendChannel('guild');
@@ -2183,6 +2212,7 @@ export function GameScreen({ character, onExit }: GameScreenProps) {
             }}
           >
             <option value="map">附近</option>
+            <option value="world">世界</option>
             <option value="party" disabled={state.party === null}>
               队伍
             </option>
@@ -2209,13 +2239,15 @@ export function GameScreen({ character, onExit }: GameScreenProps) {
             ref={chatInputRef}
             data-testid="chat-input"
             placeholder={
-              chatSendChannel === 'party'
-                ? '发送到队伍…'
-                : chatSendChannel === 'guild'
-                  ? '发送到行会…'
-                  : chatSendChannel === 'whisper'
-                    ? `发送给 ${whisperTarget?.displayName ?? '好友'}…`
-                    : '说点什么…'
+              chatSendChannel === 'world'
+                ? '发送到世界频道（每人每 10 秒一次）…'
+                : chatSendChannel === 'party'
+                  ? '发送到队伍…'
+                  : chatSendChannel === 'guild'
+                    ? '发送到行会…'
+                    : chatSendChannel === 'whisper'
+                      ? `发送给 ${whisperTarget?.displayName ?? '好友'}…`
+                      : '说点什么…'
             }
             maxLength={CHAT_MESSAGE_MAX_LENGTH}
             value={chatDraft}
@@ -2250,8 +2282,16 @@ export function GameScreen({ character, onExit }: GameScreenProps) {
               }
             }}
           />
-          <button type="submit" data-testid="chat-send">
-            发送
+          <button
+            type="submit"
+            data-testid="chat-send"
+            disabled={chatSendChannel === 'world' && worldChatRemaining > 0}
+          >
+            {chatSendChannel === 'world' && worldChatRemaining > 0
+              ? `世界 ${String(
+                  Math.min(WORLD_CHAT_COOLDOWN_MS / 1_000, Math.ceil(worldChatRemaining / 1_000)),
+                )}s`
+              : '发送'}
           </button>
         </form>
       </aside>

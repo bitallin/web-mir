@@ -188,13 +188,21 @@ export type MoveStopCommand = z.infer<typeof moveStopCommandSchema>;
 export const CHAT_MESSAGE_MAX_LENGTH = 120 as const;
 
 /**
- * Map chat reaches everyone in the room; party and guild chat are routed to
- * members only; whisper reaches one friend through whichever room hosts them
+ * World chat reaches every connected player in the realm through the process
+ * directory; map chat is the hosting room only; party and guild chat are routed
+ * to members; whisper reaches one friend through whichever room hosts them
  * (ADR-046, ADR-048).
  */
-export const CHAT_CHANNELS = ['map', 'party', 'guild', 'whisper'] as const;
+export const CHAT_CHANNELS = ['map', 'world', 'party', 'guild', 'whisper'] as const;
 export const chatChannelSchema = z.enum(CHAT_CHANNELS);
 export type ChatChannel = z.infer<typeof chatChannelSchema>;
+
+/**
+ * A realm-wide channel is the easiest one to flood, so it has its own throttle
+ * on top of the per-session chat bucket. The client uses the same value for its
+ * local countdown; the server remains authoritative.
+ */
+export const WORLD_CHAT_COOLDOWN_MS = 10_000 as const;
 
 /**
  * Chat is not an asset operation, but it still carries a client-generated id so

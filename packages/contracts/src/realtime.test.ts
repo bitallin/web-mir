@@ -178,9 +178,10 @@ describe('chat channels', () => {
     expect(chatSendSchema.parse(base).channel).toBe('map');
   });
 
-  it('accepts an explicit party channel and rejects unknown channels', () => {
+  it('accepts world and party channels and rejects unknown channels', () => {
+    expect(chatSendSchema.parse({ ...base, channel: 'world' }).channel).toBe('world');
     expect(chatSendSchema.parse({ ...base, channel: 'party' }).channel).toBe('party');
-    expect(chatSendSchema.safeParse({ ...base, channel: 'world' }).success).toBe(false);
+    expect(chatSendSchema.safeParse({ ...base, channel: 'trade' }).success).toBe(false);
   });
 
   it('validates delivered messages on every channel', () => {
@@ -192,9 +193,10 @@ describe('chat channels', () => {
       serverTime: 10,
     };
     expect(chatMessageSchema.parse({ ...delivered, channel: 'map' }).channel).toBe('map');
+    expect(chatMessageSchema.parse({ ...delivered, channel: 'world' }).channel).toBe('world');
     expect(chatMessageSchema.parse({ ...delivered, channel: 'party' }).channel).toBe('party');
     expect(chatMessageSchema.parse({ ...delivered, channel: 'whisper' }).channel).toBe('whisper');
-    expect(chatMessageSchema.safeParse({ ...delivered, channel: 'world' }).success).toBe(false);
+    expect(chatMessageSchema.safeParse({ ...delivered, channel: 'trade' }).success).toBe(false);
   });
 
   it('requires a target for whispers and forbids one elsewhere', () => {
@@ -204,6 +206,9 @@ describe('chat channels', () => {
       chatSendSchema.parse({ ...base, channel: 'whisper', targetPlayerId }).targetPlayerId,
     ).toBe(targetPlayerId);
     expect(chatSendSchema.safeParse({ ...base, channel: 'party', targetPlayerId }).success).toBe(
+      false,
+    );
+    expect(chatSendSchema.safeParse({ ...base, channel: 'world', targetPlayerId }).success).toBe(
       false,
     );
   });
