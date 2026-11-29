@@ -60,6 +60,8 @@ import {
   findWallet,
   insertCharacterQuest,
   itemInstances,
+  mailAttachments,
+  mailMessages,
   listCharacterQuestsForPeriod,
   listEquippedItems,
   listInventoryItems,
@@ -359,6 +361,12 @@ export type AuctionBuyOutcome = AssetCommandOutcome & {
 
 export type AuctionReturnOutcome = AssetCommandOutcome & {
   returned: { listingId: string; templateId: string; quantity: number } | null;
+};
+
+export type ClaimMailOutcome = AssetCommandOutcome & {
+  mailId: string;
+  gold: number;
+  items: { templateId: string; name: string; quantity: number }[];
 };
 
 export type QuestCommandInput = { characterId: string; commandId: string; questId: string };
@@ -2149,7 +2157,7 @@ export class AssetService {
   }
 
   /**
-   * Lists one whole stack at the auction house (ADR-062). The item leaves the
+   * Lists one whole stack at the auction house (ADR-061). The item leaves the
    * bag for the `auction` container, the listing fee is a gold sink, and the
    * listing row keeps an item snapshot so history survives a merged stack.
    */
@@ -2294,7 +2302,7 @@ export class AssetService {
    * Buys one active listing. Both character rows are locked in UUID order
    * before the listing row, so a crossed purchase cannot deadlock. The buyer
    * pays the full price, the seller receives the proceeds after the house tax,
-   * and the item moves in the same transaction (ADR-062).
+   * and the item moves in the same transaction (ADR-061).
    */
   async buyAuctionListing(input: AuctionBuyInput): Promise<AuctionBuyOutcome> {
     const now = this.now();
@@ -2621,6 +2629,224 @@ export class AssetService {
         updatedAt: now,
       })
       .where(eq(itemInstances.id, item.id));
+  }
+
+  /**
+   * Takes every attachment and the gold from one mail message in a single
+   * transaction. A full bag rolls the whole claim back, so a message can never
+   * lose part of its contents (ADR-062).
+   */
+  async claimMail(input: {
+    characterId: string;
+    commandId: string;
+    mailId: string;
+  }): Promise<ClaimMailOutcome> {
+    const now = this.now();
+    return this.db.transaction(async (tx) => {
+      const [character] = await tx
+        .select()
+        .from(characters)
+        .where(eq(characters.id, input.characterId))
+        .for('update');
+      if (character === undefined) {
+        throw new AssetError('INVALID_SESSION');
+      }
+      const claimed = await this.claimCommand(tx, input.characterId, 'mail_claim', input.commandId);
+      if (!claimed) {
+        const current = await this.loadAssetsWithin(tx, input.characterId);
+        return {
+          snapshot: current.snapshot,
+          stats: current.stats,
+          deduplicated: true,
+          mailId: input.mailId,
+          gold: 0,
+          items: [],
+        };
+      }
+
+      const [mail] = await tx
+        .select()
+        .from(mailMessages)
+        .where(
+          and(
+            eq(mailMessages.id, input.mailId),
+            eq(mailMessages.recipientCharacterId, input.characterId),
+            isNull(mailMessages.deletedAt),
+          ),
+        )
+        .for('update');
+      if (mail === undefined) {
+        throw new AssetError('MAIL_NOT_FOUND');
+      }
+      if (mail.claimedAt !== null) {
+        const current = await this.loadAssetsWithin(tx, input.characterId);
+        return {
+          snapshot: current.snapshot,
+          stats: current.stats,
+          deduplicated: true,
+          mailId: mail.id,
+          gold: 0,
+          items: [],
+        };
+      }
+
+      const attachments = await tx
+        .select({ itemInstanceId: mailAttachments.itemInstanceId })
+        .from(mailAttachments)
+        .where(eq(mailAttachments.mailMessageId, mail.id))
+        .orderBy(asc(mailAttachments.position));
+      const itemIds = attachments.map((entry) => entry.itemInstanceId);
+      const rows =
+        itemIds.length === 0
+          ? []
+          : await tx
+              .select()
+              .from(itemInstances)
+              .where(inArray(itemInstances.id, itemIds))
+              .for('update');
+      const byId = new Map(rows.map((row) => [row.id, row]));
+      const items = itemIds.map((itemId) => {
+        const item = byId.get(itemId);
+        if (
+          item === undefined ||
+          item.characterId !== input.characterId ||
+          item.container !== 'mail'
+        ) {
+          throw new AssetError('MAIL_NOT_FOUND');
+        }
+        return item;
+      });
+
+      await this.placeMailItemsInBag(tx, input.characterId, items, now);
+
+      let gold = 0;
+      if (mail.gold > 0) {
+        const [wallet] = await tx
+          .insert(wallets)
+          .values({
+            characterId: input.characterId,
+            balance: mail.gold,
+            version: 1,
+            updatedAt: now,
+          })
+          .onConflictDoUpdate({
+            target: wallets.characterId,
+            set: {
+              balance: sql`${wallets.balance} + ${mail.gold}`,
+              version: sql`${wallets.version} + 1`,
+              updatedAt: now,
+            },
+          })
+          .returning({ balance: wallets.balance });
+        if (wallet === undefined) {
+          throw new AssetError('SERVICE_UNAVAILABLE');
+        }
+        await tx.insert(currencyLedger).values({
+          characterId: input.characterId,
+          currencyType: 'gold',
+          delta: mail.gold,
+          balanceAfter: wallet.balance,
+          reason: 'mail_claim',
+          referenceId: mail.id,
+          idempotencyKey: `mail_claim:${input.characterId}:${input.commandId}:gold`,
+          createdAt: now,
+        });
+        gold = mail.gold;
+      }
+
+      // Attachments now live in the bag (or were merged into an existing
+      // stack); the message no longer points at them.
+      await tx.delete(mailAttachments).where(eq(mailAttachments.mailMessageId, mail.id));
+      await tx
+        .update(mailMessages)
+        .set({
+          claimedAt: now,
+          readAt: mail.readAt ?? now,
+          updatedAt: now,
+        })
+        .where(eq(mailMessages.id, mail.id));
+
+      const loaded = await this.loadAssetsWithin(tx, input.characterId);
+      return {
+        snapshot: loaded.snapshot,
+        stats: loaded.stats,
+        deduplicated: false,
+        mailId: mail.id,
+        gold,
+        items: items.map((item) => ({
+          templateId: item.templateId,
+          name: this.content.items[item.templateId]?.name ?? item.templateId,
+          quantity: item.quantity,
+        })),
+      };
+    });
+  }
+
+  /**
+   * Places every attachment into the bag or throws `INVENTORY_FULL` before the
+   * caller writes gold or marks the message claimed. Placements are simulated
+   * against the bag as it grows, so two attachments cannot both take the same
+   * free slot.
+   */
+  private async placeMailItemsInBag(
+    tx: DbExecutor,
+    characterId: string,
+    items: readonly ItemInstance[],
+    now: Date,
+  ): Promise<void> {
+    const inventory = await listInventoryItems(tx, characterId);
+    const simulated = inventory.map((entry) => ({
+      itemId: entry.id,
+      templateId: entry.templateId,
+      quantity: entry.quantity,
+      slotIndex: entry.slotIndex ?? 0,
+    }));
+    for (const item of items) {
+      const placement = findInventoryPlacement(
+        {
+          items: simulated,
+          templateId: item.templateId,
+          quantity: item.quantity,
+          capacity: INVENTORY_CAPACITY,
+        },
+        this.content.items,
+      );
+      if (placement === null) {
+        throw new AssetError('INVENTORY_FULL');
+      }
+      if (placement.kind === 'merge') {
+        await tx
+          .update(itemInstances)
+          .set({
+            quantity: sql`${itemInstances.quantity} + ${item.quantity}`,
+            version: sql`${itemInstances.version} + 1`,
+            updatedAt: now,
+          })
+          .where(eq(itemInstances.id, placement.targetItemId));
+        await tx.delete(itemInstances).where(eq(itemInstances.id, item.id));
+        const target = simulated.find((entry) => entry.itemId === placement.targetItemId);
+        if (target !== undefined) {
+          target.quantity = placement.resultingQuantity;
+        }
+        continue;
+      }
+      await tx
+        .update(itemInstances)
+        .set({
+          characterId,
+          container: 'inventory',
+          slotIndex: placement.slotIndex,
+          version: sql`${itemInstances.version} + 1`,
+          updatedAt: now,
+        })
+        .where(eq(itemInstances.id, item.id));
+      simulated.push({
+        itemId: item.id,
+        templateId: item.templateId,
+        quantity: item.quantity,
+        slotIndex: placement.slotIndex,
+      });
+    }
   }
 
   /**

@@ -517,7 +517,7 @@ function validatePvpRule(bundle: ContentBundle, issues: ContentIssue[]): void {
 }
 
 /**
- * The auction only works where a `role=auctioneer` NPC exists (ADR-062).
+ * The auction only works where a `role=auctioneer` NPC exists (ADR-061).
  * A release can still be prepared before the map code deploys, so a missing
  * NPC is a warning instead of an error; a rule with no gold sink is surfaced
  * because the house is then a pure item-transfer service.

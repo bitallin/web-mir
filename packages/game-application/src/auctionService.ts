@@ -23,7 +23,7 @@ export type AuctionServiceOptions = {
 };
 
 /**
- * Read side of the town auction house (ADR-062). Writes that move items or
+ * Read side of the town auction house (ADR-061). Writes that move items or
  * gold live in `AssetService`; this service only expires stale listings and
  * projects rows into the private panel snapshot. It never runs inside a tick.
  */

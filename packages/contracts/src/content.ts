@@ -479,7 +479,7 @@ export const pvpRuleSchema = z
 export type PvpRule = z.infer<typeof pvpRuleSchema>;
 
 /**
- * Town auction house (ADR-062). A seller pays a listing fee up front; a sale
+ * Town auction house (ADR-061). A seller pays a listing fee up front; a sale
  * keeps `taxPermille` of the price as a gold sink and pays the rest to the
  * seller. Listings expire after `durationHours`, and a character may keep at
  * most `maxListingsPerCharacter` active or unclaimed listings. Optional so

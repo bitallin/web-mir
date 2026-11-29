@@ -25,6 +25,12 @@ import {
   auctionClaimCommandSchema,
   auctionSellCommandSchema,
   auctionSnapshotSchema,
+  mailClaimCommandSchema,
+  mailDeleteCommandSchema,
+  mailListCommandSchema,
+  mailReadCommandSchema,
+  mailSnapshotSchema,
+  MAIL_DEFAULT_RANGE_TILES,
   characterClassSchema,
   characterProgressSchema,
   chatMessageSchema,
@@ -181,6 +187,7 @@ import {
   FriendsService,
   GuildService,
   AuctionService,
+  MailService,
   RankingService,
   SocialError,
   type DeathPenaltyInput,
@@ -514,8 +521,10 @@ export class WorldMapRoom extends Room<{ state: WorldStateInstance }> {
   private guildInvites!: GuildInviteService;
   /** Read-only realm boards (ADR-053); queries never run inside the tick. */
   private rankings!: RankingService;
-  /** Realm auction browse projection (ADR-062); settlement lives in assets. */
+  /** Realm auction browse projection (ADR-061); settlement lives in assets. */
   private auctions!: AuctionService;
+  /** Town mailbox and expired-auction return (ADR-062). */
+  private mail!: MailService;
   /** Daily entry counters and clear rewards (ADR-052). */
   private dungeonRuns!: DungeonRunService;
   /** Trades are face-to-face, so the table is scoped to this map room. */
@@ -593,6 +602,10 @@ export class WorldMapRoom extends Room<{ state: WorldStateInstance }> {
     this.guilds = new GuildService(options.database);
     this.rankings = new RankingService(options.database);
     this.auctions = new AuctionService({
+      database: options.database,
+      content: this.content.bundle,
+    });
+    this.mail = new MailService({
       database: options.database,
       content: this.content.bundle,
     });
@@ -770,6 +783,18 @@ export class WorldMapRoom extends Room<{ state: WorldStateInstance }> {
     });
     this.onMessage<unknown>(CLIENT_MESSAGES.auctionClaim, (client, message) => {
       this.handleAuctionClaim(client, message);
+    });
+    this.onMessage<unknown>(CLIENT_MESSAGES.mailList, (client, message) => {
+      this.handleMailList(client, message);
+    });
+    this.onMessage<unknown>(CLIENT_MESSAGES.mailRead, (client, message) => {
+      this.handleMailRead(client, message);
+    });
+    this.onMessage<unknown>(CLIENT_MESSAGES.mailClaim, (client, message) => {
+      this.handleMailClaim(client, message);
+    });
+    this.onMessage<unknown>(CLIENT_MESSAGES.mailDelete, (client, message) => {
+      this.handleMailDelete(client, message);
     });
     this.onMessage<unknown>(CLIENT_MESSAGES.questAccept, (client, message) => {
       this.handleQuestAccept(client, message);
@@ -1106,6 +1131,7 @@ export class WorldMapRoom extends Room<{ state: WorldStateInstance }> {
       recentDungeon: new Map(),
       recentRanking: new Map(),
       recentAuction: new Map(),
+      recentMail: new Map(),
       hp: combatPlayer.hp,
       mp: combatPlayer.mp,
       terminated: null,
@@ -4926,7 +4952,7 @@ export class WorldMapRoom extends Room<{ state: WorldStateInstance }> {
 
   /**
    * Auction browse is a read-only social command: the room checks the NPC and
-   * range, then answers from PostgreSQL outside the tick (ADR-062).
+   * range, then answers from PostgreSQL outside the tick (ADR-061).
    */
   private handleAuctionBrowse(client: Client, raw: unknown): void {
     const parsed = auctionBrowseCommandSchema.safeParse(raw);
@@ -5158,6 +5184,188 @@ export class WorldMapRoom extends Room<{ state: WorldStateInstance }> {
       this.options.logger.error(
         { err: error, roomId: this.roomId, characterId: session.playerId },
         'auction snapshot failed',
+      );
+      if (opened !== null) {
+        this.failPartyCommand(opened, 'SERVICE_UNAVAILABLE');
+      }
+    }
+  }
+
+  /**
+   * Mailbox commands are private social actions: the room checks the mailbox
+   * NPC and range, then answers from PostgreSQL outside the tick (ADR-062).
+   * Claiming gold/items is an asset command and goes through the asset queue.
+   */
+  private handleMailList(client: Client, raw: unknown): void {
+    const parsed = mailListCommandSchema.safeParse(raw);
+    if (!parsed.success) {
+      this.sendRejection(client, extractCommandMeta(raw), 'INVALID_PAYLOAD');
+      return;
+    }
+    const command = parsed.data;
+    const opened = this.openSocialCommand(
+      client,
+      command,
+      (session) => {
+        const alive = this.requireAlive(session);
+        return alive ?? this.validateMailbox(session, command.npcId);
+      },
+      (session) => session.recentMail,
+      (session) => {
+        void this.sendMailSnapshot(session, null);
+      },
+    );
+    if (opened === null) {
+      return;
+    }
+    void this.sendMailSnapshot(opened.session, opened);
+  }
+
+  private handleMailRead(client: Client, raw: unknown): void {
+    const parsed = mailReadCommandSchema.safeParse(raw);
+    if (!parsed.success) {
+      this.sendRejection(client, extractCommandMeta(raw), 'INVALID_PAYLOAD');
+      return;
+    }
+    const command = parsed.data;
+    const opened = this.openSocialCommand(
+      client,
+      command,
+      (session) => {
+        const alive = this.requireAlive(session);
+        return alive ?? this.validateMailbox(session, command.npcId);
+      },
+      (session) => session.recentMail,
+    );
+    if (opened === null) {
+      return;
+    }
+    void this.sendMailSnapshot(opened.session, opened, {
+      kind: 'read',
+      mailId: command.mailId,
+    });
+  }
+
+  private handleMailClaim(client: Client, raw: unknown): void {
+    const parsed = mailClaimCommandSchema.safeParse(raw);
+    if (!parsed.success) {
+      this.sendRejection(client, extractCommandMeta(raw), 'INVALID_PAYLOAD');
+      return;
+    }
+    const command = parsed.data;
+    void this.runAssetCommand(
+      client,
+      command,
+      'mail_claim',
+      (session) => {
+        const alive = this.requireAlive(session);
+        return alive ?? this.validateMailbox(session, command.npcId);
+      },
+      (session) =>
+        this.assets.claimMail({
+          characterId: session.playerId,
+          commandId: command.commandId,
+          mailId: command.mailId,
+        }),
+      (session, outcome) => {
+        if (outcome.gold > 0 || outcome.items.length > 0) {
+          const parts = outcome.items.map((item) => `${item.name} ×${String(item.quantity)}`);
+          if (outcome.gold > 0) {
+            parts.push(`${String(outcome.gold)} 金币`);
+          }
+          this.sendSystemNotice(session.client, 'info', `已领取 ${parts.join('、')}`);
+        }
+        void this.sendMailSnapshot(session, null);
+      },
+    );
+  }
+
+  private handleMailDelete(client: Client, raw: unknown): void {
+    const parsed = mailDeleteCommandSchema.safeParse(raw);
+    if (!parsed.success) {
+      this.sendRejection(client, extractCommandMeta(raw), 'INVALID_PAYLOAD');
+      return;
+    }
+    const command = parsed.data;
+    const opened = this.openSocialCommand(
+      client,
+      command,
+      (session) => {
+        const alive = this.requireAlive(session);
+        return alive ?? this.validateMailbox(session, command.npcId);
+      },
+      (session) => session.recentMail,
+    );
+    if (opened === null) {
+      return;
+    }
+    void this.sendMailSnapshot(opened.session, opened, {
+      kind: 'delete',
+      mailId: command.mailId,
+    });
+  }
+
+  private validateMailbox(session: SessionRecord, npcId: string): CommandRejectionCode | null {
+    const player = this.combat.getPlayer(session.playerId);
+    if (player === undefined) {
+      return 'INVALID_SESSION';
+    }
+    const npc = this.map.runtime.manifest.npcPoints.find(
+      (point) => point.id === npcId && point.role === 'mailbox',
+    );
+    if (npc === undefined) {
+      return 'MAIL_UNAVAILABLE';
+    }
+    const tile = tileOfUnits(player);
+    if (Math.hypot(tile.x - npc.tile.x, tile.y - npc.tile.y) > MAIL_DEFAULT_RANGE_TILES) {
+      return 'MAIL_UNAVAILABLE';
+    }
+    return null;
+  }
+
+  private async sendMailSnapshot(
+    session: SessionRecord,
+    opened: OpenSocialCommand | null,
+    action?: { kind: 'read' | 'delete'; mailId: string },
+  ): Promise<void> {
+    if (this.registry.get(session.client.sessionId) !== session) {
+      return;
+    }
+    try {
+      const snapshot =
+        action === undefined
+          ? await this.mail.list(session.playerId)
+          : action.kind === 'read'
+            ? await this.mail.markRead(session.playerId, action.mailId)
+            : await this.mail.delete(session.playerId, action.mailId);
+      if (this.registry.get(session.client.sessionId) !== session) {
+        return;
+      }
+      const parsed = mailSnapshotSchema.safeParse(snapshot);
+      if (!parsed.success) {
+        this.options.logger.error(
+          { roomId: this.roomId, issues: parsed.error.issues },
+          'mail snapshot failed validation',
+        );
+        if (opened !== null) {
+          this.failPartyCommand(opened, 'SERVICE_UNAVAILABLE');
+        }
+        return;
+      }
+      session.client.send(SERVER_MESSAGES.mailSnapshot, parsed.data);
+      if (opened !== null) {
+        this.completePartyCommand();
+      }
+    } catch (error) {
+      if (error instanceof SocialError) {
+        if (opened !== null) {
+          this.failPartyCommand(opened, error.code);
+        }
+        return;
+      }
+      this.options.logger.error(
+        { err: error, roomId: this.roomId, characterId: session.playerId },
+        'mail snapshot failed',
       );
       if (opened !== null) {
         this.failPartyCommand(opened, 'SERVICE_UNAVAILABLE');

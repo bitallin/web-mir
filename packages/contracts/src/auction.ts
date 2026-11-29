@@ -3,7 +3,7 @@ import { z } from 'zod';
 import { itemViewSchema } from './economy';
 
 /**
- * Realm auction house wire contract (ADR-062). Listings are kept in PostgreSQL;
+ * Realm auction house wire contract (ADR-061). Listings are kept in PostgreSQL;
  * the browser only submits intents. The house itself is a town NPC: every
  * command carries the NPC id and the room enforces proximity.
  */

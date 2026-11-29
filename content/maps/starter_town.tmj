@@ -5377,6 +5377,45 @@
           "width": 0,
           "x": 560,
           "y": 240
+        },
+        {
+          "height": 0,
+          "id": 16,
+          "name": "",
+          "point": true,
+          "properties": [
+            {
+              "name": "tileX",
+              "type": "int",
+              "value": 19
+            },
+            {
+              "name": "tileY",
+              "type": "int",
+              "value": 8
+            },
+            {
+              "name": "npcId",
+              "type": "string",
+              "value": "town_mailbox"
+            },
+            {
+              "name": "npcName",
+              "type": "string",
+              "value": "邮箱"
+            },
+            {
+              "name": "role",
+              "type": "string",
+              "value": "mailbox"
+            }
+          ],
+          "rotation": 0,
+          "type": "",
+          "visible": true,
+          "width": 0,
+          "x": 608,
+          "y": 256
         }
       ],
       "opacity": 1,

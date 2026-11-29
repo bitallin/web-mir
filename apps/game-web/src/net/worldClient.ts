@@ -27,6 +27,7 @@ import {
   inventorySnapshotSchema,
   levelUpSchema,
   lootClaimedSchema,
+  mailSnapshotSchema,
   monsterStateKindFromCode,
   partyInviteViewSchema,
   partySnapshotSchema,
@@ -64,6 +65,7 @@ import {
   type GuildRefresh,
   type GuildSnapshot,
   type InventorySnapshot,
+  type MailSnapshot,
   type LevelUp,
   type LootClaimed,
   type MonsterStateKind,
@@ -170,6 +172,7 @@ export type WorldClientCallbacks = {
   onInventory: (snapshot: InventorySnapshot) => void;
   onShopCatalog: (catalog: ShopCatalog) => void;
   onAuctionSnapshot: (snapshot: AuctionSnapshot) => void;
+  onMailSnapshot: (snapshot: MailSnapshot) => void;
   onQuestSnapshot: (snapshot: QuestSnapshot) => void;
   onQuestUpdate: (update: QuestUpdate) => void;
   onQuestNavigation: (navigation: QuestNavigation) => void;
@@ -547,6 +550,37 @@ export class WorldClient {
 
   sendAuctionClaim(npcId: string, listingId: string): boolean {
     return this.sendAuctionCommand(CLIENT_MESSAGES.auctionClaim, { npcId, listingId });
+  }
+
+  sendMailList(npcId: string): boolean {
+    return this.sendMailCommand(CLIENT_MESSAGES.mailList, { npcId });
+  }
+
+  sendMailRead(npcId: string, mailId: string): boolean {
+    return this.sendMailCommand(CLIENT_MESSAGES.mailRead, { npcId, mailId });
+  }
+
+  sendMailClaim(npcId: string, mailId: string): boolean {
+    return this.sendMailCommand(CLIENT_MESSAGES.mailClaim, { npcId, mailId });
+  }
+
+  sendMailDelete(npcId: string, mailId: string): boolean {
+    return this.sendMailCommand(CLIENT_MESSAGES.mailDelete, { npcId, mailId });
+  }
+
+  private sendMailCommand(type: string, fields: { npcId: string; mailId?: string }): boolean {
+    const room = this.room;
+    if (room === null || this.stopped || this.transferring) {
+      return false;
+    }
+    room.send(type, {
+      protocolVersion: PROTOCOL_VERSION,
+      commandId: createUuid(),
+      clientSequence: this.sequence,
+      ...fields,
+    });
+    this.sequence += 1;
+    return true;
   }
 
   private sendAuctionCommand(
@@ -1007,6 +1041,15 @@ export class WorldClient {
         const parsed = auctionSnapshotSchema.safeParse(payload);
         if (parsed.success) {
           this.options.callbacks.onAuctionSnapshot(parsed.data);
+        }
+      }),
+    );
+
+    this.unsubscribers.push(
+      room.onMessage(SERVER_MESSAGES.mailSnapshot, (payload: unknown) => {
+        const parsed = mailSnapshotSchema.safeParse(payload);
+        if (parsed.success) {
+          this.options.callbacks.onMailSnapshot(parsed.data);
         }
       }),
     );

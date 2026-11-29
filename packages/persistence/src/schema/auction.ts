@@ -18,7 +18,7 @@ export const AUCTION_LISTING_STATUSES = ['active', 'sold', 'cancelled', 'expired
 export type AuctionListingStatus = (typeof AUCTION_LISTING_STATUSES)[number];
 
 /**
- * One item offered at the realm auction house (ADR-062). While a listing is
+ * One item offered at the realm auction house (ADR-061). While a listing is
  * active its item instance lives in the `auction` container and belongs to the
  * seller; escrow means no code path can equip, use, sell or trade it. The item
  * snapshot columns keep history readable even after a stack was merged into a

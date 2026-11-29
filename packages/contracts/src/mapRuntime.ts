@@ -63,6 +63,7 @@ export const MAP_NPC_ROLES = [
   'dungeon',
   'honor',
   'auctioneer',
+  'mailbox',
 ] as const;
 export const mapNpcRoleSchema = z.enum(MAP_NPC_ROLES);
 export type MapNpcRole = z.infer<typeof mapNpcRoleSchema>;

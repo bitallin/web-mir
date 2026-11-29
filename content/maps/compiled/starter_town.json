@@ -293,9 +293,18 @@
         "y": 7
       },
       "role": "auctioneer"
+    },
+    {
+      "id": "town_mailbox",
+      "name": "邮箱",
+      "tile": {
+        "x": 19,
+        "y": 8
+      },
+      "role": "mailbox"
     }
   ],
   "monsterSpawns": [],
   "assetManifestVersion": "alpha0.2.2",
-  "checksum": "56c44a2a342a822ac09ab7cc32bd80963847c964701d3e0cb7708ae043923019"
+  "checksum": "b29834e1faa406e5853740d096d3b05848f4a0d56e49eec447524ed6dee82f57"
 }

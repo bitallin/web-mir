@@ -115,3 +115,21 @@ select json_agg(row_to_json(t)) from (
 select json_agg(row_to_json(t)) from (
   select status, count(*) as n from outbox_events group by status order by status
 ) t;
+
+\echo mail-items-without-attachment
+select count(*) as n from item_instances i
+left join mail_attachments a on a.item_instance_id = i.id
+left join mail_messages m on m.id = a.mail_message_id
+where i.container = 'mail'
+  and (a.mail_message_id is null or m.deleted_at is not null or m.claimed_at is not null);
+
+\echo attachments-without-mail-item
+select count(*) as n from mail_attachments a
+join mail_messages m on m.id = a.mail_message_id
+left join item_instances i on i.id = a.item_instance_id
+where i.id is null or i.container <> 'mail' or i.character_id <> m.recipient_character_id;
+
+\echo claimed-mail-with-attachments
+select count(*) as n from mail_messages m
+join mail_attachments a on a.mail_message_id = m.id
+where m.claimed_at is not null or m.deleted_at is not null;

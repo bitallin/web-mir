@@ -50,7 +50,7 @@ function remainingLabel(expiresAt: number, serverTime: number): string {
 }
 
 /**
- * Town auction house panel (ADR-062). It only renders the server snapshot and
+ * Town auction house panel (ADR-061). It only renders the server snapshot and
  * submits intents; every fee, sale and item move is settled by the room.
  */
 export function AuctionPanel({

@@ -81,3 +81,11 @@ export { REALM_STATUSES, realms } from './realms';
 export type { NewRealm, Realm, RealmStatus } from './realms';
 export { QUEST_STATUS_IDS, characterQuests } from './quests';
 export type { CharacterQuest, NewCharacterQuest, QuestStatusId } from './quests';
+export { MAIL_SENDER_KINDS, mailAttachments, mailMessages } from './mail';
+export type {
+  MailAttachment,
+  MailMessage,
+  MailSenderKind,
+  NewMailAttachment,
+  NewMailMessage,
+} from './mail';

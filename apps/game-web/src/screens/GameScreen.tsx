@@ -4,6 +4,7 @@ import {
   CHARACTER_CLASS_CATALOG,
   MONSTER_STATE_LABELS,
   DUNGEON_ENTRY_RANGE_TILES,
+  MAIL_DEFAULT_RANGE_TILES,
   QUEST_NPC_RANGE_TILES,
   SHOP_MAX_QUANTITY,
   SHOP_RANGE_TILES,
@@ -45,6 +46,7 @@ import type { ConnectionStatus } from '../net/worldClient';
 import { useWorldSession } from '../session/useWorldSession';
 import { AuctionPanel } from './AuctionPanel';
 import { ItemIcon } from './ItemIcon';
+import { MailPanel } from './MailPanel';
 import { Minimap } from './Minimap';
 
 const STATUS_LABEL: Record<ConnectionStatus, string> = {
@@ -175,6 +177,7 @@ export function GameScreen({ character, onExit }: GameScreenProps) {
   const [shopOpen, setShopOpen] = useState(false);
   const [shopTab, setShopTab] = useState<'buy' | 'sell'>('buy');
   const [auctionOpen, setAuctionOpen] = useState(false);
+  const [mailOpen, setMailOpen] = useState(false);
   const [questOpen, setQuestOpen] = useState(false);
   const [questNpcId, setQuestNpcId] = useState<string | null>(null);
   const [dungeonOpen, setDungeonOpen] = useState(false);
@@ -205,6 +208,10 @@ export function GameScreen({ character, onExit }: GameScreenProps) {
     buyAuctionListing,
     cancelAuctionListing,
     claimAuctionListing,
+    listMail,
+    readMail,
+    claimMail,
+    deleteMail,
     acceptQuest,
     acceptQuestAndHunt,
     claimQuest,
@@ -463,6 +470,20 @@ export function GameScreen({ character, onExit }: GameScreenProps) {
         (npc) =>
           npc.role === 'auctioneer' &&
           Math.hypot(px - npc.tile.x, py - npc.tile.y) <= AUCTION_DEFAULT_RANGE_TILES,
+      ) ?? null
+    );
+  }, [mapNpcs, self]);
+  const nearbyMailbox = useMemo(() => {
+    if (self === undefined) {
+      return null;
+    }
+    const px = Math.floor(self.x / TILE_UNITS);
+    const py = Math.floor(self.y / TILE_UNITS);
+    return (
+      mapNpcs.find(
+        (npc) =>
+          npc.role === 'mailbox' &&
+          Math.hypot(px - npc.tile.x, py - npc.tile.y) <= MAIL_DEFAULT_RANGE_TILES,
       ) ?? null
     );
   }, [mapNpcs, self]);
@@ -878,6 +899,7 @@ export function GameScreen({ character, onExit }: GameScreenProps) {
       setGuildOpen(false);
       setRankingOpen(false);
       setDungeonOpen(false);
+      setMailOpen(false);
       setAuctionOpen(true);
       browseAuction(npcId);
     },
@@ -903,6 +925,41 @@ export function GameScreen({ character, onExit }: GameScreenProps) {
     }
   }, [nearbyAuctioneer]);
 
+  const openMail = useCallback(
+    (npcId: string) => {
+      setBagOpen(false);
+      setShopOpen(false);
+      setQuestOpen(false);
+      setFriendsOpen(false);
+      setGuildOpen(false);
+      setRankingOpen(false);
+      setDungeonOpen(false);
+      setAuctionOpen(false);
+      setMailOpen(true);
+      listMail(npcId);
+    },
+    [listMail],
+  );
+
+  const handledMailRequest = useRef(0);
+  useEffect(() => {
+    const request = state.mailRequest;
+    if (request === null || nearbyMailbox === null || request.npcId !== nearbyMailbox.id) {
+      return;
+    }
+    if (handledMailRequest.current === request.seq) {
+      return;
+    }
+    handledMailRequest.current = request.seq;
+    openMail(request.npcId);
+  }, [state.mailRequest, nearbyMailbox, openMail]);
+
+  useEffect(() => {
+    if (nearbyMailbox === null) {
+      setMailOpen(false);
+    }
+  }, [nearbyMailbox]);
+
   // Every other right-dock panel replaces the auction house instead of stacking.
   useEffect(() => {
     if (
@@ -912,11 +969,28 @@ export function GameScreen({ character, onExit }: GameScreenProps) {
       friendsOpen ||
       guildOpen ||
       rankingOpen ||
-      dungeonOpen
+      dungeonOpen ||
+      mailOpen
     ) {
       setAuctionOpen(false);
     }
-  }, [bagOpen, shopOpen, questOpen, friendsOpen, guildOpen, rankingOpen, dungeonOpen]);
+  }, [bagOpen, shopOpen, questOpen, friendsOpen, guildOpen, rankingOpen, dungeonOpen, mailOpen]);
+
+  // Right-dock panels replace each other; a new one closes the mailbox too.
+  useEffect(() => {
+    if (
+      bagOpen ||
+      shopOpen ||
+      questOpen ||
+      friendsOpen ||
+      guildOpen ||
+      rankingOpen ||
+      dungeonOpen ||
+      auctionOpen
+    ) {
+      setMailOpen(false);
+    }
+  }, [bagOpen, shopOpen, questOpen, friendsOpen, guildOpen, rankingOpen, dungeonOpen, auctionOpen]);
 
   // An honour vendor does not buy items; never leave a stale sell tab open.
   useEffect(() => {
@@ -1198,6 +1272,27 @@ export function GameScreen({ character, onExit }: GameScreenProps) {
                   }}
                 >
                   {nearbyAuctioneer.name}
+                </button>
+              ) : null}
+              {nearbyMailbox !== null ? (
+                <button
+                  type="button"
+                  className="bag-toggle mail-toggle"
+                  data-testid="mail-toggle"
+                  aria-expanded={mailOpen}
+                  data-unread={state.mail !== null && state.mail.unreadCount > 0 ? 'true' : 'false'}
+                  onClick={() => {
+                    if (mailOpen) {
+                      setMailOpen(false);
+                    } else {
+                      openMail(nearbyMailbox.id);
+                    }
+                  }}
+                >
+                  {nearbyMailbox.name}
+                  {state.mail !== null && state.mail.unreadCount > 0
+                    ? ` ${String(state.mail.unreadCount)}`
+                    : ''}
                 </button>
               ) : null}
               <button
@@ -2317,6 +2412,25 @@ export function GameScreen({ character, onExit }: GameScreenProps) {
           }}
           onClaim={(listingId) => {
             claimAuctionListing(nearbyAuctioneer.id, listingId);
+          }}
+        />
+      ) : null}
+
+      {mailOpen && nearbyMailbox !== null ? (
+        <MailPanel
+          npcName={nearbyMailbox.name}
+          snapshot={state.mail}
+          onClose={() => {
+            setMailOpen(false);
+          }}
+          onRead={(mailId) => {
+            readMail(nearbyMailbox.id, mailId);
+          }}
+          onClaim={(mailId) => {
+            claimMail(nearbyMailbox.id, mailId);
+          }}
+          onDelete={(mailId) => {
+            deleteMail(nearbyMailbox.id, mailId);
           }}
         />
       ) : null}

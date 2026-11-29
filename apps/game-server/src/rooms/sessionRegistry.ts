@@ -92,8 +92,10 @@ export type SessionRecord = {
   recentDungeon: Map<string, true>;
   /** Ranking request ids already answered by this session (ADR-053). */
   recentRanking: Map<string, true>;
-  /** Auction browse request ids already answered by this session (ADR-062). */
+  /** Auction browse request ids already answered by this session (ADR-061). */
   recentAuction: Map<string, true>;
+  /** Mailbox command ids already applied by this session (ADR-062). */
+  recentMail: Map<string, true>;
   hp: number;
   mp: number;
   /** Set by a moderator disconnect; such a session never enters the grace window. */

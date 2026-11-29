@@ -510,6 +510,34 @@ export type {
 } from './auction';
 
 export {
+  MAIL_BODY_MAX_LENGTH,
+  MAIL_DEFAULT_RANGE_TILES,
+  MAIL_MAX_ATTACHMENTS,
+  MAIL_MAX_GOLD,
+  MAIL_PAGE_LIMIT,
+  MAIL_SENDERS,
+  MAIL_SUBJECT_MAX_LENGTH,
+  mailAttachmentViewSchema,
+  mailClaimCommandSchema,
+  mailDeleteCommandSchema,
+  mailListCommandSchema,
+  mailMessageViewSchema,
+  mailReadCommandSchema,
+  mailSenderSchema,
+  mailSnapshotSchema,
+} from './mail';
+export type {
+  MailAttachmentView,
+  MailClaimCommand,
+  MailDeleteCommand,
+  MailListCommand,
+  MailMessageView,
+  MailReadCommand,
+  MailSender,
+  MailSnapshot,
+} from './mail';
+
+export {
   TRADE_CLOSE_REASONS,
   TRADE_INVITE_TTL_MS,
   TRADE_MAX_GOLD,

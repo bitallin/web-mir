@@ -63,6 +63,12 @@ check_zero active_listing_without_auction_item \
   "select count(*) from auction_listings l left join item_instances i on i.id=l.item_instance_id where l.status='active' and (i.id is null or i.container<>'auction' or i.character_id<>l.seller_character_id)"
 check_zero sold_listing_with_auction_item \
   "select count(*) from auction_listings l join item_instances i on i.id=l.item_instance_id where l.status='sold' and i.container='auction'"
+check_zero mail_item_without_attachment \
+  "select count(*) from item_instances i left join mail_attachments a on a.item_instance_id=i.id left join mail_messages m on m.id=a.mail_message_id where i.container='mail' and (a.mail_message_id is null or m.deleted_at is not null or m.claimed_at is not null)"
+check_zero attachment_without_mail_item \
+  "select count(*) from mail_attachments a join mail_messages m on m.id=a.mail_message_id left join item_instances i on i.id=a.item_instance_id where i.id is null or i.container<>'mail' or i.character_id<>m.recipient_character_id"
+check_zero claimed_mail_with_attachments \
+  "select count(*) from mail_messages m join mail_attachments a on a.mail_message_id=m.id where m.claimed_at is not null or m.deleted_at is not null"
 
 if [[ "$failures" -ne 0 ]]; then
   echo "invariant failures: $failures (see $OUT)" >&2

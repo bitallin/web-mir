@@ -127,3 +127,31 @@ export async function setCharacterLevel(characterName: string, level: number): P
     await database.close();
   }
 }
+
+/**
+ * Backdates a seller's active auction listings so the mailbox's lazy expiry
+ * conversion can run immediately. The browser still claims the returned item
+ * through the real room and transaction; only the clock is prepared here
+ * (ADR-025).
+ */
+export async function expireActiveAuctionListings(characterName: string): Promise<number> {
+  const url = process.env.E2E_DATABASE_URL;
+  if (url === undefined || url.length === 0) {
+    throw new Error('E2E_DATABASE_URL is required to expire auction listings');
+  }
+  const database = createDatabase(url, { max: 1 });
+  try {
+    const rows = await database.sql<{ id: string }[]>`
+      update "public"."auction_listings"
+      set "expires_at" = now() - interval '1 minute', "updated_at" = now()
+      where "status" = 'active'
+        and "seller_character_id" = (
+          select "id" from "public"."characters" where "name" = ${characterName}
+        )
+      returning "id"
+    `;
+    return rows.length;
+  } finally {
+    await database.close();
+  }
+}

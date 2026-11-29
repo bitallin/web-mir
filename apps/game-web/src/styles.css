@@ -2921,7 +2921,7 @@ body {
   flex: 0 0 auto;
 }
 
-/* Auction house (ADR-062): shares the merchant dock and item rows. */
+/* Auction house (ADR-061): shares the merchant dock and item rows. */
 .auction-panel .shop-offer {
   grid-template-columns: minmax(0, 1fr) auto auto;
 }
@@ -3599,4 +3599,107 @@ body {
     bottom: 300px;
     width: auto;
   }
+}
+
+/* Mailbox (ADR-062): a compact list plus the selected message below it. */
+.mail-panel .mail-list {
+  flex: 0 1 45%;
+  border-bottom: 1px solid #232a32;
+}
+
+.mail-row {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  width: 100%;
+  padding: 8px 14px;
+  border: 0;
+  border-bottom: 1px solid rgba(35, 42, 50, 0.6);
+  background: transparent;
+  color: inherit;
+  font-family: inherit;
+  font-size: 12px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.mail-row:hover {
+  background: rgba(201, 162, 39, 0.08);
+}
+
+.mail-row-selected {
+  background: rgba(201, 162, 39, 0.12);
+  box-shadow: inset 2px 0 0 var(--gold);
+}
+
+.mail-row-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.mail-row-unread .mail-row-head strong {
+  color: var(--gold);
+}
+
+.mail-row-meta {
+  color: var(--muted);
+  font-size: 11px;
+}
+
+.mail-dot {
+  width: 6px;
+  height: 6px;
+  margin-left: auto;
+  border-radius: 50%;
+  background: #e0574d;
+}
+
+.mail-detail {
+  flex: 1 1 auto;
+  min-height: 0;
+  padding: 10px 14px 12px;
+  overflow-y: auto;
+}
+
+.mail-detail h3 {
+  margin: 0 0 6px;
+  font-size: 13px;
+}
+
+.mail-body {
+  margin: 0 0 8px;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.55;
+}
+
+.mail-attachments {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0 0 8px;
+  padding: 0;
+  list-style: none;
+}
+
+.mail-attachment {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 8px;
+  border: 1px solid var(--gold-dim);
+  border-radius: 2px;
+  font-size: 12px;
+}
+
+.mail-gold {
+  margin: 0 0 8px;
+  color: var(--gold);
+  font-size: 12px;
+}
+
+.mail-actions {
+  display: flex;
+  gap: 8px;
 }

@@ -9,6 +9,7 @@ export {
 } from './dungeonRunService';
 export { FriendsService } from './friendsService';
 export { GuildService } from './guildService';
+export { MailService, type MailServiceOptions } from './mailService';
 export { RankingService } from './rankingService';
 export type {
   GuildBoardRecord,
@@ -52,6 +53,7 @@ export type {
   AuctionReturnOutcome,
   AuctionSaleNotice,
   BuyInput,
+  ClaimMailOutcome,
   ClaimQuestOutcome,
   DeathPenaltyInput,
   DeathPenaltyOutcome,

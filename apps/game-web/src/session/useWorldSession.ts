@@ -1,6 +1,7 @@
 import {
   AUCTION_DEFAULT_RANGE_TILES,
   DUNGEON_ENTRY_RANGE_TILES,
+  MAIL_DEFAULT_RANGE_TILES,
   QUEST_NPC_RANGE_TILES,
   SHOP_RANGE_TILES,
   TILE_UNITS,
@@ -27,6 +28,7 @@ import type {
   InventorySnapshot,
   LevelUp,
   LootClaimed,
+  MailSnapshot,
   PartyInviteView,
   PartyView,
   QuestNavigation,
@@ -109,10 +111,14 @@ export type SessionState = {
   shopCatalog: ShopCatalog | null;
   /** A nearby NPC click; GameScreen turns it into the merchant panel. */
   shopRequest: { npcId: string; seq: number } | null;
-  /** Private auction house state for the local character (ADR-062). */
+  /** Private auction house state for the local character (ADR-061). */
   auction: AuctionSnapshot | null;
   /** A nearby auctioneer click; GameScreen opens the auction panel. */
   auctionRequest: { npcId: string; seq: number } | null;
+  /** Private mailbox state for the local character (ADR-062). */
+  mail: MailSnapshot | null;
+  /** A nearby mailbox click; GameScreen opens the mail panel. */
+  mailRequest: { npcId: string; seq: number } | null;
   /** Quest state delivered by the server, already resolved for display. */
   quests: QuestView[];
   /** Server-owned one-click quest guidance, if any (ADR-039). */
@@ -233,6 +239,8 @@ function initialState(character: CharacterView): SessionState {
     shopRequest: null,
     auction: null,
     auctionRequest: null,
+    mail: null,
+    mailRequest: null,
     quests: [],
     questNavigation: null,
     questRequest: null,
@@ -449,6 +457,7 @@ class WorldSession {
   private shopCatalog: ShopCatalog | null = null;
   private shopRequestSequence = 0;
   private auctionRequestSequence = 0;
+  private mailRequestSequence = 0;
   private questRequestSequence = 0;
   private dungeonRequestSequence = 0;
   /** Client-side intent re-issued after a map transfer or a reconnect. */
@@ -721,6 +730,9 @@ class WorldSession {
         },
         onAuctionSnapshot: (auction) => {
           this.updateState((previous) => ({ ...previous, auction }));
+        },
+        onMailSnapshot: (mail) => {
+          this.updateState((previous) => ({ ...previous, mail }));
         },
         onQuestSnapshot: (snapshot) => {
           // Collect progress arrives through snapshots (bag changes), not
@@ -1345,6 +1357,26 @@ class WorldSession {
       return;
     }
 
+    const mailbox = mapBundleFor(this.mapId).manifest.npcPoints.find(
+      (entry) => entry.id === npcId && entry.role === 'mailbox',
+    );
+    if (mailbox !== undefined) {
+      const distance = Math.hypot(
+        Math.floor(self.x / TILE_UNITS) - mailbox.tile.x,
+        Math.floor(self.y / TILE_UNITS) - mailbox.tile.y,
+      );
+      if (distance > MAIL_DEFAULT_RANGE_TILES) {
+        this.pushNotice('warning', `走近${mailbox.name}后再查看邮件`);
+        return;
+      }
+      this.mailRequestSequence += 1;
+      this.updateState((previous) => ({
+        ...previous,
+        mailRequest: { npcId, seq: this.mailRequestSequence },
+      }));
+      return;
+    }
+
     const auctioneer = mapBundleFor(this.mapId).manifest.npcPoints.find(
       (entry) => entry.id === npcId && entry.role === 'auctioneer',
     );
@@ -1941,6 +1973,37 @@ class WorldSession {
     }
   }
 
+  listMail(npcId: string): boolean {
+    const sent = this.client?.sendMailList(npcId) ?? false;
+    this.trackMailCommand(sent);
+    return sent;
+  }
+
+  readMail(npcId: string, mailId: string): boolean {
+    const sent = this.client?.sendMailRead(npcId, mailId) ?? false;
+    this.trackMailCommand(sent);
+    return sent;
+  }
+
+  claimMail(npcId: string, mailId: string): boolean {
+    const sent = this.client?.sendMailClaim(npcId, mailId) ?? false;
+    this.trackMailCommand(sent);
+    return sent;
+  }
+
+  deleteMail(npcId: string, mailId: string): boolean {
+    const sent = this.client?.sendMailDelete(npcId, mailId) ?? false;
+    this.trackMailCommand(sent);
+    return sent;
+  }
+
+  private trackMailCommand(sent: boolean): void {
+    if (sent) {
+      this.commandCount += 1;
+      this.updateState((previous) => ({ ...previous, commandCount: this.commandCount }));
+    }
+  }
+
   sendChat(text: string, channel: ChatChannel = 'map', targetPlayerId?: string): boolean {
     return this.client?.sendChat(text, channel, targetPlayerId) ?? false;
   }
@@ -2159,6 +2222,8 @@ class WorldSession {
       shopRequest: null,
       auction: null,
       auctionRequest: null,
+      mail: null,
+      mailRequest: null,
       quests: [],
       questNavigation:
         this.autoQuest === null
@@ -2339,6 +2404,10 @@ export type WorldSessionControls = {
   buyAuctionListing: (npcId: string, listingId: string) => boolean;
   cancelAuctionListing: (npcId: string, listingId: string) => boolean;
   claimAuctionListing: (npcId: string, listingId: string) => boolean;
+  listMail: (npcId: string) => boolean;
+  readMail: (npcId: string, mailId: string) => boolean;
+  claimMail: (npcId: string, mailId: string) => boolean;
+  deleteMail: (npcId: string, mailId: string) => boolean;
   acceptQuest: (questId: string) => boolean;
   acceptQuestAndHunt: (questId: string) => boolean;
   claimQuest: (questId: string) => boolean;
@@ -2488,6 +2557,19 @@ export function useWorldSession(
   const claimAuctionListing = useCallback(
     (npcId: string, listingId: string) =>
       sessionRef.current?.claimAuctionListing(npcId, listingId) ?? false,
+    [],
+  );
+  const listMail = useCallback((npcId: string) => sessionRef.current?.listMail(npcId) ?? false, []);
+  const readMail = useCallback(
+    (npcId: string, mailId: string) => sessionRef.current?.readMail(npcId, mailId) ?? false,
+    [],
+  );
+  const claimMail = useCallback(
+    (npcId: string, mailId: string) => sessionRef.current?.claimMail(npcId, mailId) ?? false,
+    [],
+  );
+  const deleteMail = useCallback(
+    (npcId: string, mailId: string) => sessionRef.current?.deleteMail(npcId, mailId) ?? false,
     [],
   );
   const acceptQuest = useCallback(
@@ -2644,6 +2726,10 @@ export function useWorldSession(
     buyAuctionListing,
     cancelAuctionListing,
     claimAuctionListing,
+    listMail,
+    readMail,
+    claimMail,
+    deleteMail,
     acceptQuest,
     acceptQuestAndHunt,
     claimQuest,
