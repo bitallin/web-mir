@@ -6316,3 +6316,101 @@ pnpm verify:invariants docs/phase-reports/alpha-03/mail/database-invariants.txt
 - 功能提交：`beff4cb`
   `feat(alpha-03): deliver expired auction items through a town mailbox`
 - 文档提交即本提交。
+
+## 2026-11-29 Alpha 0.3 S13-B：玩家邮件与异步资产投递
+
+### 目标
+
+S13-A 的邮箱只有系统邮件。队友下线后，玩家无法把装备、材料或金币留给他，
+只能等他上线后再面对面交易。本轮交付标准 MMO 的玩家信件：同区服在线或
+离线角色可互寄最多 8 堆背包物品与一笔金币，收件人回城一次性领取，在线
+收件人收到私有 toast，信件可一键回信。
+
+### 实际改动
+
+1. **契约**：`MAIL_SENDERS` 增加 `player`；新增 `mailSendCommandSchema`
+   （收件人、可选主题/正文、金币默认 0、物品 id 默认空且最多 8、重复 id
+   拒绝）；5 个拒绝码；资产命令种类 `mail_send`；`systemNotice.toast` 可选
+   字段；`CLIENT_MESSAGES.mailSend`；`MAIL_MAX_MESSAGES`。
+2. **持久化**：迁移 `0022` 为 `mail_messages` 增加可空
+   `sender_character_id`（外键 `ON DELETE SET NULL`）、索引，并把发送方
+   CHECK 扩展为 `system/auction/player`；不新增表或容器。
+3. **应用**：`AssetService.sendMail` 锁寄件角色并按 `mail_send` + commandId
+   幂等；按区服与 NFKC 名解析收件人；校验自由邮件、附件上限、可交易性、
+   金币余额与收件邮箱容量；插入邮件/附件、把物品移到收件人的 `mail` 容器、
+   条件扣金币并写 `currency_ledger(reason=mail_send)`，全部同事务；返回寄件
+   人新快照与收件人信息。
+4. **服务端**：`mail.send` 复用命令门禁、存活与邮箱 NPC 距离校验；提交后向
+   寄件人提示寄出内容，并通过 `PlayerDirectory` 向在线收件人投递带 `toast`
+   的私有提示；`PlayerDelivery` 与 `sendSystemNotice` 支持可选 toast。
+5. **客户端**：邮箱面板「收件箱 / 写信」页签；收件人/主题/正文/金币/附件
+   多选与寄出摘要；表单在资产快照确认金币扣除或物品离开背包后清空，拒绝时
+   保留；玩家信件详情「回信」预填收件人与主题；新增配套样式。
+6. **测试**：契约 4 条、真实 PostgreSQL 应用集成 3 条、双上下文浏览器
+   E2E 1 条（离线投递、领取、回信、在线 toast）。
+
+### 命令与结果
+
+```bash
+pnpm test
+pnpm typecheck
+pnpm lint
+pnpm format:check
+pnpm build
+PLAYWRIGHT_CHROMIUM_EXECUTABLE=/root/.cache/ms-playwright/chromium-1148/chrome-linux/chrome \
+  PLAYWRIGHT_WORKERS=2 pnpm test:e2e
+LOAD_PLAYERS=50 LOAD_ATTACKERS=10 LOAD_DURATION_MS=120000 \
+  LOAD_OUTPUT=docs/phase-reports/alpha-03/player-mail/load-50p2a.json pnpm load:scenario
+pnpm verify:invariants docs/phase-reports/alpha-03/player-mail/database-invariants.txt
+```
+
+- 单元/集成：109 个文件、**847 个测试**通过（新增 7）。
+- 浏览器 E2E：全量 **67/67 通过（8.4 分钟，2 worker）**；新增
+  `tests/e2e/playerMail.spec.ts`。首次在 8584 开发栈运行在线 toast 断言失败，
+  修复后单跑与最终全量均通过。
+- 格式/lint/类型/构建：全部通过（本容器 Node v24.22.2）。
+- 容量：50 人 × 2 分钟 50/50、接受率 98.7%、191 击杀、0 资产失败；tick
+  p50 1.30ms / p95 **3.57ms** / p99 5.01ms / max 8.12ms；资产事务 p95
+  53.56ms（`player-mail/load-50p2a.json`）。
+- 资产不变量：**15/15 为 0**（`player-mail/database-invariants.txt`）。
+- 开发栈：84–87 已重启到本切片代码，迁移 `0022` 已应用，内容
+  `2026.11.29.3` 刷新正常；8584 双上下文完成离线寄信、重登领取、回信与
+  在线 toast。
+
+### 遇到的问题及解决方法
+
+1. **旧契约测试把 `player` 写成非法发送方**：扩展枚举时不仅补正向用例，
+   还要 grep 旧的负向断言；把该用例改为真正未知的 `trade`，并在 EL-065
+   追加再证。
+2. **收件人行锁会引入死锁**：严格保证 50 封容量需要锁收件人，但双方同时
+   互相寄信会形成 A→B / B→A 锁序环。容量不是资产不变量，选择不锁并把并发
+   越界记为已知边界。
+3. **表单清空时机**：资产命令没有专用成功消息；改为等待资产快照确认金币
+   扣除或所选物品离开背包后再清空，拒绝时保留输入。
+4. **在线提示只在系统日志**：客户端只把非 `info` 系统提示转成 toast。
+   为 `systemNotice` 增加可选 `toast`，邮件到达显式请求 toast，其余 `info`
+   提示行为不变；E2E 在真实开发栈抓到了这个缺口。
+
+### 尚未解决
+
+- 无已发送列表、撤回、附件邮寄费与每日寄件上限（TD-CLI-33）。
+- 容量检查不加收件人行锁，极端并发可短暂超过 50 封。
+- 离线未读仍要在登录后打开邮箱才能看到；无分页、过期清理与主动推送
+  （TD-CLI-32 剩余、TD-DATA-16）。
+- 玩家正文没有聊天过滤、举报与黑名单（TD-CLI-34）。
+- 角色删除若开放，必须先处理未领取邮件与附件（TD-DATA-16 前置条件）。
+- 缺少真实 Room 的邮件集成测试；完整链路由应用集成与双上下文 E2E 覆盖。
+- 远端 CI、5 人试玩与 30 天留存仍是 Alpha 0.3 硬门禁。
+
+### 下一步计划
+
+1. 双浏览器试玩玩家邮件，观察附件选择、回信、在线 toast 与「回城取信」的
+   节奏，确认 50 封上限与 8 件附件是否合适。
+2. 按反馈决定先做已发送列表/撤回/邮寄费，还是邮件分页与清理。
+3. 保持全量测试、隔离 E2E、容量与 15 项资产不变量门禁。
+
+### 提交
+
+- 功能提交：`6980a7c`
+  `feat(alpha-03): let players mail items and gold`
+- 文档提交即本提交。
