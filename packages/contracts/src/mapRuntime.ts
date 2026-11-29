@@ -56,7 +56,14 @@ export const mapPortalSchema = z
 
 export type MapPortal = z.infer<typeof mapPortalSchema>;
 
-export const MAP_NPC_ROLES = ['merchant', 'guard', 'scout', 'dungeon', 'honor'] as const;
+export const MAP_NPC_ROLES = [
+  'merchant',
+  'guard',
+  'scout',
+  'dungeon',
+  'honor',
+  'auctioneer',
+] as const;
 export const mapNpcRoleSchema = z.enum(MAP_NPC_ROLES);
 export type MapNpcRole = z.infer<typeof mapNpcRoleSchema>;
 

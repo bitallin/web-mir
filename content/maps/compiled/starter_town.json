@@ -284,9 +284,18 @@
         "y": 12
       },
       "role": "honor"
+    },
+    {
+      "id": "town_auctioneer",
+      "name": "拍卖师",
+      "tile": {
+        "x": 17,
+        "y": 7
+      },
+      "role": "auctioneer"
     }
   ],
   "monsterSpawns": [],
   "assetManifestVersion": "alpha0.2.2",
-  "checksum": "0e4fedce3dbefa7a92bb3d1457ecb3fdc6ca6dda1f5f4e0369eac1063d5239bf"
+  "checksum": "56c44a2a342a822ac09ab7cc32bd80963847c964701d3e0cb7708ae043923019"
 }

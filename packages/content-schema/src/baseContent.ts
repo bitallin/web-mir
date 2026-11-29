@@ -1617,6 +1617,14 @@ const RAW_BASE_CONTENT = {
         reducedPercent: 50,
       },
     },
+    auction: {
+      taxPermille: 50,
+      listingFeePermille: 20,
+      minListingFee: 1,
+      maxListingsPerCharacter: 8,
+      durationHours: 72,
+      rangeTiles: 3,
+    },
   },
   quests: {
     quest_slime_cleanup: {

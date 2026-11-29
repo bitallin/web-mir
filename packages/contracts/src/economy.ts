@@ -183,6 +183,10 @@ export const assetCommandKindSchema = z.enum([
   'inventory_enhance',
   'pvp_kill_record',
   'honor_purchase',
+  'auction_list',
+  'auction_buy',
+  'auction_cancel',
+  'auction_claim',
 ]);
 
 export type AssetCommandKind = z.infer<typeof assetCommandKindSchema>;

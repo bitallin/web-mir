@@ -5338,6 +5338,45 @@
           "width": 0,
           "x": 272,
           "y": 400
+        },
+        {
+          "height": 0,
+          "id": 15,
+          "name": "",
+          "point": true,
+          "properties": [
+            {
+              "name": "tileX",
+              "type": "int",
+              "value": 17
+            },
+            {
+              "name": "tileY",
+              "type": "int",
+              "value": 7
+            },
+            {
+              "name": "npcId",
+              "type": "string",
+              "value": "town_auctioneer"
+            },
+            {
+              "name": "npcName",
+              "type": "string",
+              "value": "拍卖师"
+            },
+            {
+              "name": "role",
+              "type": "string",
+              "value": "auctioneer"
+            }
+          ],
+          "rotation": 0,
+          "type": "",
+          "visible": true,
+          "width": 0,
+          "x": 560,
+          "y": 240
         }
       ],
       "opacity": 1,
@@ -5359,7 +5398,7 @@
     }
   ],
   "nextlayerid": 9,
-  "nextobjectid": 14,
+  "nextobjectid": 16,
   "orientation": "orthogonal",
   "properties": [
     {

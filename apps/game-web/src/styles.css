@@ -2910,6 +2910,29 @@ body {
   flex: 0 0 auto;
 }
 
+/* Auction house (ADR-062): shares the merchant dock and item rows. */
+.auction-panel .shop-offer {
+  grid-template-columns: minmax(0, 1fr) auto auto;
+}
+
+.auction-panel .auction-rule {
+  margin: 0;
+  padding: 8px 14px 0;
+  color: var(--muted);
+  font-size: 11px;
+  line-height: 1.5;
+}
+
+.auction-price-input {
+  width: 82px;
+  padding: 3px 6px;
+  border: 1px solid var(--gold-dim);
+  background: #11161b;
+  color: var(--text);
+  font-family: var(--mono);
+  font-size: 11px;
+}
+
 /* Alpha 0.2 → 0.3 quest slice. The tracker stays inside the status plate so it
    never covers the player or the centre of the world; the full panel shares
    the right dock with the merchant and the bag. */

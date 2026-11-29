@@ -49,6 +49,7 @@ export type SessionRecord = {
   client: Client;
   playerId: string;
   accountId: string;
+  realmId: string;
   displayName: string;
   mutedUntil: number | null;
   lastSequence: number;
@@ -89,6 +90,8 @@ export type SessionRecord = {
   recentDungeon: Map<string, true>;
   /** Ranking request ids already answered by this session (ADR-053). */
   recentRanking: Map<string, true>;
+  /** Auction browse request ids already answered by this session (ADR-062). */
+  recentAuction: Map<string, true>;
   hp: number;
   mp: number;
   /** Set by a moderator disconnect; such a session never enters the grace window. */

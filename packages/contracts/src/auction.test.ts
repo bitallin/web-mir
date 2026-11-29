@@ -1,0 +1,113 @@
+import { describe, expect, it } from 'vitest';
+
+import {
+  AUCTION_MAX_PRICE,
+  auctionBrowseCommandSchema,
+  auctionBuyCommandSchema,
+  auctionListingFee,
+  auctionListingViewSchema,
+  auctionSellCommandSchema,
+  auctionSnapshotSchema,
+  auctionTax,
+} from './auction';
+
+const UUID_A = '018f0000-0000-7000-8000-000000000001';
+const UUID_B = '018f0000-0000-7000-8000-000000000002';
+const UUID_C = '018f0000-0000-7000-8000-000000000003';
+const UUID_D = '018f0000-0000-7000-8000-000000000004';
+
+const commandBase = {
+  protocolVersion: 1,
+  commandId: UUID_A,
+  clientSequence: 0,
+  npcId: 'town_auctioneer',
+};
+
+const item = {
+  itemId: UUID_B,
+  templateId: 'small_hp_potion',
+  name: '金创药',
+  kind: 'consumable',
+  quantity: 2,
+  levelRequirement: 1,
+  attackBonus: 0,
+  defenseBonus: 0,
+  maxHpBonus: 0,
+  maxMpBonus: 0,
+  healHp: 30,
+  healMp: 0,
+  tradeable: true,
+};
+
+describe('auction contract', () => {
+  it('accepts browse, sell and buy commands with bounded prices', () => {
+    expect(auctionBrowseCommandSchema.safeParse(commandBase).success).toBe(true);
+    expect(
+      auctionSellCommandSchema.safeParse({ ...commandBase, itemId: UUID_B, price: 20 }).success,
+    ).toBe(true);
+    expect(auctionBuyCommandSchema.safeParse({ ...commandBase, listingId: UUID_C }).success).toBe(
+      true,
+    );
+  });
+
+  it('rejects prices outside the wire range and non-uuid ids', () => {
+    expect(
+      auctionSellCommandSchema.safeParse({ ...commandBase, itemId: UUID_B, price: 0 }).success,
+    ).toBe(false);
+    expect(
+      auctionSellCommandSchema.safeParse({
+        ...commandBase,
+        itemId: UUID_B,
+        price: AUCTION_MAX_PRICE + 1,
+      }).success,
+    ).toBe(false);
+    expect(
+      auctionBuyCommandSchema.safeParse({ ...commandBase, listingId: 'not-a-uuid' }).success,
+    ).toBe(false);
+  });
+
+  it('rejects unknown NPC ids and extra client fields', () => {
+    expect(auctionBrowseCommandSchema.safeParse({ ...commandBase, npcId: 'Bad-NPC' }).success).toBe(
+      false,
+    );
+    expect(auctionBrowseCommandSchema.safeParse({ ...commandBase, sellerId: UUID_D }).success).toBe(
+      false,
+    );
+  });
+
+  it('parses a private snapshot with active and sold rows', () => {
+    const listing = {
+      listingId: UUID_C,
+      sellerId: UUID_D,
+      sellerName: 'Alice',
+      item,
+      price: 20,
+      status: 'active',
+      createdAt: 1_000,
+      expiresAt: 2_000,
+    };
+    const parsed = auctionSnapshotSchema.safeParse({
+      enabled: true,
+      rule: {
+        taxPermille: 50,
+        listingFeePermille: 20,
+        minListingFee: 1,
+        maxListings: 8,
+        durationHours: 72,
+        rangeTiles: 3,
+      },
+      listings: [listing],
+      mine: [{ ...listing, status: 'sold', tax: 1, proceeds: 19, soldAt: 1_500 }],
+      serverTime: 1_200,
+    });
+    expect(parsed.success).toBe(true);
+    expect(auctionListingViewSchema.safeParse({ ...listing, tax: -1 }).success).toBe(false);
+  });
+
+  it('computes the fee and tax with the same integer rules as the server', () => {
+    expect(auctionListingFee(20, 20, 1)).toBe(1);
+    expect(auctionListingFee(1_000, 20, 1)).toBe(20);
+    expect(auctionTax(20, 50)).toBe(1);
+    expect(auctionTax(999, 50)).toBe(49);
+  });
+});

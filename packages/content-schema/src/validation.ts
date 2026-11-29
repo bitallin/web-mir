@@ -444,6 +444,7 @@ function validateRules(bundle: ContentBundle, issues: ContentIssue[]): void {
   validateEnhancementRule(bundle, issues);
   validateAutoCombatRule(bundle, issues);
   validatePvpRule(bundle, issues);
+  validateAuctionRule(bundle, issues);
   const rule = bundle.rules?.deathPenalty;
   if (rule === undefined) {
     return;
@@ -511,6 +512,49 @@ function validatePvpRule(bundle: ContentBundle, issues: ContentIssue[]): void {
       'warning',
       'rules.pvp.honorLevelGap',
       '荣耀等级差大于 20 级，远低于自身等级的击杀仍会计入荣誉',
+    );
+  }
+}
+
+/**
+ * The auction only works where a `role=auctioneer` NPC exists (ADR-062).
+ * A release can still be prepared before the map code deploys, so a missing
+ * NPC is a warning instead of an error; a rule with no gold sink is surfaced
+ * because the house is then a pure item-transfer service.
+ */
+function validateAuctionRule(bundle: ContentBundle, issues: ContentIssue[]): void {
+  const rule = bundle.rules?.auction;
+  const auctioneers = MAP_MANIFESTS.flatMap((map) =>
+    map.npcPoints.filter((npc) => npc.role === 'auctioneer'),
+  );
+  if (rule === undefined) {
+    if (auctioneers.length > 0) {
+      issue(
+        issues,
+        'warning',
+        'rules.auction',
+        '地图中存在拍卖师，但内容未配置 rules.auction，拍卖行不会开放',
+      );
+    }
+    return;
+  }
+  if (auctioneers.length === 0) {
+    issue(
+      issues,
+      'warning',
+      'rules.auction',
+      '内容配置了拍卖规则，但当前编译地图没有 role=auctioneer 的 NPC',
+    );
+  }
+  if (rule.taxPermille === 0 && rule.listingFeePermille === 0 && rule.minListingFee === 0) {
+    issue(issues, 'warning', 'rules.auction', '拍卖不收取任何费用，金币没有回收端');
+  }
+  if (rule.taxPermille > 200) {
+    issue(
+      issues,
+      'warning',
+      'rules.auction.taxPermille',
+      '拍卖税率超过 20%，玩家通过拍卖出售物品的意愿会明显下降',
     );
   }
 }

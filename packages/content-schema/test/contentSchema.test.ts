@@ -525,6 +525,48 @@ describe('content validation', () => {
     ).toEqual(['rules.pvp.honorLevelGap', 'rules.pvp.honorPerKill']);
   });
 
+  it('validates auction fees and warns when the house has no gold sink', () => {
+    const invalid = validateContentBundle(
+      withMutation((bundle) => {
+        bundle.rules = {
+          ...bundle.rules,
+          auction: {
+            taxPermille: 501,
+            listingFeePermille: 20,
+            minListingFee: 1,
+            maxListingsPerCharacter: 8,
+            durationHours: 72,
+            rangeTiles: 3,
+          },
+        };
+      }),
+    );
+    expect(invalid.valid).toBe(false);
+    expect(invalid.issues.some((issue) => issue.path.startsWith('rules.auction'))).toBe(true);
+
+    const noSink = validateContentBundle(
+      withMutation((bundle) => {
+        bundle.rules = {
+          ...bundle.rules,
+          auction: {
+            taxPermille: 0,
+            listingFeePermille: 0,
+            minListingFee: 0,
+            maxListingsPerCharacter: 8,
+            durationHours: 72,
+            rangeTiles: 3,
+          },
+        };
+      }),
+    );
+    expect(noSink.valid).toBe(true);
+    expect(
+      noSink.issues.some(
+        (issue) => issue.path === 'rules.auction' && issue.message.includes('金币没有回收端'),
+      ),
+    ).toBe(true);
+  });
+
   it('rejects an enraged dodge radius without a wind-up', () => {
     const result = validateContentBundle(
       withMutation((bundle) => {

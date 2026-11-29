@@ -245,6 +245,7 @@ export {
   DEFAULT_PVP_HONOR_LEVEL_GAP,
   CONTENT_SECTION_LABELS,
   CONTENT_SECTIONS,
+  auctionRuleSchema,
   autoCombatRuleSchema,
   autoPotionRuleSchema,
   classContentSchema,
@@ -285,6 +286,7 @@ export {
   withContentSection,
 } from './content';
 export type {
+  AuctionRule,
   AutoCombatRule,
   AutoPotionRule,
   ClassContent,
@@ -473,6 +475,38 @@ export type {
   GuildSummaryView,
   GuildView,
 } from './guild';
+
+export {
+  AUCTION_BROWSE_LIMIT,
+  AUCTION_DEFAULT_RANGE_TILES,
+  AUCTION_HISTORY_LIMIT,
+  AUCTION_MAX_LISTINGS,
+  AUCTION_MAX_PRICE,
+  AUCTION_STATUSES,
+  auctionBrowseCommandSchema,
+  auctionBuyCommandSchema,
+  auctionCancelCommandSchema,
+  auctionClaimCommandSchema,
+  auctionListingFee,
+  auctionListingViewSchema,
+  auctionRuleViewSchema,
+  auctionSellCommandSchema,
+  auctionSnapshotSchema,
+  auctionStatusSchema,
+  auctionTax,
+  npcIdSchema,
+} from './auction';
+export type {
+  AuctionBrowseCommand,
+  AuctionBuyCommand,
+  AuctionCancelCommand,
+  AuctionClaimCommand,
+  AuctionListingView,
+  AuctionRuleView,
+  AuctionSellCommand,
+  AuctionSnapshot,
+  AuctionStatus,
+} from './auction';
 
 export {
   TRADE_CLOSE_REASONS,

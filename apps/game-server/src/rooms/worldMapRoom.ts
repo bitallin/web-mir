@@ -18,6 +18,12 @@ import {
   SERVER_MESSAGES,
   TILE_UNITS,
   assetResultSchema,
+  auctionBrowseCommandSchema,
+  auctionBuyCommandSchema,
+  auctionCancelCommandSchema,
+  auctionClaimCommandSchema,
+  auctionSellCommandSchema,
+  auctionSnapshotSchema,
   characterClassSchema,
   characterProgressSchema,
   chatMessageSchema,
@@ -173,6 +179,7 @@ import {
   DungeonRunService,
   FriendsService,
   GuildService,
+  AuctionService,
   RankingService,
   SocialError,
   type DeathPenaltyInput,
@@ -504,6 +511,8 @@ export class WorldMapRoom extends Room<{ state: WorldStateInstance }> {
   private guildInvites!: GuildInviteService;
   /** Read-only realm boards (ADR-053); queries never run inside the tick. */
   private rankings!: RankingService;
+  /** Realm auction browse projection (ADR-062); settlement lives in assets. */
+  private auctions!: AuctionService;
   /** Daily entry counters and clear rewards (ADR-052). */
   private dungeonRuns!: DungeonRunService;
   /** Trades are face-to-face, so the table is scoped to this map room. */
@@ -580,6 +589,10 @@ export class WorldMapRoom extends Room<{ state: WorldStateInstance }> {
     this.friends = new FriendsService(options.database);
     this.guilds = new GuildService(options.database);
     this.rankings = new RankingService(options.database);
+    this.auctions = new AuctionService({
+      database: options.database,
+      content: this.content.bundle,
+    });
     this.dungeonRuns = new DungeonRunService(options.database, this.content.bundle);
     this.guildInvites =
       options.guildInviteService ?? new GuildInviteService({ directory: this.directory });
@@ -739,6 +752,21 @@ export class WorldMapRoom extends Room<{ state: WorldStateInstance }> {
     });
     this.onMessage<unknown>(CLIENT_MESSAGES.shopSell, (client, message) => {
       this.handleShopSell(client, message);
+    });
+    this.onMessage<unknown>(CLIENT_MESSAGES.auctionBrowse, (client, message) => {
+      this.handleAuctionBrowse(client, message);
+    });
+    this.onMessage<unknown>(CLIENT_MESSAGES.auctionSell, (client, message) => {
+      this.handleAuctionSell(client, message);
+    });
+    this.onMessage<unknown>(CLIENT_MESSAGES.auctionBuy, (client, message) => {
+      this.handleAuctionBuy(client, message);
+    });
+    this.onMessage<unknown>(CLIENT_MESSAGES.auctionCancel, (client, message) => {
+      this.handleAuctionCancel(client, message);
+    });
+    this.onMessage<unknown>(CLIENT_MESSAGES.auctionClaim, (client, message) => {
+      this.handleAuctionClaim(client, message);
     });
     this.onMessage<unknown>(CLIENT_MESSAGES.questAccept, (client, message) => {
       this.handleQuestAccept(client, message);
@@ -1028,6 +1056,7 @@ export class WorldMapRoom extends Room<{ state: WorldStateInstance }> {
       client,
       playerId: auth.characterId,
       accountId: auth.accountId,
+      realmId: auth.realmId,
       displayName: auth.displayName,
       mutedUntil: auth.mutedUntil,
       lastSequence: -1,
@@ -1072,6 +1101,7 @@ export class WorldMapRoom extends Room<{ state: WorldStateInstance }> {
       recentTrade: new Map(),
       recentDungeon: new Map(),
       recentRanking: new Map(),
+      recentAuction: new Map(),
       hp: combatPlayer.hp,
       mp: combatPlayer.mp,
       terminated: null,
@@ -4860,6 +4890,247 @@ export class WorldMapRoom extends Room<{ state: WorldStateInstance }> {
     client.send(SERVER_MESSAGES.shopCatalog, parsed.data);
   }
 
+  /**
+   * Auction browse is a read-only social command: the room checks the NPC and
+   * range, then answers from PostgreSQL outside the tick (ADR-062).
+   */
+  private handleAuctionBrowse(client: Client, raw: unknown): void {
+    const parsed = auctionBrowseCommandSchema.safeParse(raw);
+    if (!parsed.success) {
+      this.sendRejection(client, extractCommandMeta(raw), 'INVALID_PAYLOAD');
+      return;
+    }
+    const command = parsed.data;
+    const opened = this.openSocialCommand(
+      client,
+      command,
+      (session) => {
+        const alive = this.requireAlive(session);
+        return alive ?? this.validateAuctioneer(session, command.npcId);
+      },
+      (session) => session.recentAuction,
+      (session) => {
+        void this.sendAuctionSnapshot(session, null);
+      },
+    );
+    if (opened === null) {
+      return;
+    }
+    void this.sendAuctionSnapshot(opened.session, opened);
+  }
+
+  private handleAuctionSell(client: Client, raw: unknown): void {
+    const parsed = auctionSellCommandSchema.safeParse(raw);
+    if (!parsed.success) {
+      this.sendRejection(client, extractCommandMeta(raw), 'INVALID_PAYLOAD');
+      return;
+    }
+    const command = parsed.data;
+    void this.runAssetCommand(
+      client,
+      command,
+      'auction_list',
+      (session) => {
+        const alive = this.requireAlive(session);
+        return alive ?? this.validateAuctioneer(session, command.npcId);
+      },
+      (session) =>
+        this.assets.createAuctionListing({
+          characterId: session.playerId,
+          commandId: command.commandId,
+          realmId: session.realmId,
+          itemId: command.itemId,
+          price: command.price,
+        }),
+      (session, outcome) => {
+        if (outcome.listingId !== null) {
+          this.sendSystemNotice(
+            session.client,
+            'info',
+            `已上架，手续费 ${String(outcome.fee)} 金币`,
+          );
+        }
+        void this.sendAuctionSnapshot(session, null);
+      },
+    );
+  }
+
+  private handleAuctionBuy(client: Client, raw: unknown): void {
+    const parsed = auctionBuyCommandSchema.safeParse(raw);
+    if (!parsed.success) {
+      this.sendRejection(client, extractCommandMeta(raw), 'INVALID_PAYLOAD');
+      return;
+    }
+    const command = parsed.data;
+    void this.runAssetCommand(
+      client,
+      command,
+      'auction_buy',
+      (session) => {
+        const alive = this.requireAlive(session);
+        return alive ?? this.validateAuctioneer(session, command.npcId);
+      },
+      (session) =>
+        this.assets.buyAuctionListing({
+          characterId: session.playerId,
+          commandId: command.commandId,
+          realmId: session.realmId,
+          listingId: command.listingId,
+        }),
+      (session, outcome) => {
+        const sale = outcome.sale;
+        if (sale !== null) {
+          this.sendSystemNotice(
+            session.client,
+            'info',
+            `已购买 ${sale.itemName} ×${String(sale.quantity)}，花费 ${String(sale.price)} 金币`,
+          );
+          // The seller may be on another map; the directory routes the notice.
+          this.directory.deliver(sale.sellerId, {
+            kind: 'notice',
+            notice: {
+              kind: 'info',
+              message: `你上架的 ${sale.itemName} 已售出，收入 ${String(sale.proceeds)} 金币`,
+            },
+          });
+          if (outcome.sellerSnapshot !== null) {
+            // The seller did not submit this command, so their client would
+            // otherwise keep a stale gold display until the next checkpoint.
+            this.directory.deliver(sale.sellerId, {
+              kind: 'assets',
+              snapshot: outcome.sellerSnapshot,
+            });
+          }
+          this.directory.deliver(sale.sellerId, { kind: 'auction.refresh' });
+        }
+        void this.sendAuctionSnapshot(session, null);
+      },
+    );
+  }
+
+  private handleAuctionCancel(client: Client, raw: unknown): void {
+    const parsed = auctionCancelCommandSchema.safeParse(raw);
+    if (!parsed.success) {
+      this.sendRejection(client, extractCommandMeta(raw), 'INVALID_PAYLOAD');
+      return;
+    }
+    const command = parsed.data;
+    void this.runAssetCommand(
+      client,
+      command,
+      'auction_cancel',
+      (session) => {
+        const alive = this.requireAlive(session);
+        return alive ?? this.validateAuctioneer(session, command.npcId);
+      },
+      (session) =>
+        this.assets.cancelAuctionListing({
+          characterId: session.playerId,
+          commandId: command.commandId,
+          realmId: session.realmId,
+          listingId: command.listingId,
+        }),
+      (session, outcome) => {
+        if (outcome.returned !== null) {
+          this.sendSystemNotice(session.client, 'info', '已下架，物品回到背包');
+        }
+        void this.sendAuctionSnapshot(session, null);
+      },
+    );
+  }
+
+  private handleAuctionClaim(client: Client, raw: unknown): void {
+    const parsed = auctionClaimCommandSchema.safeParse(raw);
+    if (!parsed.success) {
+      this.sendRejection(client, extractCommandMeta(raw), 'INVALID_PAYLOAD');
+      return;
+    }
+    const command = parsed.data;
+    void this.runAssetCommand(
+      client,
+      command,
+      'auction_claim',
+      (session) => {
+        const alive = this.requireAlive(session);
+        return alive ?? this.validateAuctioneer(session, command.npcId);
+      },
+      (session) =>
+        this.assets.claimAuctionListing({
+          characterId: session.playerId,
+          commandId: command.commandId,
+          realmId: session.realmId,
+          listingId: command.listingId,
+        }),
+      (session, outcome) => {
+        if (outcome.returned !== null) {
+          this.sendSystemNotice(session.client, 'info', '已取回到期物品');
+        }
+        void this.sendAuctionSnapshot(session, null);
+      },
+    );
+  }
+
+  private validateAuctioneer(session: SessionRecord, npcId: string): CommandRejectionCode | null {
+    const rule = this.content.bundle.rules?.auction;
+    if (rule === undefined) {
+      return 'AUCTION_UNAVAILABLE';
+    }
+    const player = this.combat.getPlayer(session.playerId);
+    if (player === undefined) {
+      return 'INVALID_SESSION';
+    }
+    const npc = this.map.runtime.manifest.npcPoints.find(
+      (point) => point.id === npcId && point.role === 'auctioneer',
+    );
+    if (npc === undefined) {
+      return 'AUCTION_UNAVAILABLE';
+    }
+    const tile = tileOfUnits(player);
+    if (Math.hypot(tile.x - npc.tile.x, tile.y - npc.tile.y) > rule.rangeTiles) {
+      return 'AUCTION_UNAVAILABLE';
+    }
+    return null;
+  }
+
+  private async sendAuctionSnapshot(
+    session: SessionRecord,
+    opened: OpenSocialCommand | null,
+  ): Promise<void> {
+    if (this.registry.get(session.client.sessionId) !== session) {
+      return;
+    }
+    try {
+      const parsed = auctionSnapshotSchema.safeParse(
+        await this.auctions.browse(session.realmId, session.playerId),
+      );
+      if (this.registry.get(session.client.sessionId) !== session) {
+        return;
+      }
+      if (!parsed.success) {
+        this.options.logger.error(
+          { roomId: this.roomId, issues: parsed.error.issues },
+          'auction snapshot failed validation',
+        );
+        if (opened !== null) {
+          this.failPartyCommand(opened, 'SERVICE_UNAVAILABLE');
+        }
+        return;
+      }
+      session.client.send(SERVER_MESSAGES.auctionSnapshot, parsed.data);
+      if (opened !== null) {
+        this.completePartyCommand();
+      }
+    } catch (error) {
+      this.options.logger.error(
+        { err: error, roomId: this.roomId, characterId: session.playerId },
+        'auction snapshot failed',
+      );
+      if (opened !== null) {
+        this.failPartyCommand(opened, 'SERVICE_UNAVAILABLE');
+      }
+    }
+  }
+
   private handleQuestAccept(client: Client, raw: unknown): void {
     const parsed = questAcceptSchema.safeParse(raw);
     if (!parsed.success) {
@@ -6211,6 +6482,16 @@ export class WorldMapRoom extends Room<{ state: WorldStateInstance }> {
         break;
       case 'notice':
         this.sendSystemNotice(session.client, delivery.notice.kind, delivery.notice.message);
+        break;
+      case 'assets':
+        session.assetSnapshot = delivery.snapshot;
+        session.client.send(
+          SERVER_MESSAGES.inventorySnapshot,
+          inventorySnapshotSchema.parse(this.mergedSnapshot(session)),
+        );
+        break;
+      case 'auction.refresh':
+        void this.sendAuctionSnapshot(session, null);
         break;
     }
   }

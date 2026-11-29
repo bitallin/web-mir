@@ -82,6 +82,23 @@ where d.claimed_at is null
   and d.expires_at < now() - interval '2 minutes'
   and i.container = 'ground';
 
+\echo auction-items-without-listing
+select count(*) as n from item_instances i
+left join auction_listings l
+  on l.item_instance_id = i.id and l.status in ('active', 'expired') and l.claimed_at is null
+where i.container = 'auction' and l.id is null;
+
+\echo active-listings-without-auction-item
+select count(*) as n from auction_listings l
+left join item_instances i on i.id = l.item_instance_id
+where l.status = 'active'
+  and (i.id is null or i.container <> 'auction' or i.character_id <> l.seller_character_id);
+
+\echo sold-listings-with-auction-item
+select count(*) as n from auction_listings l
+join item_instances i on i.id = l.item_instance_id
+where l.status = 'sold' and i.container = 'auction';
+
 \echo expired-leases
 select count(*) as n from character_sessions where lease_expires_at < now();
 

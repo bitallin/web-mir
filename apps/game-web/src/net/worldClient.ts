@@ -5,6 +5,7 @@ import {
   PROTOCOL_VERSION,
   SERVER_MESSAGES,
   assetResultSchema,
+  auctionSnapshotSchema,
   characterProgressSchema,
   chatMessageSchema,
   combatEventSchema,
@@ -41,6 +42,7 @@ import {
   tradeStateSchema,
   worldRoomNameFor,
   type AssetResult,
+  type AuctionSnapshot,
   type CharacterProgress,
   type ChatChannel,
   type ChatMessage,
@@ -167,6 +169,7 @@ export type WorldClientCallbacks = {
   onLatency: (latencyMs: number) => void;
   onInventory: (snapshot: InventorySnapshot) => void;
   onShopCatalog: (catalog: ShopCatalog) => void;
+  onAuctionSnapshot: (snapshot: AuctionSnapshot) => void;
   onQuestSnapshot: (snapshot: QuestSnapshot) => void;
   onQuestUpdate: (update: QuestUpdate) => void;
   onQuestNavigation: (navigation: QuestNavigation) => void;
@@ -521,6 +524,44 @@ export class WorldClient {
       merchantId,
       itemId,
       quantity,
+    });
+    this.sequence += 1;
+    return true;
+  }
+
+  sendAuctionBrowse(npcId: string): boolean {
+    return this.sendAuctionCommand(CLIENT_MESSAGES.auctionBrowse, { npcId });
+  }
+
+  sendAuctionSell(npcId: string, itemId: string, price: number): boolean {
+    return this.sendAuctionCommand(CLIENT_MESSAGES.auctionSell, { npcId, itemId, price });
+  }
+
+  sendAuctionBuy(npcId: string, listingId: string): boolean {
+    return this.sendAuctionCommand(CLIENT_MESSAGES.auctionBuy, { npcId, listingId });
+  }
+
+  sendAuctionCancel(npcId: string, listingId: string): boolean {
+    return this.sendAuctionCommand(CLIENT_MESSAGES.auctionCancel, { npcId, listingId });
+  }
+
+  sendAuctionClaim(npcId: string, listingId: string): boolean {
+    return this.sendAuctionCommand(CLIENT_MESSAGES.auctionClaim, { npcId, listingId });
+  }
+
+  private sendAuctionCommand(
+    type: string,
+    fields: { npcId: string; itemId?: string; listingId?: string; price?: number },
+  ): boolean {
+    const room = this.room;
+    if (room === null || this.stopped || this.transferring) {
+      return false;
+    }
+    room.send(type, {
+      protocolVersion: PROTOCOL_VERSION,
+      commandId: createUuid(),
+      clientSequence: this.sequence,
+      ...fields,
     });
     this.sequence += 1;
     return true;
@@ -957,6 +998,15 @@ export class WorldClient {
         const parsed = shopCatalogSchema.safeParse(payload);
         if (parsed.success) {
           this.options.callbacks.onShopCatalog(parsed.data);
+        }
+      }),
+    );
+
+    this.unsubscribers.push(
+      room.onMessage(SERVER_MESSAGES.auctionSnapshot, (payload: unknown) => {
+        const parsed = auctionSnapshotSchema.safeParse(payload);
+        if (parsed.success) {
+          this.options.callbacks.onAuctionSnapshot(parsed.data);
         }
       }),
     );

@@ -154,6 +154,7 @@ async function collect(handle: DatabaseHandle): Promise<RestoreManifest> {
             (container = 'inventory' and character_id is not null and slot_index is not null and equip_slot is null)
             or (container = 'equipment' and character_id is not null and equip_slot is not null and slot_index is null)
             or (container = 'ground' and character_id is null and slot_index is null and equip_slot is null)
+            or (container = 'auction' and character_id is not null and slot_index is null and equip_slot is null)
           )`,
       ),
       duplicateWalletRows: await scalar(

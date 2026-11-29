@@ -1,4 +1,5 @@
 import {
+  AUCTION_DEFAULT_RANGE_TILES,
   DUNGEON_ENTRY_RANGE_TILES,
   QUEST_NPC_RANGE_TILES,
   SHOP_RANGE_TILES,
@@ -6,6 +7,7 @@ import {
 } from '@web-legend/contracts';
 import { findDungeonByEntryNpc } from '@web-legend/contracts/maps';
 import type {
+  AuctionSnapshot,
   CharacterView,
   CharacterProgress,
   ChatChannel,
@@ -107,6 +109,10 @@ export type SessionState = {
   shopCatalog: ShopCatalog | null;
   /** A nearby NPC click; GameScreen turns it into the merchant panel. */
   shopRequest: { npcId: string; seq: number } | null;
+  /** Private auction house state for the local character (ADR-062). */
+  auction: AuctionSnapshot | null;
+  /** A nearby auctioneer click; GameScreen opens the auction panel. */
+  auctionRequest: { npcId: string; seq: number } | null;
   /** Quest state delivered by the server, already resolved for display. */
   quests: QuestView[];
   /** Server-owned one-click quest guidance, if any (ADR-039). */
@@ -225,6 +231,8 @@ function initialState(character: CharacterView): SessionState {
     inventory: null,
     shopCatalog: null,
     shopRequest: null,
+    auction: null,
+    auctionRequest: null,
     quests: [],
     questNavigation: null,
     questRequest: null,
@@ -440,6 +448,7 @@ class WorldSession {
   private inventory: InventorySnapshot | null = null;
   private shopCatalog: ShopCatalog | null = null;
   private shopRequestSequence = 0;
+  private auctionRequestSequence = 0;
   private questRequestSequence = 0;
   private dungeonRequestSequence = 0;
   /** Client-side intent re-issued after a map transfer or a reconnect. */
@@ -709,6 +718,9 @@ class WorldSession {
         onShopCatalog: (catalog) => {
           this.shopCatalog = catalog;
           this.updateState((previous) => ({ ...previous, shopCatalog: catalog }));
+        },
+        onAuctionSnapshot: (auction) => {
+          this.updateState((previous) => ({ ...previous, auction }));
         },
         onQuestSnapshot: (snapshot) => {
           // Collect progress arrives through snapshots (bag changes), not
@@ -1333,6 +1345,26 @@ class WorldSession {
       return;
     }
 
+    const auctioneer = mapBundleFor(this.mapId).manifest.npcPoints.find(
+      (entry) => entry.id === npcId && entry.role === 'auctioneer',
+    );
+    if (auctioneer !== undefined) {
+      const distance = Math.hypot(
+        Math.floor(self.x / TILE_UNITS) - auctioneer.tile.x,
+        Math.floor(self.y / TILE_UNITS) - auctioneer.tile.y,
+      );
+      if (distance > AUCTION_DEFAULT_RANGE_TILES) {
+        this.pushNotice('warning', `走近${auctioneer.name}后再使用拍卖行`);
+        return;
+      }
+      this.auctionRequestSequence += 1;
+      this.updateState((previous) => ({
+        ...previous,
+        auctionRequest: { npcId, seq: this.auctionRequestSequence },
+      }));
+      return;
+    }
+
     const dungeon = findDungeonByEntryNpc(this.mapId, npcId);
     if (dungeon !== undefined) {
       const npc = mapBundleFor(this.mapId).manifest.npcPoints.find((entry) => entry.id === npcId);
@@ -1872,6 +1904,43 @@ class WorldSession {
     return sent;
   }
 
+  browseAuction(npcId: string): boolean {
+    const sent = this.client?.sendAuctionBrowse(npcId) ?? false;
+    this.trackAuctionCommand(sent);
+    return sent;
+  }
+
+  sellAuctionItem(npcId: string, itemId: string, price: number): boolean {
+    const sent = this.client?.sendAuctionSell(npcId, itemId, price) ?? false;
+    this.trackAuctionCommand(sent);
+    return sent;
+  }
+
+  buyAuctionListing(npcId: string, listingId: string): boolean {
+    const sent = this.client?.sendAuctionBuy(npcId, listingId) ?? false;
+    this.trackAuctionCommand(sent);
+    return sent;
+  }
+
+  cancelAuctionListing(npcId: string, listingId: string): boolean {
+    const sent = this.client?.sendAuctionCancel(npcId, listingId) ?? false;
+    this.trackAuctionCommand(sent);
+    return sent;
+  }
+
+  claimAuctionListing(npcId: string, listingId: string): boolean {
+    const sent = this.client?.sendAuctionClaim(npcId, listingId) ?? false;
+    this.trackAuctionCommand(sent);
+    return sent;
+  }
+
+  private trackAuctionCommand(sent: boolean): void {
+    if (sent) {
+      this.commandCount += 1;
+      this.updateState((previous) => ({ ...previous, commandCount: this.commandCount }));
+    }
+  }
+
   sendChat(text: string, channel: ChatChannel = 'map', targetPlayerId?: string): boolean {
     return this.client?.sendChat(text, channel, targetPlayerId) ?? false;
   }
@@ -2088,6 +2157,8 @@ class WorldSession {
       shield: null,
       shopCatalog: null,
       shopRequest: null,
+      auction: null,
+      auctionRequest: null,
       quests: [],
       questNavigation:
         this.autoQuest === null
@@ -2262,6 +2333,11 @@ export type WorldSessionControls = {
   consumeItem: (itemId: string) => boolean;
   shopBuy: (merchantId: string, templateId: string, quantity: number) => boolean;
   shopSell: (merchantId: string, itemId: string, quantity: number) => boolean;
+  browseAuction: (npcId: string) => boolean;
+  sellAuctionItem: (npcId: string, itemId: string, price: number) => boolean;
+  buyAuctionListing: (npcId: string, listingId: string) => boolean;
+  cancelAuctionListing: (npcId: string, listingId: string) => boolean;
+  claimAuctionListing: (npcId: string, listingId: string) => boolean;
   acceptQuest: (questId: string) => boolean;
   acceptQuestAndHunt: (questId: string) => boolean;
   claimQuest: (questId: string) => boolean;
@@ -2387,6 +2463,30 @@ export function useWorldSession(
   const shopSell = useCallback(
     (merchantId: string, itemId: string, quantity: number) =>
       sessionRef.current?.shopSell(merchantId, itemId, quantity) ?? false,
+    [],
+  );
+  const browseAuction = useCallback(
+    (npcId: string) => sessionRef.current?.browseAuction(npcId) ?? false,
+    [],
+  );
+  const sellAuctionItem = useCallback(
+    (npcId: string, itemId: string, price: number) =>
+      sessionRef.current?.sellAuctionItem(npcId, itemId, price) ?? false,
+    [],
+  );
+  const buyAuctionListing = useCallback(
+    (npcId: string, listingId: string) =>
+      sessionRef.current?.buyAuctionListing(npcId, listingId) ?? false,
+    [],
+  );
+  const cancelAuctionListing = useCallback(
+    (npcId: string, listingId: string) =>
+      sessionRef.current?.cancelAuctionListing(npcId, listingId) ?? false,
+    [],
+  );
+  const claimAuctionListing = useCallback(
+    (npcId: string, listingId: string) =>
+      sessionRef.current?.claimAuctionListing(npcId, listingId) ?? false,
     [],
   );
   const acceptQuest = useCallback(
@@ -2538,6 +2638,11 @@ export function useWorldSession(
     consumeItem,
     shopBuy,
     shopSell,
+    browseAuction,
+    sellAuctionItem,
+    buyAuctionListing,
+    cancelAuctionListing,
+    claimAuctionListing,
     acceptQuest,
     acceptQuestAndHunt,
     claimQuest,

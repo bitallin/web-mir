@@ -1,4 +1,5 @@
 import {
+  AUCTION_DEFAULT_RANGE_TILES,
   CHAT_MESSAGE_MAX_LENGTH,
   CHARACTER_CLASS_CATALOG,
   MONSTER_STATE_LABELS,
@@ -11,8 +12,6 @@ import {
   TRADE_RANGE_TILES,
   type CharacterView,
   type CombatTargetChanged,
-  type ItemKind,
-  type ItemQuality,
   type ItemView,
   type QuestView,
   type RankingBoard,
@@ -23,13 +22,7 @@ import { Fragment, useCallback, useEffect, useMemo, useRef, useState, type JSX }
 import { findDungeonByEntryNpc } from '@web-legend/contracts/maps';
 
 import { issueGameTicket } from '../api/client';
-import {
-  assetManifest,
-  ITEM_ICON_ATLAS_URL,
-  locateNpc,
-  mapBundleFor,
-  mapNameFor,
-} from '../game/mapCatalog';
+import { locateNpc, mapBundleFor, mapNameFor } from '../game/mapCatalog';
 import {
   bagMaterialCount,
   describeDelta,
@@ -40,7 +33,6 @@ import {
   sortBagItems,
   QUALITY_LABELS,
 } from '../lib/inventoryView';
-import { itemIconFrame, itemIconStyle } from '../lib/itemIcons';
 import {
   groupQuestsByStatus,
   nextAvailableQuest,
@@ -50,6 +42,8 @@ import {
 import { reachMarkersFor } from '../lib/reachMarkers';
 import type { ConnectionStatus } from '../net/worldClient';
 import { useWorldSession } from '../session/useWorldSession';
+import { AuctionPanel } from './AuctionPanel';
+import { ItemIcon } from './ItemIcon';
 import { Minimap } from './Minimap';
 
 const STATUS_LABEL: Record<ConnectionStatus, string> = {
@@ -96,28 +90,6 @@ function describeDeathPenalty(
 
 function describeShopOffer(offer: ShopOffer): string {
   return itemStatLine(offer);
-}
-
-function ItemIcon({
-  templateId,
-  kind,
-  quality,
-}: {
-  templateId: string;
-  kind?: ItemKind;
-  quality?: ItemQuality;
-}): JSX.Element {
-  const rare = quality === 'rare';
-  return (
-    <span
-      className={`item-icon${rare ? ' item-icon-rare' : ''}`}
-      data-testid="item-icon"
-      data-frame={itemIconFrame(assetManifest.itemIcons, templateId, kind)}
-      style={itemIconStyle(ITEM_ICON_ATLAS_URL, assetManifest.itemIcons, templateId, kind)}
-      role="img"
-      aria-label="物品图标"
-    />
-  );
 }
 
 function AutoAttackBar({
@@ -200,6 +172,7 @@ export function GameScreen({ character, onExit }: GameScreenProps) {
   const [chatOpen, setChatOpen] = useState(true);
   const [shopOpen, setShopOpen] = useState(false);
   const [shopTab, setShopTab] = useState<'buy' | 'sell'>('buy');
+  const [auctionOpen, setAuctionOpen] = useState(false);
   const [questOpen, setQuestOpen] = useState(false);
   const [questNpcId, setQuestNpcId] = useState<string | null>(null);
   const [dungeonOpen, setDungeonOpen] = useState(false);
@@ -225,6 +198,11 @@ export function GameScreen({ character, onExit }: GameScreenProps) {
     consumeItem,
     shopBuy,
     shopSell,
+    browseAuction,
+    sellAuctionItem,
+    buyAuctionListing,
+    cancelAuctionListing,
+    claimAuctionListing,
     acceptQuest,
     acceptQuestAndHunt,
     claimQuest,
@@ -470,6 +448,22 @@ export function GameScreen({ character, onExit }: GameScreenProps) {
 
   const quests = state.quests;
   const mapNpcs = mapBundle.manifest.npcPoints;
+  const nearbyAuctioneer = useMemo(() => {
+    if (self === undefined) {
+      return null;
+    }
+    // Match the server's tileOfUnits: a character at a tile centre is still
+    // on that tile, so a 3-tile NPC is reachable from the tile 3 away.
+    const px = Math.floor(self.x / TILE_UNITS);
+    const py = Math.floor(self.y / TILE_UNITS);
+    return (
+      mapNpcs.find(
+        (npc) =>
+          npc.role === 'auctioneer' &&
+          Math.hypot(px - npc.tile.x, py - npc.tile.y) <= AUCTION_DEFAULT_RANGE_TILES,
+      ) ?? null
+    );
+  }, [mapNpcs, self]);
   // The server sends every quest; the default panel is therefore global and
   // shows each quest's status and giver location on any map.
   const panelQuests = useMemo(
@@ -856,6 +850,55 @@ export function GameScreen({ character, onExit }: GameScreenProps) {
     }
   }, [nearbyMerchant]);
 
+  const openAuction = useCallback(
+    (npcId: string) => {
+      setBagOpen(false);
+      setShopOpen(false);
+      setQuestOpen(false);
+      setFriendsOpen(false);
+      setGuildOpen(false);
+      setRankingOpen(false);
+      setDungeonOpen(false);
+      setAuctionOpen(true);
+      browseAuction(npcId);
+    },
+    [browseAuction],
+  );
+
+  const handledAuctionRequest = useRef(0);
+  useEffect(() => {
+    const request = state.auctionRequest;
+    if (request === null || nearbyAuctioneer === null || request.npcId !== nearbyAuctioneer.id) {
+      return;
+    }
+    if (handledAuctionRequest.current === request.seq) {
+      return;
+    }
+    handledAuctionRequest.current = request.seq;
+    openAuction(request.npcId);
+  }, [state.auctionRequest, nearbyAuctioneer, openAuction]);
+
+  useEffect(() => {
+    if (nearbyAuctioneer === null) {
+      setAuctionOpen(false);
+    }
+  }, [nearbyAuctioneer]);
+
+  // Every other right-dock panel replaces the auction house instead of stacking.
+  useEffect(() => {
+    if (
+      bagOpen ||
+      shopOpen ||
+      questOpen ||
+      friendsOpen ||
+      guildOpen ||
+      rankingOpen ||
+      dungeonOpen
+    ) {
+      setAuctionOpen(false);
+    }
+  }, [bagOpen, shopOpen, questOpen, friendsOpen, guildOpen, rankingOpen, dungeonOpen]);
+
   // An honour vendor does not buy items; never leave a stale sell tab open.
   useEffect(() => {
     if (merchantCurrency === 'honor') {
@@ -909,6 +952,7 @@ export function GameScreen({ character, onExit }: GameScreenProps) {
     setQuestNpcId(null);
     setDungeonOpen(false);
     setDungeonNpcId(null);
+    setAuctionOpen(false);
   }, [state.mapId]);
 
   const buyOffer = useCallback(
@@ -1118,6 +1162,23 @@ export function GameScreen({ character, onExit }: GameScreenProps) {
                   }}
                 >
                   {nearbyMerchant.name}
+                </button>
+              ) : null}
+              {nearbyAuctioneer !== null ? (
+                <button
+                  type="button"
+                  className="bag-toggle auction-toggle"
+                  data-testid="auction-toggle"
+                  aria-expanded={auctionOpen}
+                  onClick={() => {
+                    if (auctionOpen) {
+                      setAuctionOpen(false);
+                    } else {
+                      openAuction(nearbyAuctioneer.id);
+                    }
+                  }}
+                >
+                  {nearbyAuctioneer.name}
                 </button>
               ) : null}
               <button
@@ -2194,6 +2255,31 @@ export function GameScreen({ character, onExit }: GameScreenProps) {
           </button>
         </form>
       </aside>
+
+      {auctionOpen && nearbyAuctioneer !== null ? (
+        <AuctionPanel
+          npcName={nearbyAuctioneer.name}
+          snapshot={state.auction}
+          selfId={state.selfId}
+          gold={gold}
+          items={items}
+          onClose={() => {
+            setAuctionOpen(false);
+          }}
+          onSell={(itemId, price) => {
+            sellAuctionItem(nearbyAuctioneer.id, itemId, price);
+          }}
+          onBuy={(listingId) => {
+            buyAuctionListing(nearbyAuctioneer.id, listingId);
+          }}
+          onCancel={(listingId) => {
+            cancelAuctionListing(nearbyAuctioneer.id, listingId);
+          }}
+          onClaim={(listingId) => {
+            claimAuctionListing(nearbyAuctioneer.id, listingId);
+          }}
+        />
+      ) : null}
 
       {shopOpen && nearbyMerchant !== null && shopCatalog !== null ? (
         <aside className="hud shop-panel" data-testid="shop-panel" aria-label="商店">

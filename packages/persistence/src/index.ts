@@ -6,6 +6,8 @@ export { DEFAULT_MIGRATIONS_FOLDER, runMigrations } from './migrator';
 export {
   ACCOUNT_STATUSES,
   ADMIN_AUDIT_RESULTS,
+  AUCTION_LISTING_STATUSES,
+  auctionListings,
   ADMIN_COMMAND_STATUS_IDS,
   ADMIN_COMMAND_TYPE_IDS,
   ADMIN_ROLE_IDS,
@@ -53,6 +55,8 @@ export type {
   AdminSession,
   AdminUser,
   AssetCommand,
+  AuctionListing,
+  AuctionListingStatus,
   Character,
   CharacterClassId,
   CharacterDungeonEntry,

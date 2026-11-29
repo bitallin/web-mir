@@ -1,5 +1,6 @@
 export { AssetError, SocialError } from './errors';
 export { AssetService } from './assetService';
+export { AuctionService, type AuctionServiceOptions } from './auctionService';
 export {
   DungeonDailyLimitError,
   DungeonRunService,
@@ -43,6 +44,13 @@ export type {
   AcceptQuestOutcome,
   AssetCommandOutcome,
   AssetServiceOptions,
+  AuctionBuyInput,
+  AuctionBuyOutcome,
+  AuctionListInput,
+  AuctionListOutcome,
+  AuctionReturnInput,
+  AuctionReturnOutcome,
+  AuctionSaleNotice,
   BuyInput,
   ClaimQuestOutcome,
   DeathPenaltyInput,

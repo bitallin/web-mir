@@ -4,6 +4,7 @@ import type {
   FriendPresence,
   GuildInviteView,
   GuildPresence,
+  InventorySnapshot,
   PartyInviteView,
 } from '@web-legend/contracts';
 
@@ -42,7 +43,9 @@ export type PlayerDelivery =
   | { kind: 'guild.invite'; invite: GuildInviteView }
   | { kind: 'guild.refresh' }
   | { kind: 'guild.presence'; presence: GuildPresence }
-  | { kind: 'notice'; notice: { kind: 'info' | 'warning' | 'error'; message: string } };
+  | { kind: 'notice'; notice: { kind: 'info' | 'warning' | 'error'; message: string } }
+  | { kind: 'assets'; snapshot: InventorySnapshot }
+  | { kind: 'auction.refresh' };
 
 export type PlayerRoomPort = {
   deliver: (playerId: string, delivery: PlayerDelivery) => void;

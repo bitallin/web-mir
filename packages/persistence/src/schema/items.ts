@@ -12,7 +12,7 @@ import {
 
 import { characters } from './characters';
 
-export const ITEM_CONTAINERS = ['inventory', 'equipment', 'ground'] as const;
+export const ITEM_CONTAINERS = ['inventory', 'equipment', 'ground', 'auction'] as const;
 export type ItemContainer = (typeof ITEM_CONTAINERS)[number];
 
 export const EQUIPMENT_SLOT_IDS = ['weapon', 'armor'] as const;
@@ -67,6 +67,8 @@ export const itemInstances = pgTable(
         OR (${table.container} = 'equipment' AND ${table.characterId} IS NOT NULL
           AND ${table.equipSlot} IS NOT NULL AND ${table.slotIndex} IS NULL)
         OR (${table.container} = 'ground' AND ${table.characterId} IS NULL
+          AND ${table.slotIndex} IS NULL AND ${table.equipSlot} IS NULL)
+        OR (${table.container} = 'auction' AND ${table.characterId} IS NOT NULL
           AND ${table.slotIndex} IS NULL AND ${table.equipSlot} IS NULL)
       )`,
     ),

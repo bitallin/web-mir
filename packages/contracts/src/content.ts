@@ -478,6 +478,27 @@ export const pvpRuleSchema = z
 
 export type PvpRule = z.infer<typeof pvpRuleSchema>;
 
+/**
+ * Town auction house (ADR-062). A seller pays a listing fee up front; a sale
+ * keeps `taxPermille` of the price as a gold sink and pays the rest to the
+ * seller. Listings expire after `durationHours`, and a character may keep at
+ * most `maxListingsPerCharacter` active or unclaimed listings. Optional so
+ * releases published before the auction keep their checksum and the NPC stays
+ * inert.
+ */
+export const auctionRuleSchema = z
+  .object({
+    taxPermille: z.number().int().min(0).max(500),
+    listingFeePermille: z.number().int().min(0).max(200),
+    minListingFee: z.number().int().min(0).max(10_000),
+    maxListingsPerCharacter: z.number().int().min(1).max(20),
+    durationHours: z.number().int().min(1).max(720),
+    rangeTiles: z.number().min(1).max(6),
+  })
+  .strict();
+
+export type AuctionRule = z.infer<typeof auctionRuleSchema>;
+
 export const rulesContentSchema = z
   .object({
     deathPenalty: deathPenaltyRuleSchema.optional(),
@@ -488,6 +509,7 @@ export const rulesContentSchema = z
     enhancement: enhancementRuleSchema.optional(),
     autoCombat: autoCombatRuleSchema.optional(),
     pvp: pvpRuleSchema.optional(),
+    auction: auctionRuleSchema.optional(),
   })
   .strict();
 

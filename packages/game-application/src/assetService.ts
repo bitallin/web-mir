@@ -1,4 +1,5 @@
 import {
+  AUCTION_MAX_PRICE,
   DEFAULT_CONTESTED_DELAY_MS,
   DEFAULT_PVP_DIMINISHING,
   DEFAULT_PVP_HONOR_LEVEL_GAP,
@@ -6,6 +7,8 @@ import {
   LOOT_EXPIRY_MS,
   LOOT_OWNER_WINDOW_MS,
   TRADE_MAX_GOLD,
+  auctionListingFee,
+  auctionTax,
   TRADE_MAX_ITEM_STACKS,
   type AssetCommandKind,
   type ContentBundle,
@@ -14,7 +17,6 @@ import {
   type EnhancementView,
   type EquipmentSlot,
   type InventorySnapshot,
-  type ItemView,
   type LootClaimed,
   type QuestContent,
   type ShopCurrency,
@@ -28,7 +30,6 @@ import {
   canEquip,
   combatStatsFor,
   enhancedEquipmentBonuses,
-  enhancedItemBonus,
   enhancementCost,
   experienceForNextLevel,
   findInventoryPlacement,
@@ -45,7 +46,6 @@ import {
   saleValue,
   statsWithEquipment,
   type CombatStats,
-  type ItemCatalog,
   type ItemDefinition,
   type QuestRecordState,
   type Rng,
@@ -53,6 +53,7 @@ import {
 import {
   advanceCharacterQuest,
   assetCommands,
+  auctionListings,
   characters,
   currencyLedger,
   findCharacterQuestForUpdate,
@@ -75,9 +76,10 @@ import {
   type ExpiredDropCleanup,
   type ItemInstance,
 } from '@web-legend/persistence';
-import { and, asc, count, eq, gte, inArray, sql } from 'drizzle-orm';
+import { and, asc, count, eq, gte, inArray, isNull, sql } from 'drizzle-orm';
 
 import { AssetError } from './errors';
+import { toItemView } from './itemView';
 
 /** Claimed drop rows remain as audit history for a week after expiry. */
 const DEFAULT_CLAIMED_DROP_RETENTION_MS = 7 * 24 * 60 * 60 * 1_000;
@@ -312,6 +314,53 @@ export type ShopSellOutcome = AssetCommandOutcome & {
   } | null;
 };
 
+export type AuctionListInput = {
+  characterId: string;
+  commandId: string;
+  realmId: string;
+  itemId: string;
+  price: number;
+};
+
+export type AuctionBuyInput = {
+  characterId: string;
+  commandId: string;
+  realmId: string;
+  listingId: string;
+};
+
+export type AuctionReturnInput = {
+  characterId: string;
+  commandId: string;
+  realmId: string;
+  listingId: string;
+};
+
+/** A completed sale, so the room can tell the seller what happened. */
+export type AuctionSaleNotice = {
+  sellerId: string;
+  itemName: string;
+  quantity: number;
+  price: number;
+  tax: number;
+  proceeds: number;
+};
+
+export type AuctionListOutcome = AssetCommandOutcome & {
+  listingId: string | null;
+  fee: number;
+};
+
+export type AuctionBuyOutcome = AssetCommandOutcome & {
+  sale: AuctionSaleNotice | null;
+  /** New seller state, so the room can refresh an online seller's HUD. */
+  sellerSnapshot: InventorySnapshot | null;
+};
+
+export type AuctionReturnOutcome = AssetCommandOutcome & {
+  returned: { listingId: string; templateId: string; quantity: number } | null;
+};
+
 export type QuestCommandInput = { characterId: string; commandId: string; questId: string };
 
 export type AcceptQuestOutcome = AssetCommandOutcome & { record: QuestRecordState };
@@ -332,35 +381,6 @@ export type ClaimQuestOutcome = AssetCommandOutcome & {
   expGained: number;
   goldGained: number;
 };
-
-function itemView(
-  row: ItemInstance,
-  catalog: ItemCatalog,
-  enhancementRule: EnhancementRule | undefined,
-): ItemView {
-  const definition = requireItem(row.templateId, catalog);
-  const level = enhancementRule === undefined ? 0 : row.enhancementLevel;
-  const permille = enhancementRule?.bonusPerLevelPermille ?? 0;
-  return {
-    itemId: row.id,
-    templateId: row.templateId,
-    name: definition.name,
-    kind: definition.kind,
-    quantity: row.quantity,
-    ...(row.slotIndex === null ? {} : { slotIndex: row.slotIndex }),
-    ...(definition.equipSlot === undefined ? {} : { equipSlot: definition.equipSlot }),
-    ...(definition.quality === undefined ? {} : { quality: definition.quality }),
-    levelRequirement: definition.levelRequirement,
-    attackBonus: enhancedItemBonus(definition.attackBonus, level, permille),
-    defenseBonus: enhancedItemBonus(definition.defenseBonus, level, permille),
-    maxHpBonus: enhancedItemBonus(definition.maxHpBonus, level, permille),
-    maxMpBonus: enhancedItemBonus(definition.maxMpBonus, level, permille),
-    healHp: definition.healHp,
-    healMp: definition.healMp,
-    tradeable: isTradeableItem(definition),
-    ...(level > 0 ? { enhancementLevel: level } : {}),
-  };
-}
 
 function clamp(value: number, min: number, max: number): number {
   return Math.min(max, Math.max(min, value));
@@ -2129,6 +2149,481 @@ export class AssetService {
   }
 
   /**
+   * Lists one whole stack at the auction house (ADR-062). The item leaves the
+   * bag for the `auction` container, the listing fee is a gold sink, and the
+   * listing row keeps an item snapshot so history survives a merged stack.
+   */
+  async createAuctionListing(input: AuctionListInput): Promise<AuctionListOutcome> {
+    const now = this.now();
+    const rule = this.content.rules?.auction;
+    if (rule === undefined) {
+      throw new AssetError('AUCTION_UNAVAILABLE');
+    }
+    if (!Number.isInteger(input.price) || input.price < 1 || input.price > AUCTION_MAX_PRICE) {
+      throw new AssetError('AUCTION_PRICE_INVALID');
+    }
+    const fee = auctionListingFee(input.price, rule.listingFeePermille, rule.minListingFee);
+    // A listing that costs at least its own price can only destroy value.
+    if (fee >= input.price) {
+      throw new AssetError('AUCTION_PRICE_INVALID');
+    }
+    return this.db.transaction(async (tx) => {
+      const [character] = await tx
+        .select()
+        .from(characters)
+        .where(eq(characters.id, input.characterId))
+        .for('update');
+      if (character === undefined) {
+        throw new AssetError('INVALID_SESSION');
+      }
+      const claimed = await this.claimCommand(
+        tx,
+        input.characterId,
+        'auction_list',
+        input.commandId,
+      );
+      if (!claimed) {
+        const current = await this.loadAssetsWithin(tx, input.characterId);
+        return {
+          snapshot: current.snapshot,
+          stats: current.stats,
+          deduplicated: true,
+          listingId: null,
+          fee: 0,
+        };
+      }
+
+      const [item] = await tx
+        .select()
+        .from(itemInstances)
+        .where(eq(itemInstances.id, input.itemId))
+        .for('update');
+      const definition = item === undefined ? undefined : this.content.items[item.templateId];
+      if (
+        item === undefined ||
+        definition === undefined ||
+        item.characterId !== input.characterId ||
+        item.container !== 'inventory' ||
+        !isTradeableItem(definition)
+      ) {
+        throw new AssetError('AUCTION_ITEM_UNAVAILABLE');
+      }
+
+      const [listed] = await tx
+        .select({ value: count() })
+        .from(auctionListings)
+        .where(
+          and(
+            eq(auctionListings.realmId, input.realmId),
+            eq(auctionListings.sellerCharacterId, input.characterId),
+            inArray(auctionListings.status, ['active', 'expired']),
+            isNull(auctionListings.claimedAt),
+          ),
+        );
+      if ((listed?.value ?? 0) >= rule.maxListingsPerCharacter) {
+        throw new AssetError('AUCTION_LIMIT_REACHED');
+      }
+
+      const [wallet] = await tx
+        .update(wallets)
+        .set({
+          balance: sql`${wallets.balance} - ${fee}`,
+          version: sql`${wallets.version} + 1`,
+          updatedAt: now,
+        })
+        .where(and(eq(wallets.characterId, input.characterId), gte(wallets.balance, fee)))
+        .returning({ balance: wallets.balance });
+      if (wallet === undefined) {
+        throw new AssetError('INSUFFICIENT_GOLD');
+      }
+
+      const expiresAt = new Date(now.getTime() + rule.durationHours * 3_600_000);
+      const [listing] = await tx
+        .insert(auctionListings)
+        .values({
+          realmId: input.realmId,
+          sellerCharacterId: input.characterId,
+          itemInstanceId: item.id,
+          itemTemplateId: item.templateId,
+          itemQuantity: item.quantity,
+          itemEnhancementLevel: item.enhancementLevel,
+          price: input.price,
+          status: 'active',
+          expiresAt,
+          createdAt: now,
+          updatedAt: now,
+        })
+        .returning({ id: auctionListings.id });
+      if (listing === undefined) {
+        throw new AssetError('SERVICE_UNAVAILABLE');
+      }
+
+      await tx
+        .update(itemInstances)
+        .set({
+          container: 'auction',
+          slotIndex: null,
+          version: sql`${itemInstances.version} + 1`,
+          updatedAt: now,
+        })
+        .where(eq(itemInstances.id, item.id));
+
+      await tx.insert(currencyLedger).values({
+        characterId: input.characterId,
+        currencyType: 'gold',
+        delta: -fee,
+        balanceAfter: wallet.balance,
+        reason: 'auction_fee',
+        referenceId: listing.id,
+        idempotencyKey: `auction_fee:${input.characterId}:${input.commandId}:gold`,
+        createdAt: now,
+      });
+
+      const loaded = await this.loadAssetsWithin(tx, input.characterId);
+      return {
+        snapshot: loaded.snapshot,
+        stats: loaded.stats,
+        deduplicated: false,
+        listingId: listing.id,
+        fee,
+      };
+    });
+  }
+
+  /**
+   * Buys one active listing. Both character rows are locked in UUID order
+   * before the listing row, so a crossed purchase cannot deadlock. The buyer
+   * pays the full price, the seller receives the proceeds after the house tax,
+   * and the item moves in the same transaction (ADR-062).
+   */
+  async buyAuctionListing(input: AuctionBuyInput): Promise<AuctionBuyOutcome> {
+    const now = this.now();
+    const rule = this.content.rules?.auction;
+    if (rule === undefined) {
+      throw new AssetError('AUCTION_UNAVAILABLE');
+    }
+    return this.db.transaction(async (tx) => {
+      // Read the seller before locking so both character rows can be locked in
+      // UUID order. Status and self-purchase are checked after the idempotency
+      // claim: a replay of a completed purchase must return `deduplicated` even
+      // though the listing it bought is now sold.
+      const [preview] = await tx
+        .select({ sellerCharacterId: auctionListings.sellerCharacterId })
+        .from(auctionListings)
+        .where(eq(auctionListings.id, input.listingId))
+        .limit(1);
+      if (preview === undefined) {
+        throw new AssetError('AUCTION_LISTING_UNAVAILABLE');
+      }
+      if (preview.sellerCharacterId === input.characterId) {
+        throw new AssetError('AUCTION_SELF_PURCHASE');
+      }
+      const locked = await tx
+        .select({ id: characters.id })
+        .from(characters)
+        .where(inArray(characters.id, [input.characterId, preview.sellerCharacterId]))
+        .orderBy(asc(characters.id))
+        .for('update');
+      if (locked.length !== 2) {
+        throw new AssetError('INVALID_SESSION');
+      }
+      const claimed = await this.claimCommand(
+        tx,
+        input.characterId,
+        'auction_buy',
+        input.commandId,
+      );
+      if (!claimed) {
+        const current = await this.loadAssetsWithin(tx, input.characterId);
+        return {
+          snapshot: current.snapshot,
+          stats: current.stats,
+          deduplicated: true,
+          sale: null,
+          sellerSnapshot: null,
+        };
+      }
+
+      const [listing] = await tx
+        .select()
+        .from(auctionListings)
+        .where(eq(auctionListings.id, input.listingId))
+        .for('update');
+      if (
+        listing === undefined ||
+        listing.realmId !== input.realmId ||
+        listing.status !== 'active' ||
+        listing.expiresAt.getTime() <= now.getTime()
+      ) {
+        throw new AssetError('AUCTION_LISTING_UNAVAILABLE');
+      }
+      if (listing.sellerCharacterId === input.characterId) {
+        throw new AssetError('AUCTION_SELF_PURCHASE');
+      }
+      if (listing.itemInstanceId === null) {
+        throw new AssetError('AUCTION_LISTING_UNAVAILABLE');
+      }
+      const [item] = await tx
+        .select()
+        .from(itemInstances)
+        .where(eq(itemInstances.id, listing.itemInstanceId))
+        .for('update');
+      const definition =
+        item === undefined ? undefined : this.content.items[listing.itemTemplateId];
+      if (
+        item === undefined ||
+        definition === undefined ||
+        item.characterId !== listing.sellerCharacterId ||
+        item.container !== 'auction' ||
+        item.templateId !== listing.itemTemplateId ||
+        item.quantity !== listing.itemQuantity
+      ) {
+        throw new AssetError('AUCTION_LISTING_UNAVAILABLE');
+      }
+
+      const [buyerWallet] = await tx
+        .update(wallets)
+        .set({
+          balance: sql`${wallets.balance} - ${listing.price}`,
+          version: sql`${wallets.version} + 1`,
+          updatedAt: now,
+        })
+        .where(and(eq(wallets.characterId, input.characterId), gte(wallets.balance, listing.price)))
+        .returning({ balance: wallets.balance });
+      if (buyerWallet === undefined) {
+        throw new AssetError('INSUFFICIENT_GOLD');
+      }
+
+      const tax = auctionTax(listing.price, rule.taxPermille);
+      const proceeds = listing.price - tax;
+      const [sellerWallet] = await tx
+        .insert(wallets)
+        .values({
+          characterId: listing.sellerCharacterId,
+          balance: proceeds,
+          version: 1,
+          updatedAt: now,
+        })
+        .onConflictDoUpdate({
+          target: wallets.characterId,
+          set: {
+            balance: sql`${wallets.balance} + ${proceeds}`,
+            version: sql`${wallets.version} + 1`,
+            updatedAt: now,
+          },
+        })
+        .returning({ balance: wallets.balance });
+      if (sellerWallet === undefined) {
+        throw new AssetError('SERVICE_UNAVAILABLE');
+      }
+
+      await tx.insert(currencyLedger).values({
+        characterId: input.characterId,
+        currencyType: 'gold',
+        delta: -listing.price,
+        balanceAfter: buyerWallet.balance,
+        reason: 'auction_purchase',
+        referenceId: listing.id,
+        idempotencyKey: `auction_buy:${input.characterId}:${input.commandId}:gold`,
+        createdAt: now,
+      });
+      await tx.insert(currencyLedger).values({
+        characterId: listing.sellerCharacterId,
+        currencyType: 'gold',
+        delta: proceeds,
+        balanceAfter: sellerWallet.balance,
+        reason: 'auction_sale',
+        referenceId: listing.id,
+        // The listing can sell at most once; the listing id is the stable key
+        // even though the seller did not submit this command.
+        idempotencyKey: `auction_sale:${listing.id}:gold`,
+        createdAt: now,
+      });
+
+      await this.placeAuctionItemInBag(tx, input.characterId, item, now);
+
+      await tx
+        .update(auctionListings)
+        .set({
+          status: 'sold',
+          buyerCharacterId: input.characterId,
+          tax,
+          proceeds,
+          soldAt: now,
+          updatedAt: now,
+        })
+        .where(eq(auctionListings.id, listing.id));
+
+      const loaded = await this.loadAssetsWithin(tx, input.characterId);
+      const sellerLoaded = await this.loadAssetsWithin(tx, listing.sellerCharacterId);
+      return {
+        snapshot: loaded.snapshot,
+        stats: loaded.stats,
+        deduplicated: false,
+        sale: {
+          sellerId: listing.sellerCharacterId,
+          itemName: definition.name,
+          quantity: item.quantity,
+          price: listing.price,
+          tax,
+          proceeds,
+        },
+        sellerSnapshot: sellerLoaded.snapshot,
+      };
+    });
+  }
+
+  /** Cancels an active (or already expired) listing and returns the item. */
+  async cancelAuctionListing(input: AuctionReturnInput): Promise<AuctionReturnOutcome> {
+    return this.returnAuctionListing(input, 'auction_cancel', false);
+  }
+
+  /** Claims an expired listing's item; active listings must be cancelled. */
+  async claimAuctionListing(input: AuctionReturnInput): Promise<AuctionReturnOutcome> {
+    return this.returnAuctionListing(input, 'auction_claim', true);
+  }
+
+  /**
+   * Shared return path for cancel and claim. The listing row and the escrowed
+   * item are locked before the bag is touched; a full bag rolls everything back
+   * so the listing keeps its item.
+   */
+  private async returnAuctionListing(
+    input: AuctionReturnInput,
+    kind: 'auction_cancel' | 'auction_claim',
+    requiresExpiry: boolean,
+  ): Promise<AuctionReturnOutcome> {
+    const now = this.now();
+    return this.db.transaction(async (tx) => {
+      const [character] = await tx
+        .select()
+        .from(characters)
+        .where(eq(characters.id, input.characterId))
+        .for('update');
+      if (character === undefined) {
+        throw new AssetError('INVALID_SESSION');
+      }
+      const claimed = await this.claimCommand(tx, input.characterId, kind, input.commandId);
+      if (!claimed) {
+        const current = await this.loadAssetsWithin(tx, input.characterId);
+        return {
+          snapshot: current.snapshot,
+          stats: current.stats,
+          deduplicated: true,
+          returned: null,
+        };
+      }
+
+      const [listing] = await tx
+        .select()
+        .from(auctionListings)
+        .where(eq(auctionListings.id, input.listingId))
+        .for('update');
+      if (
+        listing === undefined ||
+        listing.realmId !== input.realmId ||
+        listing.sellerCharacterId !== input.characterId ||
+        listing.claimedAt !== null ||
+        listing.status === 'sold' ||
+        listing.status === 'cancelled'
+      ) {
+        throw new AssetError('AUCTION_LISTING_UNAVAILABLE');
+      }
+      const expired = listing.status === 'expired' || listing.expiresAt.getTime() <= now.getTime();
+      if (requiresExpiry && !expired) {
+        throw new AssetError('AUCTION_LISTING_UNAVAILABLE');
+      }
+      if (listing.itemInstanceId === null) {
+        throw new AssetError('AUCTION_LISTING_UNAVAILABLE');
+      }
+      const [item] = await tx
+        .select()
+        .from(itemInstances)
+        .where(eq(itemInstances.id, listing.itemInstanceId))
+        .for('update');
+      if (
+        item === undefined ||
+        item.characterId !== input.characterId ||
+        item.container !== 'auction'
+      ) {
+        throw new AssetError('AUCTION_LISTING_UNAVAILABLE');
+      }
+
+      await this.placeAuctionItemInBag(tx, input.characterId, item, now);
+
+      await tx
+        .update(auctionListings)
+        .set({
+          status: expired ? 'expired' : 'cancelled',
+          claimedAt: now,
+          updatedAt: now,
+        })
+        .where(eq(auctionListings.id, listing.id));
+
+      const loaded = await this.loadAssetsWithin(tx, input.characterId);
+      return {
+        snapshot: loaded.snapshot,
+        stats: loaded.stats,
+        deduplicated: false,
+        returned: {
+          listingId: listing.id,
+          templateId: item.templateId,
+          quantity: item.quantity,
+        },
+      };
+    });
+  }
+
+  /** Moves one escrowed item row into a character's bag, merging if possible. */
+  private async placeAuctionItemInBag(
+    tx: DbExecutor,
+    characterId: string,
+    item: ItemInstance,
+    now: Date,
+  ): Promise<void> {
+    const inventory = await listInventoryItems(tx, characterId);
+    const placement = findInventoryPlacement(
+      {
+        items: inventory.map((entry) => ({
+          itemId: entry.id,
+          templateId: entry.templateId,
+          quantity: entry.quantity,
+          slotIndex: entry.slotIndex ?? 0,
+        })),
+        templateId: item.templateId,
+        quantity: item.quantity,
+        capacity: INVENTORY_CAPACITY,
+      },
+      this.content.items,
+    );
+    if (placement === null) {
+      throw new AssetError('INVENTORY_FULL');
+    }
+    if (placement.kind === 'merge') {
+      await tx
+        .update(itemInstances)
+        .set({
+          quantity: sql`${itemInstances.quantity} + ${item.quantity}`,
+          version: sql`${itemInstances.version} + 1`,
+          updatedAt: now,
+        })
+        .where(eq(itemInstances.id, placement.targetItemId));
+      await tx.delete(itemInstances).where(eq(itemInstances.id, item.id));
+      return;
+    }
+    await tx
+      .update(itemInstances)
+      .set({
+        characterId,
+        container: 'inventory',
+        slotIndex: placement.slotIndex,
+        version: sql`${itemInstances.version} + 1`,
+        updatedAt: now,
+      })
+      .where(eq(itemInstances.id, item.id));
+  }
+
+  /**
    * Accepts one quest at its giver. The Room validates NPC proximity; this
    * transaction re-checks the level and prerequisite chain so a forged command
    * cannot skip the story (ADR-034).
@@ -2658,10 +3153,11 @@ export class AssetService {
       attack: stats.attack,
       defense: stats.defense,
       capacity: INVENTORY_CAPACITY,
-      items: inventory.map((entry) => itemView(entry, this.content.items, enhancementRule)),
+      items: inventory.map((entry) => toItemView(entry, this.content.items, enhancementRule)),
       equipment: {
-        weapon: weapon === undefined ? null : itemView(weapon, this.content.items, enhancementRule),
-        armor: armor === undefined ? null : itemView(armor, this.content.items, enhancementRule),
+        weapon:
+          weapon === undefined ? null : toItemView(weapon, this.content.items, enhancementRule),
+        armor: armor === undefined ? null : toItemView(armor, this.content.items, enhancementRule),
       },
       ...(enhancementRule === undefined
         ? {}

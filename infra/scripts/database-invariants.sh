@@ -57,6 +57,12 @@ check_zero dup_inv_slot "select count(*) from (select character_id, slot_index f
 check_zero ground_without_drop "select count(*) from item_instances i left join world_drops d on d.item_instance_id=i.id where i.container='ground' and d.id is null"
 check_zero claimed_but_ground "select count(*) from world_drops d join item_instances i on i.id=d.item_instance_id where d.claimed_at is not null and i.container='ground'"
 check_zero stale_expired_open_ground "select count(*) from world_drops d join item_instances i on i.id=d.item_instance_id where d.claimed_at is null and d.expires_at < now() - interval '2 minutes' and i.container='ground'"
+check_zero auction_item_without_listing \
+  "select count(*) from item_instances i left join auction_listings l on l.item_instance_id=i.id and l.status in ('active','expired') and l.claimed_at is null where i.container='auction' and l.id is null"
+check_zero active_listing_without_auction_item \
+  "select count(*) from auction_listings l left join item_instances i on i.id=l.item_instance_id where l.status='active' and (i.id is null or i.container<>'auction' or i.character_id<>l.seller_character_id)"
+check_zero sold_listing_with_auction_item \
+  "select count(*) from auction_listings l join item_instances i on i.id=l.item_instance_id where l.status='sold' and i.container='auction'"
 
 if [[ "$failures" -ne 0 ]]; then
   echo "invariant failures: $failures (see $OUT)" >&2
