@@ -15,7 +15,7 @@ import { auctionListings } from './auction';
 import { characters } from './characters';
 import { itemInstances } from './items';
 
-export const MAIL_SENDER_KINDS = ['system', 'auction'] as const;
+export const MAIL_SENDER_KINDS = ['system', 'auction', 'player'] as const;
 export type MailSenderKind = (typeof MAIL_SENDER_KINDS)[number];
 
 /**
@@ -35,6 +35,13 @@ export const mailMessages = pgTable(
       .references(() => characters.id, { onDelete: 'cascade' }),
     sender: text('sender', { enum: MAIL_SENDER_KINDS }).notNull().default('system'),
     senderName: text('sender_name').notNull(),
+    /**
+     * Set for player letters only; the display name above is the snapshot, so
+     * deleting the sender's character leaves the letter readable (ADR-063).
+     */
+    senderCharacterId: uuid('sender_character_id').references(() => characters.id, {
+      onDelete: 'set null',
+    }),
     subject: text('subject').notNull(),
     body: text('body').notNull(),
     gold: integer('gold').notNull().default(0),
@@ -62,7 +69,10 @@ export const mailMessages = pgTable(
       table.createdAt,
     ),
     check('mail_messages_gold_check', sql`${table.gold} >= 0 AND ${table.gold} <= 1000000`),
-    check('mail_messages_sender_check', sql`${table.sender} IN ('system', 'auction')`),
+    check('mail_messages_sender_check', sql`${table.sender} IN ('system', 'auction', 'player')`),
+    index('mail_messages_sender_character_idx')
+      .on(table.senderCharacterId)
+      .where(sql`${table.senderCharacterId} IS NOT NULL`),
   ],
 );
 

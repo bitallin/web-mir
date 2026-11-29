@@ -29,6 +29,7 @@ import {
   mailDeleteCommandSchema,
   mailListCommandSchema,
   mailReadCommandSchema,
+  mailSendCommandSchema,
   mailSnapshotSchema,
   MAIL_DEFAULT_RANGE_TILES,
   characterClassSchema,
@@ -795,6 +796,9 @@ export class WorldMapRoom extends Room<{ state: WorldStateInstance }> {
     });
     this.onMessage<unknown>(CLIENT_MESSAGES.mailDelete, (client, message) => {
       this.handleMailDelete(client, message);
+    });
+    this.onMessage<unknown>(CLIENT_MESSAGES.mailSend, (client, message) => {
+      this.handleMailSend(client, message);
     });
     this.onMessage<unknown>(CLIENT_MESSAGES.questAccept, (client, message) => {
       this.handleQuestAccept(client, message);
@@ -3739,10 +3743,16 @@ export class WorldMapRoom extends Room<{ state: WorldStateInstance }> {
     this.broadcast(SERVER_MESSAGES.systemNotice, systemNoticeSchema.parse(notice));
   }
 
-  private sendSystemNotice(client: Client, kind: SystemNotice['kind'], message: string): void {
+  private sendSystemNotice(
+    client: Client,
+    kind: SystemNotice['kind'],
+    message: string,
+    options: { toast?: boolean } = {},
+  ): void {
     const notice: SystemNotice = {
       kind,
       message: message.slice(0, 200),
+      ...(options.toast === true ? { toast: true } : {}),
       serverTime: Date.now(),
     };
     client.send(SERVER_MESSAGES.systemNotice, systemNoticeSchema.parse(notice));
@@ -5305,6 +5315,62 @@ export class WorldMapRoom extends Room<{ state: WorldStateInstance }> {
     });
   }
 
+  /**
+   * Player letters are asset commands: gold and whole stacks move inside one
+   * transaction, then the recipient's room gets a private notice if it is
+   * online. The recipient may be anywhere or offline (ADR-063).
+   */
+  private handleMailSend(client: Client, raw: unknown): void {
+    const parsed = mailSendCommandSchema.safeParse(raw);
+    if (!parsed.success) {
+      this.sendRejection(client, extractCommandMeta(raw), 'INVALID_PAYLOAD');
+      return;
+    }
+    const command = parsed.data;
+    void this.runAssetCommand(
+      client,
+      command,
+      'mail_send',
+      (session) => {
+        const alive = this.requireAlive(session);
+        return alive ?? this.validateMailbox(session, command.npcId);
+      },
+      (session) =>
+        this.assets.sendMail({
+          characterId: session.playerId,
+          realmId: session.realmId,
+          commandId: command.commandId,
+          recipientName: command.recipientName,
+          ...(command.subject === undefined ? {} : { subject: command.subject }),
+          ...(command.body === undefined ? {} : { body: command.body }),
+          gold: command.gold,
+          itemIds: command.itemIds,
+        }),
+      (session, outcome) => {
+        if (outcome.deduplicated || outcome.recipientId === null) {
+          return;
+        }
+        const parts = outcome.items.map((item) => `${item.name} ×${String(item.quantity)}`);
+        if (outcome.gold > 0) {
+          parts.push(`${String(outcome.gold)} 金币`);
+        }
+        this.sendSystemNotice(
+          session.client,
+          'info',
+          `已寄给 ${outcome.recipientName ?? ''}：${parts.join('、')}`,
+        );
+        this.directory.deliver(outcome.recipientId, {
+          kind: 'notice',
+          notice: {
+            kind: 'info',
+            message: `你收到一封新邮件（来自 ${session.displayName}）`,
+            toast: true,
+          },
+        });
+      },
+    );
+  }
+
   private validateMailbox(session: SessionRecord, npcId: string): CommandRejectionCode | null {
     const player = this.combat.getPlayer(session.playerId);
     if (player === undefined) {
@@ -6723,7 +6789,12 @@ export class WorldMapRoom extends Room<{ state: WorldStateInstance }> {
         );
         break;
       case 'notice':
-        this.sendSystemNotice(session.client, delivery.notice.kind, delivery.notice.message);
+        this.sendSystemNotice(
+          session.client,
+          delivery.notice.kind,
+          delivery.notice.message,
+          delivery.notice.toast === true ? { toast: true } : {},
+        );
         break;
       case 'assets':
         session.assetSnapshot = delivery.snapshot;

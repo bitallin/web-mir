@@ -39,6 +39,7 @@ export const CLIENT_MESSAGES = {
   mailRead: 'mail.read',
   mailClaim: 'mail.claim',
   mailDelete: 'mail.delete',
+  mailSend: 'mail.send',
   questAccept: 'quest.accept',
   questClaim: 'quest.claim',
   questNavigate: 'quest.navigate',
@@ -353,6 +354,11 @@ export const COMMAND_REJECTION_CODES = [
   'MAIL_UNAVAILABLE',
   'MAIL_NOT_FOUND',
   'MAIL_NOT_CLAIMED',
+  'MAIL_RECIPIENT_NOT_FOUND',
+  'MAIL_RECIPIENT_SELF',
+  'MAIL_RECIPIENT_FULL',
+  'MAIL_ITEM_UNAVAILABLE',
+  'MAIL_EMPTY',
   'INVALID_QUANTITY',
   'QUEST_UNAVAILABLE',
   'QUEST_NOT_ACTIVE',
@@ -457,6 +463,11 @@ export const COMMAND_REJECTION_MESSAGES: Record<CommandRejectionCode, string> = 
   MAIL_UNAVAILABLE: '附近没有邮箱，请到主城邮箱旁领取',
   MAIL_NOT_FOUND: '邮件不存在或已删除',
   MAIL_NOT_CLAIMED: '请先领取附件和金币，再删除邮件',
+  MAIL_RECIPIENT_NOT_FOUND: '找不到该角色',
+  MAIL_RECIPIENT_SELF: '不能给自己寄信',
+  MAIL_RECIPIENT_FULL: '对方邮箱已满，请稍后再寄',
+  MAIL_ITEM_UNAVAILABLE: '该物品不在背包中，或不可寄送',
+  MAIL_EMPTY: '请放入物品或金币后再寄出',
   INVALID_QUANTITY: '数量不合法',
   QUEST_UNAVAILABLE: '任务当前不可接取',
   QUEST_NOT_ACTIVE: '任务尚未接取',
@@ -548,6 +559,8 @@ export const systemNoticeSchema = z
   .object({
     kind: z.enum(['info', 'warning', 'error']),
     message: z.string().min(1).max(200),
+    /** Info notices normally go to the log only; mail arrival asks for a toast. */
+    toast: z.boolean().optional(),
     serverTime: z.number().nonnegative(),
   })
   .strict();

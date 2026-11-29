@@ -212,6 +212,7 @@ export function GameScreen({ character, onExit }: GameScreenProps) {
     readMail,
     claimMail,
     deleteMail,
+    sendPlayerMail,
     acceptQuest,
     acceptQuestAndHunt,
     claimQuest,
@@ -2420,6 +2421,8 @@ export function GameScreen({ character, onExit }: GameScreenProps) {
         <MailPanel
           npcName={nearbyMailbox.name}
           snapshot={state.mail}
+          gold={gold}
+          items={items}
           onClose={() => {
             setMailOpen(false);
           }}
@@ -2432,6 +2435,7 @@ export function GameScreen({ character, onExit }: GameScreenProps) {
           onDelete={(mailId) => {
             deleteMail(nearbyMailbox.id, mailId);
           }}
+          onSend={(fields) => sendPlayerMail(nearbyMailbox.id, fields)}
         />
       ) : null}
 

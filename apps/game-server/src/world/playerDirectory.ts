@@ -43,7 +43,10 @@ export type PlayerDelivery =
   | { kind: 'guild.invite'; invite: GuildInviteView }
   | { kind: 'guild.refresh' }
   | { kind: 'guild.presence'; presence: GuildPresence }
-  | { kind: 'notice'; notice: { kind: 'info' | 'warning' | 'error'; message: string } }
+  | {
+      kind: 'notice';
+      notice: { kind: 'info' | 'warning' | 'error'; message: string; toast?: boolean };
+    }
   | { kind: 'assets'; snapshot: InventorySnapshot }
   | { kind: 'auction.refresh' };
 

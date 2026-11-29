@@ -568,7 +568,31 @@ export class WorldClient {
     return this.sendMailCommand(CLIENT_MESSAGES.mailDelete, { npcId, mailId });
   }
 
-  private sendMailCommand(type: string, fields: { npcId: string; mailId?: string }): boolean {
+  sendMailSend(
+    npcId: string,
+    fields: {
+      recipientName: string;
+      subject?: string;
+      body?: string;
+      gold: number;
+      itemIds: string[];
+    },
+  ): boolean {
+    return this.sendMailCommand(CLIENT_MESSAGES.mailSend, { npcId, ...fields });
+  }
+
+  private sendMailCommand(
+    type: string,
+    fields: {
+      npcId: string;
+      mailId?: string;
+      recipientName?: string;
+      subject?: string;
+      body?: string;
+      gold?: number;
+      itemIds?: string[];
+    },
+  ): boolean {
     const room = this.room;
     if (room === null || this.stopped || this.transferring) {
       return false;

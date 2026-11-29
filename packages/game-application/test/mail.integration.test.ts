@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 
-import { INVENTORY_CAPACITY } from '@web-legend/contracts';
+import { INVENTORY_CAPACITY, MAIL_MAX_MESSAGES } from '@web-legend/contracts';
 import { DEFAULT_CONTENT_BUNDLE, STARTER_KIT, combatStatsFor } from '@web-legend/game-domain';
 import {
   auctionListings,
@@ -351,5 +351,204 @@ describe.runIf(databaseUrl !== undefined)('mailbox with PostgreSQL', () => {
     const { mailId } = await insertMail(db, character.id, { subject: '仅通知' });
     const after = await mail.delete(character.id, mailId);
     expect(after.messages).toHaveLength(0);
+  });
+
+  it('mails items and gold to an offline character, who claims them once', async () => {
+    const sender = await createCharacter(db, 'warrior', { gold: 100 });
+    const recipient = await createCharacter(db, 'mage');
+    const [realm] = await db.select().from(realms).where(eq(realms.code, REALM_CODE)).limit(1);
+    if (realm === undefined) {
+      throw new Error('test realm is missing');
+    }
+    const stack = await inventoryStack(db, sender.id, 'small_hp_potion');
+    const receivedPotion = await inventoryStack(db, recipient.id, 'small_hp_potion');
+
+    const sent = await assets.sendMail({
+      characterId: sender.id,
+      realmId: realm.id,
+      commandId: command(),
+      recipientName: `  ${recipient.name}  `,
+      subject: '补给',
+      body: '',
+      gold: 25,
+      itemIds: [stack.id],
+    });
+    expect(sent.deduplicated).toBe(false);
+    expect(sent.recipientId).toBe(recipient.id);
+    expect(sent.recipientName).toBe(recipient.name);
+    expect(sent.gold).toBe(25);
+    expect(sent.items).toEqual([
+      { templateId: 'small_hp_potion', name: '金创药', quantity: stack.quantity },
+    ]);
+    expect(await balance(db, sender.id)).toBe(75);
+    expect(sent.snapshot.items.some((item) => item.templateId === 'small_hp_potion')).toBe(false);
+
+    const [moved] = await db.select().from(itemInstances).where(eq(itemInstances.id, stack.id));
+    expect(moved).toMatchObject({
+      characterId: recipient.id,
+      container: 'mail',
+      slotIndex: null,
+    });
+    const [message] = await db
+      .select()
+      .from(mailMessages)
+      .where(eq(mailMessages.id, sent.mailId ?? ''));
+    expect(message).toMatchObject({
+      recipientCharacterId: recipient.id,
+      sender: 'player',
+      senderCharacterId: sender.id,
+      senderName: sender.name,
+      subject: '补给',
+      body: '',
+      gold: 25,
+    });
+    const sentLedger = await db
+      .select()
+      .from(currencyLedger)
+      .where(
+        and(eq(currencyLedger.characterId, sender.id), eq(currencyLedger.reason, 'mail_send')),
+      );
+    expect(sentLedger).toHaveLength(1);
+    expect(sentLedger[0]).toMatchObject({
+      delta: -25,
+      balanceAfter: 75,
+      referenceId: sent.mailId,
+    });
+
+    const inbox = await mail.list(recipient.id);
+    expect(inbox.unreadCount).toBe(1);
+    expect(inbox.messages[0]).toMatchObject({
+      sender: 'player',
+      senderName: sender.name,
+      subject: '补给',
+      gold: 25,
+    });
+    expect(inbox.messages[0]?.attachments[0]?.item.templateId).toBe('small_hp_potion');
+
+    const claimed = await assets.claimMail({
+      characterId: recipient.id,
+      commandId: command(),
+      mailId: sent.mailId ?? '',
+    });
+    expect(claimed.gold).toBe(25);
+    expect(await balance(db, recipient.id)).toBe(25);
+    expect(claimed.snapshot.items).toContainEqual(
+      expect.objectContaining({
+        templateId: 'small_hp_potion',
+        quantity: receivedPotion.quantity + stack.quantity,
+      }),
+    );
+    const claimLedger = await db
+      .select()
+      .from(currencyLedger)
+      .where(
+        and(eq(currencyLedger.characterId, recipient.id), eq(currencyLedger.reason, 'mail_claim')),
+      );
+    expect(claimLedger).toHaveLength(1);
+    expect(claimLedger[0]).toMatchObject({ delta: 25, balanceAfter: 25 });
+
+    const replay = await assets.claimMail({
+      characterId: recipient.id,
+      commandId: command(),
+      mailId: sent.mailId ?? '',
+    });
+    expect(replay.deduplicated).toBe(true);
+    expect(await balance(db, recipient.id)).toBe(25);
+  });
+
+  it('applies one send command once even when the client retries', async () => {
+    const sender = await createCharacter(db, 'warrior', { gold: 40 });
+    const recipient = await createCharacter(db, 'taoist');
+    const [realm] = await db.select().from(realms).where(eq(realms.code, REALM_CODE)).limit(1);
+    if (realm === undefined) {
+      throw new Error('test realm is missing');
+    }
+    const commandId = command();
+    const input = {
+      characterId: sender.id,
+      realmId: realm.id,
+      commandId,
+      recipientName: recipient.name,
+      subject: '路费',
+      gold: 15,
+      itemIds: [] as string[],
+    };
+    const first = await assets.sendMail(input);
+    const replay = await assets.sendMail(input);
+
+    expect(first.deduplicated).toBe(false);
+    expect(replay.deduplicated).toBe(true);
+    expect(replay.mailId).toBeNull();
+    expect(await balance(db, sender.id)).toBe(25);
+    const messages = await db
+      .select()
+      .from(mailMessages)
+      .where(eq(mailMessages.recipientCharacterId, recipient.id));
+    expect(messages).toHaveLength(1);
+    const ledger = await db
+      .select()
+      .from(currencyLedger)
+      .where(eq(currencyLedger.characterId, sender.id));
+    expect(ledger.filter((row) => row.reason === 'mail_send')).toHaveLength(1);
+  });
+
+  it('refuses empty, self, unknown, untradeable, overdrawn and full-mailbox sends', async () => {
+    const sender = await createCharacter(db, 'warrior', { gold: 10 });
+    const [realm] = await db.select().from(realms).where(eq(realms.code, REALM_CODE)).limit(1);
+    if (realm === undefined) {
+      throw new Error('test realm is missing');
+    }
+    const base = {
+      characterId: sender.id,
+      realmId: realm.id,
+      commandId: command(),
+      recipientName: 'Nobody',
+      gold: 0,
+      itemIds: [] as string[],
+    };
+
+    await expect(assets.sendMail(base)).rejects.toMatchObject({
+      code: 'MAIL_EMPTY',
+    } satisfies Partial<AssetError>);
+    await expect(
+      assets.sendMail({ ...base, recipientName: sender.name, gold: 1 }),
+    ).rejects.toMatchObject({ code: 'MAIL_RECIPIENT_SELF' } satisfies Partial<AssetError>);
+    await expect(
+      assets.sendMail({ ...base, recipientName: 'Nobody', gold: 1 }),
+    ).rejects.toMatchObject({
+      code: 'MAIL_RECIPIENT_NOT_FOUND',
+    } satisfies Partial<AssetError>);
+
+    const sword = await inventoryStack(db, sender.id, 'warrior_sword');
+    const recipient = await createCharacter(db, 'mage');
+    await expect(
+      assets.sendMail({
+        ...base,
+        recipientName: recipient.name,
+        itemIds: [sword.id],
+      }),
+    ).rejects.toMatchObject({ code: 'MAIL_ITEM_UNAVAILABLE' } satisfies Partial<AssetError>);
+
+    await expect(
+      assets.sendMail({ ...base, recipientName: recipient.name, gold: 11 }),
+    ).rejects.toMatchObject({ code: 'INSUFFICIENT_GOLD' } satisfies Partial<AssetError>);
+    expect(await balance(db, sender.id)).toBe(10);
+    const [swordAfter] = await db
+      .select()
+      .from(itemInstances)
+      .where(eq(itemInstances.id, sword.id));
+    expect(swordAfter?.container).toBe('inventory');
+    const noMail = await db
+      .select()
+      .from(mailMessages)
+      .where(eq(mailMessages.recipientCharacterId, recipient.id));
+    expect(noMail).toHaveLength(0);
+
+    for (let index = 0; index < MAIL_MAX_MESSAGES; index += 1) {
+      await insertMail(db, recipient.id, { subject: `旧邮件 ${String(index)}` });
+    }
+    await expect(
+      assets.sendMail({ ...base, recipientName: recipient.name, gold: 1 }),
+    ).rejects.toMatchObject({ code: 'MAIL_RECIPIENT_FULL' } satisfies Partial<AssetError>);
   });
 });

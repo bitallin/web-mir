@@ -155,6 +155,13 @@
       "when": 1795966813684,
       "tag": "0021_flowery_the_professor",
       "breakpoints": true
+    },
+    {
+      "idx": 22,
+      "version": "7",
+      "when": 1795971513075,
+      "tag": "0022_aberrant_hairball",
+      "breakpoints": true
     }
   ]
 }

@@ -74,6 +74,7 @@ export type {
   QuestCommandInput,
   ReachQuestOutcome,
   SellInput,
+  SendMailOutcome,
   ShopBuyOutcome,
   ShopSellOutcome,
   TradeSettlementInput,

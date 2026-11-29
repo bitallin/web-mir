@@ -188,6 +188,7 @@ export const assetCommandKindSchema = z.enum([
   'auction_cancel',
   'auction_claim',
   'mail_claim',
+  'mail_send',
 ]);
 
 export type AssetCommandKind = z.infer<typeof assetCommandKindSchema>;

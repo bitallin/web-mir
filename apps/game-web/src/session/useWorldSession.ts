@@ -1086,7 +1086,7 @@ class WorldSession {
             ...previous,
             systemMessages: [...previous.systemMessages, entry].slice(-MAX_SYSTEM_MESSAGES),
           }));
-          if (notice.kind !== 'info') {
+          if (notice.kind !== 'info' || notice.toast === true) {
             this.pushNotice(notice.kind, notice.message);
           }
         },
@@ -1997,6 +1997,21 @@ class WorldSession {
     return sent;
   }
 
+  sendPlayerMail(
+    npcId: string,
+    fields: {
+      recipientName: string;
+      subject?: string;
+      body?: string;
+      gold: number;
+      itemIds: string[];
+    },
+  ): boolean {
+    const sent = this.client?.sendMailSend(npcId, fields) ?? false;
+    this.trackMailCommand(sent);
+    return sent;
+  }
+
   private trackMailCommand(sent: boolean): void {
     if (sent) {
       this.commandCount += 1;
@@ -2408,6 +2423,16 @@ export type WorldSessionControls = {
   readMail: (npcId: string, mailId: string) => boolean;
   claimMail: (npcId: string, mailId: string) => boolean;
   deleteMail: (npcId: string, mailId: string) => boolean;
+  sendPlayerMail: (
+    npcId: string,
+    fields: {
+      recipientName: string;
+      subject?: string;
+      body?: string;
+      gold: number;
+      itemIds: string[];
+    },
+  ) => boolean;
   acceptQuest: (questId: string) => boolean;
   acceptQuestAndHunt: (questId: string) => boolean;
   claimQuest: (questId: string) => boolean;
@@ -2572,6 +2597,19 @@ export function useWorldSession(
     (npcId: string, mailId: string) => sessionRef.current?.deleteMail(npcId, mailId) ?? false,
     [],
   );
+  const sendPlayerMail = useCallback(
+    (
+      npcId: string,
+      fields: {
+        recipientName: string;
+        subject?: string;
+        body?: string;
+        gold: number;
+        itemIds: string[];
+      },
+    ) => sessionRef.current?.sendPlayerMail(npcId, fields) ?? false,
+    [],
+  );
   const acceptQuest = useCallback(
     (questId: string) => sessionRef.current?.acceptQuest(questId) ?? false,
     [],
@@ -2730,6 +2768,7 @@ export function useWorldSession(
     readMail,
     claimMail,
     deleteMail,
+    sendPlayerMail,
     acceptQuest,
     acceptQuestAndHunt,
     claimQuest,

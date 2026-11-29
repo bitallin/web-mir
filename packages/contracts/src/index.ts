@@ -514,6 +514,7 @@ export {
   MAIL_DEFAULT_RANGE_TILES,
   MAIL_MAX_ATTACHMENTS,
   MAIL_MAX_GOLD,
+  MAIL_MAX_MESSAGES,
   MAIL_PAGE_LIMIT,
   MAIL_SENDERS,
   MAIL_SUBJECT_MAX_LENGTH,
@@ -524,6 +525,7 @@ export {
   mailMessageViewSchema,
   mailReadCommandSchema,
   mailSenderSchema,
+  mailSendCommandSchema,
   mailSnapshotSchema,
 } from './mail';
 export type {
@@ -533,6 +535,7 @@ export type {
   MailListCommand,
   MailMessageView,
   MailReadCommand,
+  MailSendCommand,
   MailSender,
   MailSnapshot,
 } from './mail';

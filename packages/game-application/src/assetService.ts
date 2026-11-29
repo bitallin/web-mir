@@ -6,9 +6,13 @@ import {
   INVENTORY_CAPACITY,
   LOOT_EXPIRY_MS,
   LOOT_OWNER_WINDOW_MS,
+  MAIL_MAX_ATTACHMENTS,
+  MAIL_MAX_GOLD,
+  MAIL_MAX_MESSAGES,
   TRADE_MAX_GOLD,
   auctionListingFee,
   auctionTax,
+  normalizeCharacterName,
   TRADE_MAX_ITEM_STACKS,
   type AssetCommandKind,
   type ContentBundle,
@@ -365,6 +369,16 @@ export type AuctionReturnOutcome = AssetCommandOutcome & {
 
 export type ClaimMailOutcome = AssetCommandOutcome & {
   mailId: string;
+  gold: number;
+  items: { templateId: string; name: string; quantity: number }[];
+};
+
+/** A player letter sent to another character, online or offline (ADR-063). */
+export type SendMailOutcome = AssetCommandOutcome & {
+  /** Null on an idempotent replay: the original send already committed. */
+  mailId: string | null;
+  recipientId: string | null;
+  recipientName: string | null;
   gold: number;
   items: { templateId: string; name: string; quantity: number }[];
 };
@@ -2773,6 +2787,203 @@ export class AssetService {
         deduplicated: false,
         mailId: mail.id,
         gold,
+        items: items.map((item) => ({
+          templateId: item.templateId,
+          name: this.content.items[item.templateId]?.name ?? item.templateId,
+          quantity: item.quantity,
+        })),
+      };
+    });
+  }
+
+  /**
+   * Sends a player letter with gold and/or whole inventory stacks (ADR-063).
+   * The letter, wallet debit, ledger row, item moves and attachments commit
+   * together; the recipient claims through `claimMail` on their next visit.
+   * The recipient row is intentionally not locked: two players mailing each
+   * other would otherwise be able to form a lock-order cycle. The mailbox cap
+   * is therefore advisory under concurrent sends, not an asset invariant.
+   */
+  async sendMail(input: {
+    characterId: string;
+    realmId: string;
+    commandId: string;
+    recipientName: string;
+    subject?: string;
+    body?: string;
+    gold: number;
+    itemIds: readonly string[];
+  }): Promise<SendMailOutcome> {
+    const now = this.now();
+    return this.db.transaction(async (tx) => {
+      const [sender] = await tx
+        .select()
+        .from(characters)
+        .where(eq(characters.id, input.characterId))
+        .for('update');
+      if (sender === undefined) {
+        throw new AssetError('INVALID_SESSION');
+      }
+      const claimed = await this.claimCommand(tx, input.characterId, 'mail_send', input.commandId);
+      if (!claimed) {
+        const current = await this.loadAssetsWithin(tx, input.characterId);
+        return {
+          snapshot: current.snapshot,
+          stats: current.stats,
+          deduplicated: true,
+          mailId: null,
+          recipientId: null,
+          recipientName: null,
+          gold: 0,
+          items: [],
+        };
+      }
+
+      const itemIds = input.itemIds;
+      if (
+        itemIds.length > MAIL_MAX_ATTACHMENTS ||
+        new Set(itemIds).size !== itemIds.length ||
+        !Number.isInteger(input.gold) ||
+        input.gold < 0 ||
+        input.gold > MAIL_MAX_GOLD
+      ) {
+        throw new AssetError('INVALID_QUANTITY');
+      }
+      if (input.gold === 0 && itemIds.length === 0) {
+        throw new AssetError('MAIL_EMPTY');
+      }
+
+      const normalized = normalizeCharacterName(input.recipientName);
+      const [recipient] = await tx
+        .select()
+        .from(characters)
+        .where(
+          and(eq(characters.realmId, input.realmId), eq(characters.nameNormalized, normalized)),
+        )
+        .limit(1);
+      if (recipient === undefined) {
+        throw new AssetError('MAIL_RECIPIENT_NOT_FOUND');
+      }
+      if (recipient.id === input.characterId) {
+        throw new AssetError('MAIL_RECIPIENT_SELF');
+      }
+
+      const [mailbox] = await tx
+        .select({ value: count() })
+        .from(mailMessages)
+        .where(
+          and(eq(mailMessages.recipientCharacterId, recipient.id), isNull(mailMessages.deletedAt)),
+        );
+      if ((mailbox?.value ?? 0) >= MAIL_MAX_MESSAGES) {
+        throw new AssetError('MAIL_RECIPIENT_FULL');
+      }
+
+      const rows =
+        itemIds.length === 0
+          ? []
+          : await tx
+              .select()
+              .from(itemInstances)
+              .where(
+                and(
+                  inArray(itemInstances.id, [...itemIds]),
+                  eq(itemInstances.characterId, input.characterId),
+                  eq(itemInstances.container, 'inventory'),
+                ),
+              )
+              .for('update');
+      const byId = new Map(rows.map((row) => [row.id, row]));
+      const items = itemIds.map((itemId) => {
+        const item = byId.get(itemId);
+        if (item === undefined) {
+          throw new AssetError('MAIL_ITEM_UNAVAILABLE');
+        }
+        const definition = this.content.items[item.templateId];
+        if (definition === undefined || !isTradeableItem(definition)) {
+          throw new AssetError('MAIL_ITEM_UNAVAILABLE');
+        }
+        return item;
+      });
+
+      const subject = input.subject?.trim() ?? '';
+      const body = input.body?.trim() ?? '';
+      const [mail] = await tx
+        .insert(mailMessages)
+        .values({
+          recipientCharacterId: recipient.id,
+          sender: 'player',
+          senderName: sender.name,
+          senderCharacterId: sender.id,
+          subject: subject.length > 0 ? subject : '无标题',
+          body,
+          gold: input.gold,
+          createdAt: now,
+          updatedAt: now,
+        })
+        .returning({ id: mailMessages.id });
+      if (mail === undefined) {
+        throw new AssetError('SERVICE_UNAVAILABLE');
+      }
+
+      if (items.length > 0) {
+        await tx
+          .update(itemInstances)
+          .set({
+            characterId: recipient.id,
+            container: 'mail',
+            slotIndex: null,
+            version: sql`${itemInstances.version} + 1`,
+            updatedAt: now,
+          })
+          .where(
+            inArray(
+              itemInstances.id,
+              items.map((item) => item.id),
+            ),
+          );
+        await tx.insert(mailAttachments).values(
+          items.map((item, position) => ({
+            mailMessageId: mail.id,
+            itemInstanceId: item.id,
+            position,
+          })),
+        );
+      }
+
+      if (input.gold > 0) {
+        const [wallet] = await tx
+          .update(wallets)
+          .set({
+            balance: sql`${wallets.balance} - ${input.gold}`,
+            version: sql`${wallets.version} + 1`,
+            updatedAt: now,
+          })
+          .where(and(eq(wallets.characterId, input.characterId), gte(wallets.balance, input.gold)))
+          .returning({ balance: wallets.balance });
+        if (wallet === undefined) {
+          throw new AssetError('INSUFFICIENT_GOLD');
+        }
+        await tx.insert(currencyLedger).values({
+          characterId: input.characterId,
+          currencyType: 'gold',
+          delta: -input.gold,
+          balanceAfter: wallet.balance,
+          reason: 'mail_send',
+          referenceId: mail.id,
+          idempotencyKey: `mail_send:${input.characterId}:${input.commandId}:gold`,
+          createdAt: now,
+        });
+      }
+
+      const loaded = await this.loadAssetsWithin(tx, input.characterId);
+      return {
+        snapshot: loaded.snapshot,
+        stats: loaded.stats,
+        deduplicated: false,
+        mailId: mail.id,
+        recipientId: recipient.id,
+        recipientName: recipient.name,
+        gold: input.gold,
         items: items.map((item) => ({
           templateId: item.templateId,
           name: this.content.items[item.templateId]?.name ?? item.templateId,
