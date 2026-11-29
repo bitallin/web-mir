@@ -61,5 +61,6 @@
 | [ADR-054](ADR-054-gear-enhancement-levels-and-costs.md)                        | 装备强化的实例等级、确定性升级与成本     | Accepted              |
 | [ADR-055](ADR-055-server-owned-auto-combat-skill-rotation.md)                  | 自动战斗中的服务端技能循环               | Accepted              |
 | [ADR-056](ADR-056-server-owned-auto-potion.md)                                 | 自动战斗中的服务端喝药与资源保护         | Accepted              |
+| [ADR-057](ADR-057-dungeon-seats-and-reconnect-routing.md)                      | 副本座位预留与断线回填路由               | Accepted              |
 
 模板：[ADR-000-template.md](ADR-000-template.md)

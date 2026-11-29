@@ -5686,3 +5686,94 @@ pnpm verify:invariants docs/phase-reports/alpha-03/auto-potion/database-invarian
 
 - `4525d35` `feat(alpha-03): let auto combat drink owned potions`；文档随本条
   记录提交。
+
+## 2026-11-29 Alpha 0.3 S9-A：副本断线回填
+
+### 目标
+
+Alpha 0.3 的验收项“断线可重连回副本”一直未成立：实例内位置不写 checkpoint，
+掉线超过 Colyseus 15 秒宽限的成员被当作最终离开，回到入口并离开队伍，无法
+回到仍在进行的实例。本轮用“座位预留 + 登录回填”让宽限后的重新登录回到原
+实例、原位置与原队伍，且不重复扣每日次数。
+
+### 实际改动
+
+1. **实例注册表**：`DungeonService` 新增 `DungeonSeat`（实例、room、队伍、
+   地图、显示名、坐标、朝向、HP/MP、过期时刻）与 `characterId -> seat` 表；
+   `reserveSeat`/`seatForCharacter`/`seatForRoom`/`seatsOf(includeExpired)`/
+   `releaseSeat`；座位 TTL `DUNGEON_SEAT_TTL_MS = 120_000`，测试可用
+   `world.dungeonSeatTtlMs` 覆盖；实例 `release` 同时清理该实例座位。
+2. **离开路径**：仅重连宽限到期后的非自愿离开创建座位（`onLeave` →
+   `removeSession(..., { reserveDungeonSeat: true })`）；座位在拆除模拟实体前
+   写入最后权威位置与 vitals。有座位的成员保留队伍身份，在线目录
+   `markOffline`，名单显示“断线”，并通知队友保留位置；主动离开/踢出/过图/
+   实例销毁不创建座位。
+3. **回填路由**：固定世界 Room 的 `onJoin` 在实例仍注册且角色仍在座位队伍时
+   延迟 50ms 发送 `session.transfer { mapId, roomId }`；复用
+   `transferIntoInstance`，不经过 `dungeon.enter`、不扣次数。
+4. **回到实例**：副本 Room `onJoin` 消费本实例座位，按座位坐标/朝向出生，
+   HP/MP 按座位值并收敛到装备后上限（HP ≤ 0 走既有复活规则）；加入成功后通知
+   “已回到副本/重新回到了副本”。
+5. **座位清理**：每秒的 `sweepDungeonParty` 同步清理：队伍变化直接释放；过期
+   座位在成员离线时 `parties.leave` 并广播“未能在时限内返回副本”，成员已在
+   线则只释放座位。空实例在有座位时不销毁，销毁定时器按最后座位过期 +
+   扫描间隔安排；实例销毁清理未认领座位与队伍。
+6. **测试**：`dungeonService.test.ts` 新增 4 条座位单元测试；新增
+   `dungeonReconnect.integration.test.ts`（真实 PostgreSQL + Room，2 条：
+   回到原实例原位置且日限只扣一次；过期后离队且重登留在入口）；新增真实
+   浏览器 `tests/e2e/dungeon-reconnect.spec.ts`（关闭队长浏览器→队友看到
+   “断线”成员→重登自动回到副本原位置）。
+7. **测试隔离修复**：`production.integration.test.ts` 在 `beforeAll` 里自行
+   创建 `classic-01` 区服，不再依赖其它测试文件的执行顺序。
+8. **文档**：ADR-057、切片报告、状态、日志、债务、执行计划与演进记录同步。
+
+### 命令与结果
+
+```bash
+pnpm verify
+pnpm exec playwright test tests/e2e/dungeon-reconnect.spec.ts
+pnpm test:e2e
+LOAD_PLAYERS=50 LOAD_ATTACKERS=10 LOAD_DURATION_MS=120000 \
+  LOAD_OUTPUT=docs/phase-reports/alpha-03/dungeon-reconnect/load-50p2a.json \
+  pnpm load:scenario
+pnpm verify:invariants docs/phase-reports/alpha-03/dungeon-reconnect/database-invariants.txt
+```
+
+- 单元/集成：**782 个测试**通过（新增 6）。
+- 新增浏览器 E2E 通过（31.8s）；全量浏览器 E2E **63/63 通过（7.7 分钟，
+  2 worker）**。
+- `pnpm format:check`、`pnpm lint`、`pnpm typecheck`、`pnpm test`、
+  `pnpm build` 通过。
+- 容量：50 人 × 2 分钟 50/50、接受率 98.8%、206 击杀、0 资产失败；tick
+  p50 1.26ms / p95 **4.04ms** / p99 5.68ms、资产事务 p95 45.4ms。
+- 资产不变量：7/7 为 0。
+- 开发栈 84–87 已重启到本切片代码并加载内容 `2026.11.28.5`；无数据库迁移、
+  无内容发布、协议版本不变。
+
+### 遇到的问题及解决方法
+
+1. **队伍名单隐藏离线成员**：`partyView` 只渲染有 presence 的成员；座位窗口内
+   改为保留 `markOffline` 的 presence 条目，名单显示“断线”；释放/过期时清理。
+2. **过期扫描与在线登录竞态**：成员可能回填失败仍在线；扫描只在
+   `presence.connected !== true` 时离队，在线只释放座位。
+3. **E2E 移动命令被本地丢弃**：收到 `session.transfer` 后客户端仍在加入实例，
+   移动意图被 `transferring` 丢弃；测试以 `connection-status=connected` 作为
+   可移动条件。
+4. **全量测试的既有顺序依赖**：新增文件改变调度后暴露
+   `production.integration.test.ts` 依赖其他文件先建区服；已改为自建。
+
+### 尚未解决
+
+- 座位与实例注册仍是进程内状态，重启/多进程失效（TD-SRV-20 剩余）。
+- 座位 TTL 120 秒与“离线成员保留队长身份”未用真人网络数据校准。
+- 空实例等待座位期间继续运行固定 tick（TD-SRV-22）。
+
+### 下一步计划
+
+1. 用真实浏览器试玩验证 120 秒窗口、队伍“断线”显示与回填体验。
+2. 按反馈继续数值校准（自动战斗/强化经济）或行会/交易迭代。
+3. 远端 CI 首次 verify/e2e 与 5 人试玩仍是 Alpha 0.3 的硬门禁。
+
+### 提交
+
+- 本切片功能与文档随本条记录提交。
