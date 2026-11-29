@@ -6132,3 +6132,98 @@ pnpm verify:invariants docs/phase-reports/alpha-03/auction/database-invariants.t
 - 功能提交：`36b3e5d`
   `feat(alpha-03): open a town auction house with escrowed listings`
 - 文档提交即本提交。
+
+## 2026-11-29 Alpha 0.3 S12-B：世界频道
+
+### 目标
+
+路线图要求聊天覆盖“世界/队伍/公会/私聊”，此前世界频道缺失，主城与野外的
+玩家无法互相喊话。本轮补齐跨地图的全服频道，同时保持地图/队伍/行会/私聊的
+隐私边界与现有过滤、禁言、限频，不引入数据库或内容发布。
+
+### 实际改动
+
+1. **契约**：`CHAT_CHANNELS` 追加 `world`；新增共享常量
+   `WORLD_CHAT_COOLDOWN_MS = 10_000`；`chat.send` 仍省略即地图聊天，
+   `world` 不接受 `targetPlayerId`；未知频道继续被拒绝。
+2. **服务端**：`PlayerDirectory.broadcast` 只向 `connected` 且有 Room 的
+   presence 投递，发送者也在其中，回显与广播同路径；每会话新增
+   `worldChatReadyAt`，冷却中返回 `RATE_LIMITED` + `retryAfterMs`；过滤、
+   禁言、长度与去重沿用既有逻辑，被拦截消息不占冷却。`worldChatCooldownMs`
+   可经 `WorldRoomTuning` 注入，默认使用协议常量。
+3. **客户端**：筛选页签与发视频道新增「世界」，青色频道标签，输入提示
+   “每人每 10 秒一次”；自己的回显到达后发送按钮显示「世界 Ns」并禁用，
+   显示上限钳到 10 秒。
+4. **测试**：契约与目录广播单测；真实 PostgreSQL + Colyseus 集成测试
+   （主城/废墟两个 Room，地图聊天不跨 Room、世界频道双向送达、二次发言
+   被冷却拒绝）；新增双浏览器 `tests/e2e/worldChat.spec.ts`。
+5. **顺带修复**：`classes.spec` 原先 50–200ms 轮询采样 `attack` 片段，在
+   软件渲染与 2 worker 下连续两轮全量失败；角色表现层改为保留最近 64 次
+   片段切换，E2E 断言本回合历史出现 `attack`，不降低断言（EL-064）。
+6. **文档**：切片报告、执行计划、状态、债务、经验与演进记录同步。
+
+### 命令与结果
+
+```bash
+pnpm test
+pnpm typecheck
+pnpm lint
+pnpm format:check
+pnpm build
+PLAYWRIGHT_CHROMIUM_EXECUTABLE=/root/.cache/ms-playwright/chromium-1148/chrome-linux/chrome \
+  PLAYWRIGHT_WORKERS=2 pnpm test:e2e
+LOAD_PLAYERS=50 LOAD_ATTACKERS=10 LOAD_DURATION_MS=120000 \
+  LOAD_OUTPUT=docs/phase-reports/alpha-03/world-chat/load-50p2a.json pnpm load:scenario
+pnpm verify:invariants docs/phase-reports/alpha-03/world-chat/database-invariants.txt
+```
+
+- 单元/集成：107 个文件、**830 个测试**通过（新增 3）。
+- 浏览器 E2E：全量 **65/65 通过（8.3 分钟，2 worker）**；新增
+  `tests/e2e/worldChat.spec.ts`（主城/野外双 Context 互发世界频道）。
+- 格式/lint/类型/构建：全部通过（本容器 Node v24.22.2）。
+- 容量：50 人 × 2 分钟 50/50、接受率 98.9%、194 击杀、0 资产失败；tick
+  p50 1.43ms / p95 **3.56ms** / p99 4.9ms / max 6.37ms；资产事务 p95
+  58.96ms（`world-chat/load-50p2a.json`）。
+- 资产不变量：**12/12 为 0**（`world-chat/database-invariants.txt`）。
+- 开发栈：84–87 于 14:16 重启到本切片代码；内容 `2026.11.29.3` 刷新正常，
+  无迁移。8584 真实 Chromium 世界频道发言成功，回显 `data-channel=world`，
+  发送按钮显示「世界 10s」。
+
+### 遇到的问题及解决方法
+
+1. **设计选择：广播源**。没有新建在线表，而是给 `PlayerDirectory` 增加
+   `broadcast`，以 presence 为“谁现在能被送达”的唯一事实源；过图玩家
+   `connected=false`，自然跳过。区服边界由进程绑定的 `GAME_SERVER_REALM`
+   保证，不会跨区服。
+2. **滥用风险**。通用聊天桶（容量 4、每秒回 2）适合附近聊天，但全服频道
+   需要更严格节流；新增 10 秒独立冷却与 `retryAfterMs`，客户端用服务端回显
+   启动倒计时，被过滤/拒绝的消息不会误锁输入框。
+3. **旧测试把 `world` 写成“未知频道”**。契约测试原先显式断言 `world`
+   非法；新增频道时同步改为接受 `world`、改用 `trade` 验证未知频道
+   （EL-061 同类）。
+4. **E2E 短片段采样抖动**。全量 E2E 连续两轮在 `classes.spec` 失败，单跑
+   通过；改为片段切换历史断言，见 EL-064。
+
+### 尚未解决
+
+- 世界频道为进程内广播，无持久化历史、离线消息与独立审核队列；多进程部署
+  需要 fanout（TD-SRV-23）。
+- 10 秒冷却固定，无等级门槛或喇叭道具（TD-CLI-31）；数值需试玩校准。
+- 每条消息 O(在线人数) 投递；当前 50 人无压力，规模化前再评估。
+- 远端 CI、5 人试玩与 30 天留存仍是 Alpha 0.3 硬门禁。
+
+### 下一步计划
+
+1. 双浏览器试玩世界频道，观察冷却、噪声与组队/首领喊话效果；按数据决定
+   等级门槛、频道开关或内容化冷却。
+2. 继续按试玩反馈在拍卖行深化、组队任务校准、荣誉/强化经济与行会迭代之间
+   选择下一片。
+3. 保持全量测试、隔离 E2E、容量与 12 项资产不变量门禁。
+
+### 提交
+
+- 功能提交：`f81b9e2`
+  `feat(alpha-03): add a realm-wide world chat channel`
+- 测试修复：`4d44c8d`
+  `test(alpha-03): observe short animation clips through history`
+- 文档提交即本提交。
