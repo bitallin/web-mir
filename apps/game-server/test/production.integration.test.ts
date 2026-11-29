@@ -9,6 +9,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import type { GameServerEnv } from '../src/env';
 import { createGameServer, type GameServerRuntime } from '../src/server';
+import { ensureTestRealm } from './worldTestHelpers';
 
 async function reservePort(): Promise<number> {
   return new Promise<number>((resolve, reject) => {
@@ -77,6 +78,10 @@ describe('production game server', () => {
       throw new Error('DATABASE_URL is required for production gate integration tests');
     }
     database = createDatabase(databaseUrl, { max: 2 });
+    // Production mode requires the bound realm at start; the shared one-off
+    // test database does not seed it, so this file must not depend on another
+    // test file winning the race to create it.
+    await ensureTestRealm(database.db);
     const env: GameServerEnv = {
       NODE_ENV: 'production',
       LOG_LEVEL: 'silent',

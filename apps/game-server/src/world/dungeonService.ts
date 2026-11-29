@@ -25,6 +25,30 @@ export type DungeonInstance = DungeonInstanceConfig & {
   createdAt: number;
 };
 
+/** How long a dropped member keeps their seat inside a running instance. */
+export const DUNGEON_SEAT_TTL_MS = 120_000;
+
+/**
+ * A member who lost the socket entirely (past the Colyseus grace window) keeps
+ * their party membership and a reserved seat in the instance for a short while.
+ * The seat carries the last authoritative position and vitals so a fresh login
+ * can be routed straight back instead of respawning at the entrance (ADR-057).
+ */
+export type DungeonSeat = {
+  instanceId: string;
+  roomId: string;
+  partyId: string;
+  mapId: string;
+  characterId: string;
+  displayName: string;
+  tile: TilePoint;
+  position: { x: number; y: number };
+  facing: number;
+  hp: number;
+  mp: number;
+  expiresAt: number;
+};
+
 export type DungeonRoomFactory = (
   instance: DungeonInstanceConfig,
   manifest: MapRuntimeManifest,
@@ -48,13 +72,17 @@ export class DungeonService {
   private readonly byRoom = new Map<string, DungeonInstance>();
   /** Parties whose room is being created; blocks a double click from two tabs. */
   private readonly opening = new Set<string>();
+  /** characterId -> reserved seat inside a still-running instance. */
+  private readonly seats = new Map<string, DungeonSeat>();
   private readonly now: () => number;
+  private readonly seatTtlMs: number;
 
   constructor(
     private readonly createRoom: DungeonRoomFactory,
-    options: { now?: () => number } = {},
+    options: { now?: () => number; seatTtlMs?: number } = {},
   ) {
     this.now = options.now ?? (() => Date.now());
+    this.seatTtlMs = options.seatTtlMs ?? DUNGEON_SEAT_TTL_MS;
   }
 
   instanceForParty(partyId: string): DungeonInstance | undefined {
@@ -63,6 +91,51 @@ export class DungeonService {
 
   instanceForRoom(roomId: string): DungeonInstance | undefined {
     return this.byRoom.get(roomId);
+  }
+
+  /**
+   * Keeps a dropped member attached to the running instance. A newer seat for
+   * the same character replaces the old one, so a half-open session cannot pin
+   * a stale position.
+   */
+  reserveSeat(seat: Omit<DungeonSeat, 'expiresAt'>): DungeonSeat {
+    const record: DungeonSeat = { ...seat, expiresAt: this.now() + this.seatTtlMs };
+    this.seats.set(record.characterId, record);
+    return record;
+  }
+
+  /**
+   * Live seats only: an expired reservation never routes a rejoin. Expired
+   * seats stay in the table until the instance sweeps them, so the room can
+   * still drop the character from the party roster.
+   */
+  seatForCharacter(characterId: string): DungeonSeat | undefined {
+    const seat = this.seats.get(characterId);
+    if (seat === undefined || seat.expiresAt <= this.now()) {
+      return undefined;
+    }
+    return seat;
+  }
+
+  seatForRoom(roomId: string, characterId: string): DungeonSeat | undefined {
+    const seat = this.seatForCharacter(characterId);
+    return seat !== undefined && seat.roomId === roomId ? seat : undefined;
+  }
+
+  seatsOf(roomId: string, options: { includeExpired?: boolean } = {}): DungeonSeat[] {
+    const now = this.now();
+    return [...this.seats.values()].filter(
+      (seat) => seat.roomId === roomId && (options.includeExpired === true || seat.expiresAt > now),
+    );
+  }
+
+  releaseSeat(characterId: string): DungeonSeat | undefined {
+    const seat = this.seats.get(characterId);
+    if (seat === undefined) {
+      return undefined;
+    }
+    this.seats.delete(characterId);
+    return seat;
   }
 
   async open(request: OpenDungeonRequest): Promise<DungeonInstance> {
@@ -99,6 +172,11 @@ export class DungeonService {
 
   /** Called by the room as it disposes; later opens may reuse the party id. */
   release(roomId: string): void {
+    for (const [characterId, seat] of this.seats) {
+      if (seat.roomId === roomId) {
+        this.seats.delete(characterId);
+      }
+    }
     const instance = this.byRoom.get(roomId);
     if (instance === undefined) {
       return;

@@ -102,3 +102,79 @@ describe('dungeon service', () => {
     ).rejects.toThrow('not a dungeon');
   });
 });
+
+describe('dungeon seats', () => {
+  const seat = {
+    instanceId: 'dungeon-a',
+    roomId: 'room-a',
+    partyId: 'party-1',
+    mapId: 'ashen_altar',
+    characterId: 'character-1',
+    displayName: 'Alice',
+    tile: { x: 12, y: 10 },
+    position: { x: 12_500, y: 10_500 },
+    facing: 2,
+    hp: 80,
+    mp: 10,
+  };
+
+  function seatService(seatTtlMs = 1_000): {
+    dungeons: DungeonService;
+    tick: (ms: number) => void;
+  } {
+    let now = 1_000;
+    const dungeons = new DungeonService((config) => Promise.resolve(`room-${config.instanceId}`), {
+      now: () => now,
+      seatTtlMs,
+    });
+    return {
+      dungeons,
+      tick: (ms) => {
+        now += ms;
+      },
+    };
+  }
+
+  it('reserves a live seat that addresses the instance room', () => {
+    const { dungeons } = seatService();
+    const reserved = dungeons.reserveSeat(seat);
+
+    expect(reserved.expiresAt).toBe(2_000);
+    expect(dungeons.seatForCharacter(seat.characterId)).toEqual(reserved);
+    expect(dungeons.seatForRoom(seat.roomId, seat.characterId)).toEqual(reserved);
+    expect(dungeons.seatForRoom('room-b', seat.characterId)).toBeUndefined();
+    expect(dungeons.seatsOf(seat.roomId)).toHaveLength(1);
+  });
+
+  it('stops routing once the rejoin window is over but keeps the row for the sweep', () => {
+    const { dungeons, tick } = seatService();
+    dungeons.reserveSeat(seat);
+    tick(1_000);
+
+    expect(dungeons.seatForCharacter(seat.characterId)).toBeUndefined();
+    expect(dungeons.seatsOf(seat.roomId)).toHaveLength(0);
+    expect(dungeons.seatsOf(seat.roomId, { includeExpired: true })).toHaveLength(1);
+  });
+
+  it('replaces a stale seat and drops it on release', () => {
+    const { dungeons } = seatService();
+    dungeons.reserveSeat(seat);
+    const newer = dungeons.reserveSeat({ ...seat, hp: 20, tile: { x: 3, y: 4 } });
+    expect(dungeons.seatForCharacter(seat.characterId)?.hp).toBe(20);
+
+    expect(dungeons.releaseSeat(seat.characterId)).toEqual(newer);
+    expect(dungeons.seatForCharacter(seat.characterId)).toBeUndefined();
+    expect(dungeons.releaseSeat(seat.characterId)).toBeUndefined();
+  });
+
+  it('clears the seats of a disposed instance only', () => {
+    const { dungeons } = seatService();
+    dungeons.reserveSeat(seat);
+    dungeons.reserveSeat({ ...seat, characterId: 'character-2', roomId: 'room-b' });
+
+    dungeons.release(seat.roomId);
+
+    expect(dungeons.seatForCharacter(seat.characterId)).toBeUndefined();
+    expect(dungeons.seatForCharacter('character-2')).toBeDefined();
+  });
+});

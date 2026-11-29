@@ -49,6 +49,8 @@ export type WorldRoomTuning = {
   economyRng?: () => number;
   monsterRespawnMs?: number;
   playerRespawnMs?: number;
+  /** Test seam: shorten how long a dropped dungeon member keeps their seat. */
+  dungeonSeatTtlMs?: number;
   /** Overrides compiled monster spawns; tests disable them to isolate combat. */
   monsterSpawns?: readonly MapMonsterSpawn[];
   /** Test seam: disable owner auto-pickup when a test exercises manual loot. */
@@ -126,25 +128,32 @@ export function createGameServer(options: CreateGameServerOptions): GameServerRu
   const guildInviteService = new GuildInviteService({ directory: playerDirectory });
   // Dungeons are created per party from the compiled map template; a Colyseus
   // room is started on demand instead of from a fixed matchmaking entry.
-  const dungeonService = new DungeonService(async (instance, manifest) => {
-    const cache = await matchMaker.createRoom(DUNGEON_ROOM_NAME, {
-      mapInstance: {
-        instanceId: instance.instanceId,
-        mapId: instance.mapId,
-        roomName: DUNGEON_ROOM_NAME,
-        runtime: createMapRuntime(manifest),
-      },
-      dungeon: {
-        instanceId: instance.instanceId,
-        partyId: instance.partyId,
-        mapId: instance.mapId,
-        entryMapId: instance.entryMapId,
-        exitTile: instance.exitTile,
-        partyMax: instance.partyMax,
-      },
-    });
-    return cache.roomId;
-  });
+  const dungeonService = new DungeonService(
+    async (instance, manifest) => {
+      const cache = await matchMaker.createRoom(DUNGEON_ROOM_NAME, {
+        mapInstance: {
+          instanceId: instance.instanceId,
+          mapId: instance.mapId,
+          roomName: DUNGEON_ROOM_NAME,
+          runtime: createMapRuntime(manifest),
+        },
+        dungeon: {
+          instanceId: instance.instanceId,
+          partyId: instance.partyId,
+          mapId: instance.mapId,
+          entryMapId: instance.entryMapId,
+          exitTile: instance.exitTile,
+          partyMax: instance.partyMax,
+        },
+      });
+      return cache.roomId;
+    },
+    {
+      ...(options.world?.dungeonSeatTtlMs === undefined
+        ? {}
+        : { seatTtlMs: options.world.dungeonSeatTtlMs }),
+    },
+  );
 
   const server = new Server({
     // index.ts owns SIGTERM/SIGINT so it can drain rooms, stop metrics and

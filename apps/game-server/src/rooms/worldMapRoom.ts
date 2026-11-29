@@ -252,6 +252,7 @@ import {
 import {
   DungeonActiveError,
   type DungeonInstanceConfig,
+  type DungeonSeat,
   type DungeonService,
 } from '../world/dungeonService';
 import { CommandGuard } from './commandGuard';
@@ -946,19 +947,27 @@ export class WorldMapRoom extends Room<{ state: WorldStateInstance }> {
     this.pendingQuests.delete(client.sessionId);
     const snapshot = loaded.snapshot;
 
+    // A member who dropped past the socket grace window keeps a reserved seat:
+    // a fresh login lands on the spot they left, with their vitals, instead of
+    // the entrance (ADR-057).
+    const seat = this.dungeonSeatFor(auth.characterId);
+    const resumed = seat !== undefined && seat.hp > 0;
+
     // A character that was last checkpointed at 0 HP re-enters at a spawn point
     // with full vitals; combat never persists a dead character in place.
     const needsRevival = snapshot.hp <= 0;
     const spawn: { tile: TilePoint; position?: { x: number; y: number } } = needsRevival
       ? { tile: this.pickSpawnPoint() }
-      : this.resolveSpawn(auth);
+      : seat !== undefined && resumed
+        ? { tile: seat.tile, position: seat.position }
+        : this.resolveSpawn(auth);
     this.simulation.addPlayer({
       id: auth.characterId,
       displayName: auth.displayName,
       spawn: spawn.tile,
       colorIndex: colorIndexFor(auth.characterId),
       ...(spawn.position === undefined ? {} : { position: spawn.position }),
-      facing: toFacing(auth.facing),
+      facing: toFacing(seat !== undefined && resumed ? seat.facing : auth.facing),
     });
 
     const position = this.simulation.getPlayer(auth.characterId);
@@ -968,8 +977,16 @@ export class WorldMapRoom extends Room<{ state: WorldStateInstance }> {
         displayName: auth.displayName,
         classId: auth.classId,
         level: snapshot.level,
-        hp: needsRevival ? loaded.stats.maxHp : snapshot.hp,
-        mp: needsRevival ? loaded.stats.maxMp : snapshot.mp,
+        hp: needsRevival
+          ? loaded.stats.maxHp
+          : seat !== undefined && resumed
+            ? Math.min(seat.hp, loaded.stats.maxHp)
+            : snapshot.hp,
+        mp: needsRevival
+          ? loaded.stats.maxMp
+          : seat !== undefined && resumed
+            ? Math.min(seat.mp, loaded.stats.maxMp)
+            : snapshot.mp,
         x: position?.x ?? 0,
         y: position?.y ?? 0,
         stats: loaded.stats,
@@ -1093,31 +1110,33 @@ export class WorldMapRoom extends Room<{ state: WorldStateInstance }> {
     const affected = this.interest.add(auth.characterId, spawn.tile);
     this.views.refresh(affected);
     this.metrics.setPlayers(this.state.players.size);
+
+    // The joining room may host a character whose party still owns a running
+    // instance; route them straight back after the join handshake (ADR-057).
+    const resume = this.dungeon === null ? this.dungeonResumeTarget(auth.characterId) : undefined;
     // Deferred so the profile is delivered after the join handshake; a message
     // sent inside onJoin can otherwise race the client's listener registration.
     this.clock.setTimeout(() => {
       const session = this.registry.get(client.sessionId);
-      if (session !== undefined) {
-        this.sendProfile(session.client, session.playerId);
-        this.sendAssetSnapshot(session.client, session);
-        this.sendShopCatalog(session.client, session);
-        this.sendQuestSnapshot(session.client, session);
-        this.sendPartySnapshot(session.client, session);
-        void this.sendFriendSnapshot(session.client, session);
-        void this.sendGuildSnapshot(session.client, session);
-        // An invitation sent while this character was between maps is still
-        // open; deliver it once the new room has registered its listeners.
-        const pendingInvite = this.parties.pendingInviteFor(auth.characterId);
-        if (pendingInvite !== undefined) {
-          this.parties.notifyInvite(pendingInvite);
-        }
-        const pendingGuildInvite = this.guildInvites.pendingInviteFor(auth.characterId);
-        if (pendingGuildInvite !== undefined) {
-          this.guildInvites.notifyInvite(pendingGuildInvite);
-        }
-        this.broadcastSystemNotice(
-          'info',
-          `${auth.displayName} 来到了 ${this.map.runtime.manifest.name}`,
+      if (session === undefined) {
+        return;
+      }
+      if (resume !== undefined) {
+        void this.resumeDungeonSeat(session, auth, resume);
+        return;
+      }
+      this.sendWorldBootstrap(session, auth);
+      if (seat !== undefined) {
+        this.dungeons?.releaseSeat(auth.characterId);
+        this.sendSystemNotice(session.client, 'info', '已回到副本');
+        this.broadcastSystemNotice('info', `${auth.displayName} 重新回到了副本`);
+        this.options.logger.info(
+          {
+            roomId: this.roomId,
+            instanceId: this.dungeon?.instanceId,
+            characterId: auth.characterId,
+          },
+          'player resumed their dungeon seat',
         );
       }
     }, 50);
@@ -1134,6 +1153,89 @@ export class WorldMapRoom extends Room<{ state: WorldStateInstance }> {
       },
       'player joined world',
     );
+  }
+
+  /** Sends the private snapshots and the arrival notice a joined player needs. */
+  private sendWorldBootstrap(session: SessionRecord, auth: WorldAuthData): void {
+    this.sendProfile(session.client, session.playerId);
+    this.sendAssetSnapshot(session.client, session);
+    this.sendShopCatalog(session.client, session);
+    this.sendQuestSnapshot(session.client, session);
+    this.sendPartySnapshot(session.client, session);
+    void this.sendFriendSnapshot(session.client, session);
+    void this.sendGuildSnapshot(session.client, session);
+    // An invitation sent while this character was between maps is still open;
+    // deliver it once the new room has registered its listeners.
+    const pendingInvite = this.parties.pendingInviteFor(auth.characterId);
+    if (pendingInvite !== undefined) {
+      this.parties.notifyInvite(pendingInvite);
+    }
+    const pendingGuildInvite = this.guildInvites.pendingInviteFor(auth.characterId);
+    if (pendingGuildInvite !== undefined) {
+      this.guildInvites.notifyInvite(pendingGuildInvite);
+    }
+    this.broadcastSystemNotice(
+      'info',
+      `${auth.displayName} 来到了 ${this.map.runtime.manifest.name}`,
+    );
+  }
+
+  /** The live seat this character holds in this room's instance, if any. */
+  private dungeonSeatFor(characterId: string): DungeonSeat | undefined {
+    if (this.dungeon === null || this.dungeons === undefined) {
+      return undefined;
+    }
+    const seat = this.dungeons.seatForRoom(this.roomId, characterId);
+    return seat !== undefined && seat.instanceId === this.dungeon.instanceId ? seat : undefined;
+  }
+
+  /**
+   * A seat only routes a rejoin while the instance is still open and the
+   * character still belongs to its party; anything else drops the reservation
+   * so the player starts at the entrance like any other login (ADR-057).
+   */
+  private dungeonResumeTarget(characterId: string): { mapId: string; roomId: string } | undefined {
+    const seat = this.dungeons?.seatForCharacter(characterId);
+    if (seat === undefined) {
+      return undefined;
+    }
+    const instance = this.dungeons?.instanceForRoom(seat.roomId);
+    const party = this.parties.partyOf(characterId);
+    if (
+      instance === undefined ||
+      instance.instanceId !== seat.instanceId ||
+      party === undefined ||
+      party.partyId !== seat.partyId
+    ) {
+      this.dungeons?.releaseSeat(characterId);
+      return undefined;
+    }
+    return { mapId: seat.mapId, roomId: seat.roomId };
+  }
+
+  /**
+   * Moves a rejoining member into the instance without charging a daily entry.
+   * A failed lease release keeps them at the entrance and leaves the seat for
+   * the next attempt.
+   */
+  private async resumeDungeonSeat(
+    session: SessionRecord,
+    auth: WorldAuthData,
+    target: { mapId: string; roomId: string },
+  ): Promise<void> {
+    const resumed = await this.transferIntoInstance(session, target.mapId, target.roomId);
+    if (resumed) {
+      this.options.logger.info(
+        {
+          roomId: this.roomId,
+          characterId: session.playerId,
+          instanceRoomId: target.roomId,
+        },
+        'player routed back to their dungeon instance',
+      );
+      return;
+    }
+    this.sendWorldBootstrap(session, auth);
   }
 
   override async onReconnect(client: Client): Promise<void> {
@@ -1267,7 +1369,10 @@ export class WorldMapRoom extends Room<{ state: WorldStateInstance }> {
       this.setConnected(session.playerId, true);
       this.combat.setPlayerTargetable(session.playerId, true);
     } catch {
-      await this.removeSession(client.sessionId);
+      // The socket never came back within the grace window. Inside an instance
+      // the member keeps a seat and their party membership so a fresh login
+      // can be routed back (ADR-057).
+      await this.removeSession(client.sessionId, { reserveDungeonSeat: true });
     }
   }
 
@@ -1296,6 +1401,15 @@ export class WorldMapRoom extends Room<{ state: WorldStateInstance }> {
     if (this.emptyDisposeTimer !== null) {
       clearTimeout(this.emptyDisposeTimer);
       this.emptyDisposeTimer = null;
+    }
+    // The instance is going away; seated members cannot be routed back any
+    // more, so they leave the party like any other final departure (ADR-057).
+    for (const seat of this.dungeons?.seatsOf(this.roomId, { includeExpired: true }) ?? []) {
+      if (this.directory.presenceOf(seat.characterId)?.connected === true) {
+        continue;
+      }
+      this.parties.leave(seat.characterId);
+      this.directory.removePlayer(seat.characterId);
     }
     this.dungeons?.release(this.roomId);
     this.options.adminHub?.unregister(this.roomId);
@@ -2253,6 +2367,53 @@ export class WorldMapRoom extends Room<{ state: WorldStateInstance }> {
       if (party === undefined || party.partyId !== dungeon.partyId) {
         void this.exitDungeon(session, 'party_changed');
       }
+    }
+    this.sweepDungeonSeats(dungeon.partyId);
+  }
+
+  /**
+   * Drops seats whose member left the party or missed the rejoin window. An
+   * expired member is removed from the roster like any other final leave, so
+   * the party can fill the slot and the instance can dispose (ADR-057).
+   */
+  private sweepDungeonSeats(partyId: string): void {
+    const dungeons = this.dungeons;
+    if (dungeons === undefined) {
+      return;
+    }
+    for (const seat of dungeons.seatsOf(this.roomId, { includeExpired: true })) {
+      const party = this.parties.partyOf(seat.characterId);
+      if (party === undefined || party.partyId !== partyId) {
+        this.releaseDungeonSeat(seat.characterId);
+        continue;
+      }
+      if (seat.expiresAt > Date.now()) {
+        continue;
+      }
+      this.releaseDungeonSeat(seat.characterId);
+      // A member who is back online elsewhere (the entrance, a failed resume)
+      // keeps their party membership; only a truly offline member loses it.
+      if (this.directory.presenceOf(seat.characterId)?.connected === true) {
+        continue;
+      }
+      this.parties.leave(seat.characterId);
+      this.broadcastSystemNotice('info', `${seat.displayName} 未能在时限内返回副本，已离开队伍`);
+      this.options.logger.info(
+        { roomId: this.roomId, characterId: seat.characterId },
+        'dungeon seat expired',
+      );
+    }
+    if (this.registry.size === 0 && dungeons.seatsOf(this.roomId).length === 0) {
+      this.scheduleEmptyDispose(DUNGEON_EMPTY_DISPOSE_MS);
+    }
+  }
+
+  /** Drops a reservation and the offline presence it kept for the roster. */
+  private releaseDungeonSeat(characterId: string): void {
+    this.dungeons?.releaseSeat(characterId);
+    const presence = this.directory.presenceOf(characterId);
+    if (presence !== undefined && !presence.connected && presence.roomId === null) {
+      this.directory.removePlayer(characterId);
     }
   }
 
@@ -7274,7 +7435,10 @@ export class WorldMapRoom extends Room<{ state: WorldStateInstance }> {
     return spawnPoints[fallbackIndex] ?? tilePointSchema.parse({ x: 1, y: 1 });
   }
 
-  private async removeSession(sessionId: string): Promise<void> {
+  private async removeSession(
+    sessionId: string,
+    options: { reserveDungeonSeat?: boolean } = {},
+  ): Promise<void> {
     const session = this.registry.get(sessionId);
     if (session === undefined) {
       return;
@@ -7288,6 +7452,27 @@ export class WorldMapRoom extends Room<{ state: WorldStateInstance }> {
       this.sendTradeStateToBoth(cancelledTrade);
       this.notifyTradeParticipants(cancelledTrade, '对方离开了地图，交易已取消');
     }
+    // The authority loses the player's body with the socket, so the seat is
+    // written before their simulation state is torn down (ADR-057).
+    const dungeonSeat =
+      options.reserveDungeonSeat === true &&
+      this.dungeon !== null &&
+      this.dungeons !== undefined &&
+      player !== undefined
+        ? this.dungeons.reserveSeat({
+            instanceId: this.dungeon.instanceId,
+            roomId: this.roomId,
+            partyId: this.dungeon.partyId,
+            mapId: this.dungeon.mapId,
+            characterId: session.playerId,
+            displayName,
+            tile: tileOfUnits(player),
+            position: { x: player.x, y: player.y },
+            facing: player.facing,
+            hp: combatPlayer?.hp ?? session.hp,
+            mp: combatPlayer?.mp ?? session.mp,
+          })
+        : undefined;
     this.registry.remove(sessionId);
     const reachPrefix = `${session.playerId}:`;
     for (const key of this.reachBackoffUntil.keys()) {
@@ -7312,8 +7497,14 @@ export class WorldMapRoom extends Room<{ state: WorldStateInstance }> {
     } else {
       // Presence also backs friend online state, so it must be dropped even
       // for players who never joined a party.
-      this.parties.leave(session.playerId);
-      this.directory.removePlayer(session.playerId);
+      if (dungeonSeat === undefined) {
+        this.parties.leave(session.playerId);
+        this.directory.removePlayer(session.playerId);
+      } else {
+        // Keep the identity around so the roster can show the member as
+        // offline instead of silently shrinking the party (ADR-057).
+        this.directory.markOffline(session.playerId);
+      }
       void this.notifyGuildPresence(session.playerId, false).catch((error: unknown) => {
         this.options.logger.error(
           { err: error, roomId: this.roomId, playerId: session.playerId },
@@ -7321,15 +7512,37 @@ export class WorldMapRoom extends Room<{ state: WorldStateInstance }> {
         );
       });
       if (formerParty !== undefined) {
+        // A seated member stays on the roster (offline) so the rejoin can land
+        // back in the same party and instance (ADR-057).
+        if (dungeonSeat !== undefined) {
+          this.parties.refreshMembers(formerParty.memberIds);
+        }
         for (const memberId of formerParty.memberIds) {
           if (memberId === session.playerId) {
             continue;
           }
           const member = this.registry.findByPlayerId(memberId);
           if (member !== undefined) {
-            this.sendSystemNotice(member.client, 'info', `${displayName} 离开了队伍`);
+            this.sendSystemNotice(
+              member.client,
+              'info',
+              dungeonSeat === undefined
+                ? `${displayName} 离开了队伍`
+                : `${displayName} 掉线了，正在为其保留副本位置`,
+            );
           }
         }
+      }
+      if (dungeonSeat !== undefined) {
+        this.options.logger.info(
+          {
+            roomId: this.roomId,
+            instanceId: dungeonSeat.instanceId,
+            characterId: session.playerId,
+            expiresAt: dungeonSeat.expiresAt,
+          },
+          'reserved dungeon seat for a dropped member',
+        );
       }
     }
 
@@ -7384,7 +7597,14 @@ export class WorldMapRoom extends Room<{ state: WorldStateInstance }> {
       this.broadcastSystemNotice('info', `${displayName} 离开了地图`);
     }
     if (this.dungeon !== null && this.registry.size === 0) {
-      this.scheduleEmptyDispose(DUNGEON_EMPTY_DISPOSE_MS);
+      // Seats keep the instance alive for their rejoin window; the sweep tears
+      // it down once the last reservation is gone.
+      const seats = this.dungeons?.seatsOf(this.roomId) ?? [];
+      const waitMs =
+        seats.length === 0
+          ? DUNGEON_EMPTY_DISPOSE_MS
+          : Math.max(...seats.map((seat) => seat.expiresAt)) - Date.now() + DUNGEON_PARTY_SWEEP_MS;
+      this.scheduleEmptyDispose(Math.max(waitMs, DUNGEON_EMPTY_DISPOSE_MS));
     }
 
     this.options.logger.info(
