@@ -6,11 +6,13 @@ import { GUILD_MEMBER_LIMIT, GUILD_NAME_MAX_LENGTH, GUILD_NAME_MIN_LENGTH } from
 /**
  * Realm rankings are read-only projections of committed data (ADR-053). The
  * level board reads character progress, the wealth board reads wallet balances,
- * and the guild board sums member levels. Nothing here is client-supplied
- * beyond which board to read, so a forged payload cannot change a placement.
+ * the guild board sums member levels, and the combat boards read the PvP and
+ * boss counters committed by the asset transaction layer (ADR-058). Nothing
+ * here is client-supplied beyond which board to read, so a forged payload
+ * cannot change a placement.
  */
 
-export const RANKING_BOARDS = ['level', 'wealth', 'guild'] as const;
+export const RANKING_BOARDS = ['level', 'wealth', 'guild', 'pvp', 'boss'] as const;
 export const rankingBoardSchema = z.enum(RANKING_BOARDS);
 export type RankingBoard = z.infer<typeof rankingBoardSchema>;
 
@@ -31,6 +33,10 @@ export const rankingPlayerEntrySchema = z
     guildName: z.string().min(GUILD_NAME_MIN_LENGTH).max(GUILD_NAME_MAX_LENGTH).nullable(),
     /** Merged from process-wide presence when the snapshot is built. */
     online: z.boolean(),
+    /** PvP deaths; sent on the PvP board only. */
+    deaths: z.number().int().nonnegative().optional(),
+    /** Non-spendable PvP honour; sent on the PvP board only. */
+    honor: z.number().int().nonnegative().optional(),
   })
   .strict();
 
@@ -55,6 +61,10 @@ export const rankingPlayerSelfSchema = z
   .object({
     rank: rankSchema,
     value: z.number().int().nonnegative(),
+    /** PvP deaths; sent on the PvP board only. */
+    deaths: z.number().int().nonnegative().optional(),
+    /** Non-spendable PvP honour; sent on the PvP board only. */
+    honor: z.number().int().nonnegative().optional(),
   })
   .strict();
 
@@ -100,16 +110,40 @@ export const guildRankingSnapshotSchema = z
   })
   .strict();
 
+/** PvP board: `value` is counted kills; deaths and honour add context. */
+export const pvpRankingSnapshotSchema = z
+  .object({
+    board: z.literal('pvp'),
+    entries: z.array(rankingPlayerEntrySchema).max(RANKING_ENTRY_LIMIT),
+    self: rankingPlayerSelfSchema.nullable(),
+    serverTime: serverTimeSchema,
+  })
+  .strict();
+
+/** Boss board: `value` is the number of boss kills credited to the player. */
+export const bossRankingSnapshotSchema = z
+  .object({
+    board: z.literal('boss'),
+    entries: z.array(rankingPlayerEntrySchema).max(RANKING_ENTRY_LIMIT),
+    self: rankingPlayerSelfSchema.nullable(),
+    serverTime: serverTimeSchema,
+  })
+  .strict();
+
 export const rankingSnapshotSchema = z.discriminatedUnion('board', [
   levelRankingSnapshotSchema,
   wealthRankingSnapshotSchema,
   guildRankingSnapshotSchema,
+  pvpRankingSnapshotSchema,
+  bossRankingSnapshotSchema,
 ]);
 
 export type RankingSnapshot = z.infer<typeof rankingSnapshotSchema>;
 export type LevelRankingSnapshot = z.infer<typeof levelRankingSnapshotSchema>;
 export type WealthRankingSnapshot = z.infer<typeof wealthRankingSnapshotSchema>;
 export type GuildRankingSnapshot = z.infer<typeof guildRankingSnapshotSchema>;
+export type PvpRankingSnapshot = z.infer<typeof pvpRankingSnapshotSchema>;
+export type BossRankingSnapshot = z.infer<typeof bossRankingSnapshotSchema>;
 
 export const rankingListCommandSchema = z
   .object({

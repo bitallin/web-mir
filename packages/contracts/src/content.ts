@@ -422,6 +422,29 @@ export const autoCombatRuleSchema = z
 
 export type AutoCombatRule = z.infer<typeof autoCombatRuleSchema>;
 
+/**
+ * Code default when a release predates `rules.pvp`: kills count only when the
+ * victim is within this many levels below the killer. Honour itself is paid
+ * only when the release opts in, so historical checksums stay meaningful
+ * (EL-004).
+ */
+export const DEFAULT_PVP_HONOR_LEVEL_GAP = 10;
+
+/**
+ * PvP records and light honour (ADR-058). A kill counts for the board and
+ * pays honour only when the victim's level is at least
+ * `killerLevel - honorLevelGap`; deaths always count. Honour is a persisted
+ * prestige score, not a spendable currency yet.
+ */
+export const pvpRuleSchema = z
+  .object({
+    honorPerKill: z.number().int().min(0).max(10_000),
+    honorLevelGap: z.number().int().min(0).max(100),
+  })
+  .strict();
+
+export type PvpRule = z.infer<typeof pvpRuleSchema>;
+
 export const rulesContentSchema = z
   .object({
     deathPenalty: deathPenaltyRuleSchema.optional(),
@@ -431,6 +454,7 @@ export const rulesContentSchema = z
     dungeon: dungeonRuleSchema.optional(),
     enhancement: enhancementRuleSchema.optional(),
     autoCombat: autoCombatRuleSchema.optional(),
+    pvp: pvpRuleSchema.optional(),
   })
   .strict();
 

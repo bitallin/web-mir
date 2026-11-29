@@ -2113,4 +2113,100 @@ describe.runIf(databaseUrl !== undefined)('AssetService with PostgreSQL', () => 
     });
     expect(claimed.claimed?.claimerId).toBe(stranger.id);
   });
+
+  it('records a counted PvP kill once and pays content honour', async () => {
+    const killer = await createCharacter(db, 'warrior', { level: 12 });
+    const victim = await createCharacter(db, 'mage', { level: 11 });
+    const deathId = randomUUID();
+    const input = {
+      killerCharacterId: killer.id,
+      victimCharacterId: victim.id,
+      deathId,
+    };
+
+    const outcome = await service.recordPvpKill(input);
+    expect(outcome).toEqual({
+      counted: true,
+      honorGained: 10,
+      killerKills: 1,
+      killerHonor: 10,
+      victimDeaths: 1,
+    });
+    expect(await service.recordPvpKill(input)).toBeNull();
+
+    const [killerRow] = await db.select().from(characters).where(eq(characters.id, killer.id));
+    const [victimRow] = await db.select().from(characters).where(eq(characters.id, victim.id));
+    expect(killerRow).toMatchObject({ pvpKills: 1, pvpDeaths: 0, honor: 10, bossKills: 0 });
+    expect(victimRow).toMatchObject({ pvpKills: 0, pvpDeaths: 1, honor: 0 });
+  });
+
+  it('withholds the kill and honour when the victim is far below the killer', async () => {
+    const killer = await createCharacter(db, 'warrior', { level: 25 });
+    const victim = await createCharacter(db, 'mage', { level: 5 });
+
+    const outcome = await service.recordPvpKill({
+      killerCharacterId: killer.id,
+      victimCharacterId: victim.id,
+      deathId: randomUUID(),
+    });
+    expect(outcome).toEqual({
+      counted: false,
+      honorGained: 0,
+      killerKills: 0,
+      killerHonor: 0,
+      victimDeaths: 1,
+    });
+
+    const [killerRow] = await db.select().from(characters).where(eq(characters.id, killer.id));
+    const [victimRow] = await db.select().from(characters).where(eq(characters.id, victim.id));
+    expect(killerRow).toMatchObject({ pvpKills: 0, honor: 0 });
+    expect(victimRow).toMatchObject({ pvpDeaths: 1 });
+  });
+
+  it('rejects a self kill without touching the character row', async () => {
+    const character = await createCharacter(db, 'warrior', { level: 3 });
+    await expect(
+      service.recordPvpKill({
+        killerCharacterId: character.id,
+        victimCharacterId: character.id,
+        deathId: randomUUID(),
+      }),
+    ).rejects.toMatchObject({ code: 'INVALID_PAYLOAD' } satisfies Partial<AssetError>);
+
+    const [row] = await db.select().from(characters).where(eq(characters.id, character.id));
+    expect(row).toMatchObject({ pvpKills: 0, pvpDeaths: 0, honor: 0 });
+  });
+
+  it('credits boss kills to the reward owner exactly once', async () => {
+    const character = await createCharacter(db, 'warrior', { level: 12 });
+    const reference = `test-boss-kill-${randomUUID()}`;
+    const input = {
+      characterId: character.id,
+      mapId: 'ruined_fields',
+      reference,
+      monsterTemplateId: 'ashen_colossus',
+      x: 30_500,
+      y: 33_500,
+    };
+
+    expect(await service.grantKillReward(input)).not.toBeNull();
+    let [row] = await db.select().from(characters).where(eq(characters.id, character.id));
+    expect(row?.bossKills).toBe(1);
+
+    expect(await service.grantKillReward(input)).toBeNull();
+    [row] = await db.select().from(characters).where(eq(characters.id, character.id));
+    expect(row?.bossKills).toBe(1);
+
+    // An ordinary kill never moves the boss counter.
+    await service.grantKillReward({
+      characterId: character.id,
+      mapId: 'starter_wilds',
+      reference: `test-normal-kill-${randomUUID()}`,
+      monsterTemplateId: 'wild_slime',
+      x: 7_500,
+      y: 15_500,
+    });
+    [row] = await db.select().from(characters).where(eq(characters.id, character.id));
+    expect(row?.bossKills).toBe(1);
+  });
 });

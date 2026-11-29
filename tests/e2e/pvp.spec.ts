@@ -5,6 +5,7 @@ import { join } from 'node:path';
 import { expect, test, type Browser, type BrowserContext, type Page } from '@playwright/test';
 
 const ARTIFACT_DIR = join(process.cwd(), 'docs', 'phase-reports', 'phase-06');
+const RECORD_DIR = join(process.cwd(), 'docs', 'phase-reports', 'alpha-03', 'pvp-record');
 const PASSWORD = 'phase-six-password';
 
 test.describe.configure({ mode: 'serial', timeout: 180_000 });
@@ -159,8 +160,11 @@ test('town safe zone rejects player attacks on the server', async ({ browser }) 
   await alice.page.screenshot({ path: join(ARTIFACT_DIR, 'town-safe-zone-rejected.png') });
 });
 
-test('wilds pvp kills, announces and revives without a reward', async ({ browser }) => {
+test('wilds pvp records a kill with honour and revives without exp or loot', async ({
+  browser,
+}) => {
   mkdirSync(ARTIFACT_DIR, { recursive: true });
+  mkdirSync(RECORD_DIR, { recursive: true });
   const alice = await registerWorld(browser, 'DuelA');
   const bob = await joinWorld(browser, alice.roomId, 'DuelB');
   await transferBothToWilds(alice.page, bob.page);
@@ -195,13 +199,17 @@ test('wilds pvp kills, announces and revives without a reward', async ({ browser
 
   await expect(selfRow(bob.page)).toHaveAttribute('data-alive', 'false', { timeout: 10_000 });
   await expect(bob.page.getByTestId('player-dead')).toContainText('你已倒下', { timeout: 5_000 });
-  await expect(alice.page.getByTestId('system-message').filter({ hasText: '击败' })).toBeVisible({
+  await expect(
+    alice.page.getByTestId('system-message').filter({ hasText: '击败' }).first(),
+  ).toBeVisible({
     timeout: 10_000,
   });
   await bob.page.screenshot({ path: join(ARTIFACT_DIR, 'wilds-pvp-death.png') });
 
   // The victim returns at the wilds respawn point with full vitals; a player
-  // kill grants no exp, gold or drop.
+  // kill grants no exp, gold or drop (only the light honour below). Check this
+  // before opening the ranking panel: the panel takes seconds, and a monster
+  // can reach the respawn point in the meantime.
   await expect(selfRow(bob.page)).toHaveAttribute('data-alive', 'true', { timeout: 20_000 });
   await expect
     .poll(
@@ -256,6 +264,29 @@ test('wilds pvp kills, announces and revives without a reward', async ({ browser
     .not.toBe('death');
 
   await bob.page.screenshot({ path: join(ARTIFACT_DIR, 'wilds-pvp-revived.png') });
+
+  // The kill record commits behind the death broadcast: the notice only shows
+  // after the transaction has written both counters and the honour.
+  await expect(
+    alice.page.getByTestId('system-message').filter({ hasText: '荣誉' }).first(),
+  ).toBeVisible({ timeout: 10_000 });
+
+  // The persisted record is independent of the live scene, so open the board
+  // after every combat-state assertion has completed.
+  await alice.page.getByTestId('ranking-toggle').click();
+  await alice.page.getByTestId('ranking-tab-pvp').click();
+  await expect(alice.page.getByTestId('ranking-self')).toContainText('1 击杀', {
+    timeout: 15_000,
+  });
+  await expect(alice.page.getByTestId('ranking-self')).toContainText('10 荣誉');
+  await expect(
+    alice.page.locator(`[data-testid="ranking-row"][data-name="${alice.characterName}"]`),
+  ).toContainText('1 击杀');
+  await alice.page.screenshot({ path: join(RECORD_DIR, 'e2e-ranking-pvp.png') });
+
+  await alice.page.getByTestId('ranking-tab-boss').click();
+  await expect(alice.page.getByTestId('ranking-self')).toContainText('还没有首领击杀记录');
+  await alice.page.getByTestId('ranking-close').click();
 });
 
 test('minimap, character panel and filtered chat work in the world', async ({ browser }) => {

@@ -1,13 +1,17 @@
 import type { CharacterClass } from '@web-legend/contracts';
 import { RANKING_ENTRY_LIMIT } from '@web-legend/contracts';
 import {
+  countBossRankingAhead,
   countLevelRankingAhead,
+  countPvpRankingAhead,
   countWealthRankingAhead,
   findCharacterById,
   findGuildMembership,
   findWallet,
+  listBossRanking,
   listGuildRanking,
   listLevelRanking,
+  listPvpRanking,
   listWealthRanking,
   type Database,
 } from '@web-legend/persistence';
@@ -28,11 +32,19 @@ export type PlayerRankingRecord = {
   level: number;
   value: number;
   guildName: string | null;
+  /** PvP deaths; present on the PvP board only (ADR-058). */
+  deaths?: number;
+  /** PvP honour; present on the PvP board only (ADR-058). */
+  honor?: number;
 };
 
 export type PlayerRankingSelf = {
   rank: number;
   value: number;
+  /** PvP deaths; present on the PvP board only (ADR-058). */
+  deaths?: number;
+  /** PvP honour; present on the PvP board only (ADR-058). */
+  honor?: number;
 };
 
 export type PlayerBoardRecord = {
@@ -102,6 +114,55 @@ export class RankingService {
     };
   }
 
+  /**
+   * Counted PvP kills (ADR-058). A character with no counted kill has no
+   * placement rather than a meaningless shared last place.
+   */
+  async pvpBoard(characterId: string): Promise<PlayerBoardRecord> {
+    const character = await this.requireCharacter(characterId);
+    const rows = await listPvpRanking(this.database, character.realmId, RANKING_ENTRY_LIMIT);
+    const entries = rows.map((row, index) => toPlayerRecord(row, index + 1));
+    if (character.pvpKills <= 0) {
+      return { entries, self: null };
+    }
+    const ahead = await countPvpRankingAhead(
+      this.database,
+      character.realmId,
+      character.pvpKills,
+      character.honor,
+      character.id,
+    );
+    return {
+      entries,
+      self: {
+        rank: ahead + 1,
+        value: character.pvpKills,
+        deaths: character.pvpDeaths,
+        honor: character.honor,
+      },
+    };
+  }
+
+  /** Boss kills credited by the reward transaction (ADR-058). */
+  async bossBoard(characterId: string): Promise<PlayerBoardRecord> {
+    const character = await this.requireCharacter(characterId);
+    const rows = await listBossRanking(this.database, character.realmId, RANKING_ENTRY_LIMIT);
+    const entries = rows.map((row, index) => toPlayerRecord(row, index + 1));
+    if (character.bossKills <= 0) {
+      return { entries, self: null };
+    }
+    const ahead = await countBossRankingAhead(
+      this.database,
+      character.realmId,
+      character.bossKills,
+      character.id,
+    );
+    return {
+      entries,
+      self: { rank: ahead + 1, value: character.bossKills },
+    };
+  }
+
   async guildBoard(characterId: string): Promise<GuildBoardRecord> {
     const character = await this.requireCharacter(characterId);
     const [rows, membership] = await Promise.all([
@@ -153,6 +214,8 @@ function toPlayerRecord(
     level: number;
     value: number;
     guildName: string | null;
+    deaths?: number;
+    honor?: number;
   },
   rank: number,
 ): PlayerRankingRecord {
@@ -164,5 +227,7 @@ function toPlayerRecord(
     level: row.level,
     value: row.value,
     guildName: row.guildName,
+    ...(row.deaths === undefined ? {} : { deaths: row.deaths }),
+    ...(row.honor === undefined ? {} : { honor: row.honor }),
   };
 }

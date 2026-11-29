@@ -120,6 +120,13 @@
       "when": 1795898994320,
       "tag": "0016_gifted_blackheart",
       "breakpoints": true
+    },
+    {
+      "idx": 17,
+      "version": "7",
+      "when": 1795933010869,
+      "tag": "0017_daffy_machine_man",
+      "breakpoints": true
     }
   ]
 }

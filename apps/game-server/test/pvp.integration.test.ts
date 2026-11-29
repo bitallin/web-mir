@@ -17,6 +17,7 @@ import { WorldState, type WorldStateInstance } from '@web-legend/contracts/world
 import { createLogger } from '@web-legend/observability';
 import {
   assetCommands,
+  characters,
   createDatabase,
   findCharacterById,
   type Database,
@@ -348,6 +349,32 @@ describe.runIf(databaseUrl !== undefined)('world_map player combat and chat', ()
       aliceEvents.some((event) => event.kind === 'death' && event.entityType === 'monster'),
     ).toBe(false);
     expect(runtime.metrics.snapshot().rooms.some((room) => room.pvpKills >= 1)).toBe(true);
+
+    // The kill is committed through the same asset queue, after the death
+    // broadcast: the killer gains one counted kill and the content's honour,
+    // the victim records one PvP death (ADR-058).
+    await expect
+      .poll(async () => (await findCharacterById(db, alice.character.id))?.pvpKills, {
+        timeout: 5_000,
+      })
+      .toBe(1);
+    await expect
+      .poll(async () => (await findCharacterById(db, alice.character.id))?.honor, {
+        timeout: 5_000,
+      })
+      .toBe(10);
+    const killerRow = await db
+      .select()
+      .from(characters)
+      .where(eq(characters.id, alice.character.id));
+    expect(killerRow[0]).toMatchObject({ pvpKills: 1, honor: 10, pvpDeaths: 0 });
+    const victimRow = await db.select().from(characters).where(eq(characters.id, bob.character.id));
+    expect(victimRow[0]).toMatchObject({ pvpKills: 0, pvpDeaths: 1 });
+    await waitUntil(
+      () => notices.some((notice) => notice.message.includes('荣誉')),
+      5_000,
+      'honour notice',
+    );
   });
 
   it('enforces chat rate limits and blocks links with a system warning', async () => {

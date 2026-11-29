@@ -238,6 +238,7 @@ export type {
 export {
   CONTENT_ID_PATTERN,
   CONTENT_SCHEMA_VERSION,
+  DEFAULT_PVP_HONOR_LEVEL_GAP,
   CONTENT_SECTION_LABELS,
   CONTENT_SECTIONS,
   autoCombatRuleSchema,
@@ -270,6 +271,7 @@ export {
   questRepeatSchema,
   questRewardItemSchema,
   questRewardsSchema,
+  pvpRuleSchema,
   rulesContentSchema,
   skillContentSchema,
   skillEffectSchema,
@@ -297,6 +299,7 @@ export type {
   QuestContent,
   QuestObjective,
   QuestRepeat,
+  PvpRule,
   QuestRewardItem,
   QuestRewards,
   RulesContent,
@@ -651,8 +654,10 @@ export type {
 export {
   RANKING_BOARDS,
   RANKING_ENTRY_LIMIT,
+  bossRankingSnapshotSchema,
   guildRankingSnapshotSchema,
   levelRankingSnapshotSchema,
+  pvpRankingSnapshotSchema,
   rankingBoardSchema,
   rankingGuildEntrySchema,
   rankingGuildSelfSchema,
@@ -663,8 +668,10 @@ export {
   wealthRankingSnapshotSchema,
 } from './ranking';
 export type {
+  BossRankingSnapshot,
   GuildRankingSnapshot,
   LevelRankingSnapshot,
+  PvpRankingSnapshot,
   RankingBoard,
   RankingGuildEntry,
   RankingGuildSelf,

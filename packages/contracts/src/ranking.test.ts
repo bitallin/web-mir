@@ -2,8 +2,10 @@ import { describe, expect, it } from 'vitest';
 
 import {
   RANKING_ENTRY_LIMIT,
+  bossRankingSnapshotSchema,
   guildRankingSnapshotSchema,
   levelRankingSnapshotSchema,
+  pvpRankingSnapshotSchema,
   rankingListCommandSchema,
   rankingSnapshotSchema,
   wealthRankingSnapshotSchema,
@@ -38,8 +40,8 @@ function playerEntry(overrides: Record<string, unknown> = {}) {
 }
 
 describe('ranking contracts', () => {
-  it('accepts the three boards and rejects unknown ones', () => {
-    for (const board of ['level', 'wealth', 'guild']) {
+  it('accepts the five boards and rejects unknown ones', () => {
+    for (const board of ['level', 'wealth', 'guild', 'pvp', 'boss']) {
       expect(rankingListCommandSchema.safeParse(command({ board })).success).toBe(true);
     }
     expect(rankingListCommandSchema.safeParse(command({ board: 'kill' })).success).toBe(false);
@@ -58,6 +60,33 @@ describe('ranking contracts', () => {
       });
       expect(parsed.success).toBe(true);
     }
+  });
+
+  it('parses the PvP and boss boards with their contextual fields', () => {
+    const pvpPayload = {
+      board: 'pvp',
+      entries: [playerEntry({ value: 3, deaths: 2, honor: 30 })],
+      self: { rank: 4, value: 3, deaths: 2, honor: 30 },
+      serverTime: 1,
+    };
+    const pvp = pvpRankingSnapshotSchema.safeParse(pvpPayload);
+    expect(pvp.success).toBe(true);
+    expect(rankingSnapshotSchema.safeParse(pvpPayload).success).toBe(true);
+    expect(
+      pvpRankingSnapshotSchema.safeParse({
+        ...pvpPayload,
+        self: { rank: 1, value: 3, deaths: -1 },
+      }).success,
+    ).toBe(false);
+
+    const bossPayload = {
+      board: 'boss',
+      entries: [playerEntry({ value: 2 })],
+      self: { rank: 1, value: 2 },
+      serverTime: 1,
+    };
+    expect(bossRankingSnapshotSchema.safeParse(bossPayload).success).toBe(true);
+    expect(rankingSnapshotSchema.safeParse(bossPayload).success).toBe(true);
   });
 
   it('rejects entries past the wire bound and malformed guild names', () => {

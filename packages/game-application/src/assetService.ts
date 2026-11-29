@@ -1,5 +1,6 @@
 import {
   DEFAULT_CONTESTED_DELAY_MS,
+  DEFAULT_PVP_HONOR_LEVEL_GAP,
   INVENTORY_CAPACITY,
   LOOT_EXPIRY_MS,
   LOOT_OWNER_WINDOW_MS,
@@ -165,6 +166,22 @@ export type DeathPenaltyInput = {
   characterId: string;
   /** Death event id; one penalty per death, however often the event is seen. */
   deathId: string;
+};
+
+export type PvpKillInput = {
+  killerCharacterId: string;
+  victimCharacterId: string;
+  /** Death event id; one record per death, however often the event is seen. */
+  deathId: string;
+};
+
+export type PvpKillOutcome = {
+  /** False when the victim was below the content level gap. */
+  counted: boolean;
+  honorGained: number;
+  killerKills: number;
+  killerHonor: number;
+  victimDeaths: number;
 };
 
 export type PartyKillRewardInput = {
@@ -507,6 +524,9 @@ export class AssetService {
       const hp = leveledUp ? stats.maxHp : clamp(character.hp, 0, stats.maxHp);
       const mp = leveledUp ? stats.maxMp : clamp(character.mp, 0, stats.maxMp);
 
+      // Boss kills are credited in the same transaction as the reward, so a
+      // rolled-back reward or a replayed reference can never move the board.
+      const bossKill = this.content.monsters[input.monsterTemplateId]?.boss === true;
       await tx
         .update(characters)
         .set({
@@ -516,6 +536,7 @@ export class AssetService {
           mp,
           maxHp: stats.maxHp,
           maxMp: stats.maxMp,
+          ...(bossKill ? { bossKills: sql`${characters.bossKills} + 1` } : {}),
           version: sql`${characters.version} + 1`,
           updatedAt: now,
         })
@@ -628,6 +649,79 @@ export class AssetService {
         drops,
         questUpdates,
       };
+    });
+  }
+
+  /**
+   * Records one player kill (ADR-058). Both character rows are locked in id
+   * order to keep concurrent cross-writes deadlock-free. A kill counts, and
+   * pays the release's honour, only when the victim is no more than
+   * `honorLevelGap` levels below the killer; deaths always count. The death
+   * event id makes a retry idempotent, exactly like a kill reward.
+   */
+  async recordPvpKill(input: PvpKillInput): Promise<PvpKillOutcome | null> {
+    if (input.killerCharacterId === input.victimCharacterId) {
+      throw new AssetError('INVALID_PAYLOAD');
+    }
+    const now = this.now();
+    const rule = this.content.rules?.pvp;
+    const honorGap = rule?.honorLevelGap ?? DEFAULT_PVP_HONOR_LEVEL_GAP;
+
+    return this.db.transaction(async (tx) => {
+      const ids = [input.killerCharacterId, input.victimCharacterId].sort();
+      const rows = await tx
+        .select()
+        .from(characters)
+        .where(inArray(characters.id, ids))
+        .orderBy(asc(characters.id))
+        .for('update');
+      const killer = rows.find((row) => row.id === input.killerCharacterId);
+      const victim = rows.find((row) => row.id === input.victimCharacterId);
+      if (killer === undefined || victim === undefined) {
+        throw new AssetError('INVALID_SESSION');
+      }
+
+      const claimed = await tx
+        .insert(assetCommands)
+        .values({
+          characterId: killer.id,
+          kind: 'pvp_kill_record',
+          idempotencyKey: `pvp:${input.deathId}`,
+          createdAt: now,
+        })
+        .onConflictDoNothing({ target: assetCommands.idempotencyKey })
+        .returning({ id: assetCommands.id });
+      if (claimed.length === 0) {
+        return null;
+      }
+
+      const counted = victim.level >= killer.level - honorGap;
+      const honorGained = counted ? (rule?.honorPerKill ?? 0) : 0;
+      const killerKills = killer.pvpKills + (counted ? 1 : 0);
+      const killerHonor = killer.honor + honorGained;
+      const victimDeaths = victim.pvpDeaths + 1;
+
+      if (counted) {
+        await tx
+          .update(characters)
+          .set({
+            pvpKills: killerKills,
+            honor: killerHonor,
+            version: sql`${characters.version} + 1`,
+            updatedAt: now,
+          })
+          .where(eq(characters.id, killer.id));
+      }
+      await tx
+        .update(characters)
+        .set({
+          pvpDeaths: victimDeaths,
+          version: sql`${characters.version} + 1`,
+          updatedAt: now,
+        })
+        .where(eq(characters.id, victim.id));
+
+      return { counted, honorGained, killerKills, killerHonor, victimDeaths };
     });
   }
 

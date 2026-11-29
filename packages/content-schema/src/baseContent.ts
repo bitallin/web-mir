@@ -1521,6 +1521,10 @@ const RAW_BASE_CONTENT = {
         cooldownMs: 2_000,
       },
     },
+    pvp: {
+      honorPerKill: 10,
+      honorLevelGap: 10,
+    },
   },
   quests: {
     quest_slime_cleanup: {

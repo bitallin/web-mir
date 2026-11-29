@@ -59,6 +59,8 @@ export type {
   PartyKillRewardOutcome,
   PickupInput,
   PickupOutcome,
+  PvpKillInput,
+  PvpKillOutcome,
   QuestCommandInput,
   ReachQuestOutcome,
   SellInput,

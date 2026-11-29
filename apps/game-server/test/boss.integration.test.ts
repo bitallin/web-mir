@@ -304,5 +304,11 @@ describe.runIf(databaseUrl !== undefined)('world_map boss encounter', () => {
     // Level 40 needs 1,200 exp for level 41, so the 900 boss exp stays inside
     // the current level and proves the reward reference committed.
     expect(exp).toBe(900);
+    // The boss counter is written in that same reward transaction (ADR-058).
+    const [ownerRow] = await db
+      .select()
+      .from(characters)
+      .where(eq(characters.id, owner.character.id));
+    expect(ownerRow?.bossKills).toBe(1);
   }, 120_000);
 });

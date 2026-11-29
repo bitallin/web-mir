@@ -1,5 +1,6 @@
 import { sql } from 'drizzle-orm';
 import {
+  check,
   index,
   integer,
   pgTable,
@@ -34,6 +35,14 @@ export const characters = pgTable(
     classId: text('class_id', { enum: CHARACTER_CLASS_IDS }).notNull(),
     level: integer('level').notNull().default(1),
     exp: integer('exp').notNull().default(0),
+    /** Counted PvP kills (victim within the content level gap, ADR-058). */
+    pvpKills: integer('pvp_kills').notNull().default(0),
+    /** All PvP deaths, including kills that were not counted for honour. */
+    pvpDeaths: integer('pvp_deaths').notNull().default(0),
+    /** Prestige score from counted PvP kills; not a spendable currency yet. */
+    honor: integer('honor').notNull().default(0),
+    /** Boss kills credited by the kill-reward transaction. */
+    bossKills: integer('boss_kills').notNull().default(0),
     hp: integer('hp').notNull(),
     maxHp: integer('max_hp').notNull(),
     mp: integer('mp').notNull(),
@@ -52,6 +61,15 @@ export const characters = pgTable(
     index('characters_account_id_idx').on(table.accountId),
     // Realm level board scans this prefix and reads both sort columns (ADR-053).
     index('characters_realm_level_idx').on(table.realmId, table.level, table.exp),
+    // Combat boards read the same realm prefix and order by their counter (ADR-058).
+    index('characters_realm_pvp_idx').on(table.realmId, table.pvpKills),
+    index('characters_realm_boss_idx').on(table.realmId, table.bossKills),
+    // Counters are monotonic by construction; the database refuses a negative
+    // value even if a future write path forgets the invariant.
+    check(
+      'characters_combat_counters_nonnegative',
+      sql`${table.pvpKills} >= 0 and ${table.pvpDeaths} >= 0 and ${table.honor} >= 0 and ${table.bossKills} >= 0`,
+    ),
   ],
 );
 

@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 
 import {
+  characters,
   createDatabase,
   guildMembers,
   guilds,
@@ -211,6 +212,59 @@ describe.runIf(databaseUrl !== undefined)('RankingService with PostgreSQL', () =
     const guildless = await service.guildBoard(ids.guildless);
     expect(guildless.self).toBeNull();
     expect(guildless.entries.every((entry) => entry.name !== 'Elsewhere')).toBe(true);
+  });
+
+  it('orders the PvP board by counted kills and honour, with deaths as context', async () => {
+    await db
+      .update(characters)
+      .set({ pvpKills: 3, pvpDeaths: 1, honor: 30 })
+      .where(eq(characters.id, ids.gamma));
+    await db
+      .update(characters)
+      .set({ pvpKills: 2, pvpDeaths: 2, honor: 20 })
+      .where(eq(characters.id, ids.beta));
+    // Same kills and honour as beta: the smaller id must win the tie.
+    await db
+      .update(characters)
+      .set({ pvpKills: 2, pvpDeaths: 5, honor: 20 })
+      .where(eq(characters.id, ids.delta));
+    await db
+      .update(characters)
+      .set({ pvpKills: 1, pvpDeaths: 0, honor: 10 })
+      .where(eq(characters.id, ids.alpha));
+    await db
+      .update(characters)
+      .set({ pvpKills: 9, pvpDeaths: 0, honor: 90 })
+      .where(eq(characters.id, ids.outsider));
+
+    const board = await service.pvpBoard(ids.beta);
+    expect(board.entries.map((entry) => entry.playerId)).toEqual([
+      ids.gamma,
+      ids.beta,
+      ids.delta,
+      ids.alpha,
+    ]);
+    expect(board.entries.map((entry) => entry.value)).toEqual([3, 2, 2, 1]);
+    expect(board.entries[0]).toMatchObject({ rank: 1, deaths: 1, honor: 30, level: 12 });
+    expect(board.self).toEqual({ rank: 2, value: 2, deaths: 2, honor: 20 });
+    expect(board.entries.some((entry) => entry.playerId === ids.outsider)).toBe(false);
+
+    const none = await service.pvpBoard(ids.guildless);
+    expect(none.self).toBeNull();
+  });
+
+  it('orders the boss board by credited boss kills', async () => {
+    await db.update(characters).set({ bossKills: 2 }).where(eq(characters.id, ids.gamma));
+    await db.update(characters).set({ bossKills: 1 }).where(eq(characters.id, ids.beta));
+    await db.update(characters).set({ bossKills: 7 }).where(eq(characters.id, ids.outsider));
+
+    const board = await service.bossBoard(ids.beta);
+    expect(board.entries.map((entry) => entry.playerId)).toEqual([ids.gamma, ids.beta]);
+    expect(board.entries.map((entry) => entry.value)).toEqual([2, 1]);
+    expect(board.self).toEqual({ rank: 2, value: 1 });
+
+    const none = await service.bossBoard(ids.alpha);
+    expect(none.self).toBeNull();
   });
 
   it('rejects a board request for an unknown character', async () => {

@@ -17,6 +17,10 @@ export type RankingPlayerRow = {
   level: number;
   value: number;
   guildName: string | null;
+  /** PvP deaths; present on the PvP board only (ADR-058). */
+  deaths?: number;
+  /** PvP honour; present on the PvP board only (ADR-058). */
+  honor?: number;
 };
 
 export type RankingGuildRow = {
@@ -112,6 +116,109 @@ export async function countWealthRankingAhead(
         or(
           gt(wallets.balance, balance),
           and(eq(wallets.balance, balance), lt(characters.id, playerId)),
+        ),
+      ),
+    );
+  return Number(row?.ahead ?? 0);
+}
+
+/**
+ * PvP board (ADR-058). Only counted kills appear: the asset transaction has
+ * already rejected kills below the content level gap, so the board cannot be
+ * padded with low-level alts. Honour is the secondary order and the character
+ * id closes ties so the "ahead" count matches the list order exactly.
+ */
+export async function listPvpRanking(
+  executor: DbExecutor,
+  realmId: string,
+  limit: number,
+): Promise<RankingPlayerRow[]> {
+  return executor
+    .select({
+      playerId: characters.id,
+      displayName: characters.name,
+      classId: characters.classId,
+      level: characters.level,
+      value: characters.pvpKills,
+      deaths: characters.pvpDeaths,
+      honor: characters.honor,
+      guildName: guilds.name,
+    })
+    .from(characters)
+    .leftJoin(guildMembers, eq(guildMembers.characterId, characters.id))
+    .leftJoin(guilds, eq(guilds.id, guildMembers.guildId))
+    .where(and(eq(characters.realmId, realmId), gt(characters.pvpKills, 0)))
+    .orderBy(desc(characters.pvpKills), desc(characters.honor), asc(characters.id))
+    .limit(limit);
+}
+
+export async function countPvpRankingAhead(
+  executor: DbExecutor,
+  realmId: string,
+  kills: number,
+  honor: number,
+  playerId: string,
+): Promise<number> {
+  const [row] = await executor
+    .select({ ahead: count() })
+    .from(characters)
+    .where(
+      and(
+        eq(characters.realmId, realmId),
+        gt(characters.pvpKills, 0),
+        or(
+          gt(characters.pvpKills, kills),
+          and(eq(characters.pvpKills, kills), gt(characters.honor, honor)),
+          and(
+            eq(characters.pvpKills, kills),
+            eq(characters.honor, honor),
+            lt(characters.id, playerId),
+          ),
+        ),
+      ),
+    );
+  return Number(row?.ahead ?? 0);
+}
+
+/** Boss board (ADR-058): credited boss kills, realm-scoped, id closes ties. */
+export async function listBossRanking(
+  executor: DbExecutor,
+  realmId: string,
+  limit: number,
+): Promise<RankingPlayerRow[]> {
+  return executor
+    .select({
+      playerId: characters.id,
+      displayName: characters.name,
+      classId: characters.classId,
+      level: characters.level,
+      value: characters.bossKills,
+      guildName: guilds.name,
+    })
+    .from(characters)
+    .leftJoin(guildMembers, eq(guildMembers.characterId, characters.id))
+    .leftJoin(guilds, eq(guilds.id, guildMembers.guildId))
+    .where(and(eq(characters.realmId, realmId), gt(characters.bossKills, 0)))
+    .orderBy(desc(characters.bossKills), asc(characters.id))
+    .limit(limit);
+}
+
+export async function countBossRankingAhead(
+  executor: DbExecutor,
+  realmId: string,
+  bossKills: number,
+  playerId: string,
+): Promise<number> {
+  const [row] = await executor
+    .select({ ahead: count() })
+    .from(characters)
+    .where(
+      and(
+        eq(characters.realmId, realmId),
+        gt(characters.bossKills, 0),
+        or(
+          gt(characters.bossKills, bossKills),
+          and(eq(characters.bossKills, bossKills), lt(characters.id, playerId)),
         ),
       ),
     );

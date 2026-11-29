@@ -185,6 +185,8 @@ import {
   type LootDropView,
   type PartyKillRewardInput,
   type PartyKillRewardOutcome,
+  type PvpKillInput,
+  type PvpKillOutcome,
   type TradeSettlementOutcome,
 } from '@web-legend/game-application';
 import {
@@ -2278,10 +2280,19 @@ export class WorldMapRoom extends Room<{ state: WorldStateInstance }> {
       const record = await this.rankings.guildBoard(playerId);
       return { board, entries: record.entries, self: record.self, serverTime };
     }
-    const record =
-      board === 'level'
-        ? await this.rankings.levelBoard(playerId)
-        : await this.rankings.wealthBoard(playerId);
+    const load = async () => {
+      if (board === 'level') {
+        return this.rankings.levelBoard(playerId);
+      }
+      if (board === 'wealth') {
+        return this.rankings.wealthBoard(playerId);
+      }
+      if (board === 'pvp') {
+        return this.rankings.pvpBoard(playerId);
+      }
+      return this.rankings.bossBoard(playerId);
+    };
+    const record = await load();
     return {
       board,
       entries: record.entries.map((row) => ({
@@ -3357,8 +3368,9 @@ export class WorldMapRoom extends Room<{ state: WorldStateInstance }> {
           : (this.state.players.get(killerId)?.displayName ??
             this.combat.getMonster(killerId)?.displayName);
       const killedByPlayer = killerId !== undefined && this.state.players.has(killerId);
-      if (killedByPlayer) {
+      if (killedByPlayer && killerId !== undefined) {
         this.metrics.recordPvpKill();
+        this.schedulePvpRecord(killerId, event.entityId, event.eventId, victimName);
       }
       const reviveSeconds = Math.max(1, Math.ceil((event.reviveInMs ?? 3_000) / 1_000));
       this.broadcastSystemNotice(
@@ -4286,6 +4298,64 @@ export class WorldMapRoom extends Room<{ state: WorldStateInstance }> {
         'failed to apply death penalty',
       );
     });
+  }
+
+  /**
+   * Records a player kill after the death event (ADR-058). The transaction
+   * decides whether the kill counts and how much honour it pays; the room only
+   * supplies the event id so retries stay idempotent.
+   */
+  private schedulePvpRecord(
+    killerId: string,
+    victimId: string,
+    deathId: string,
+    victimName: string,
+  ): void {
+    const input: PvpKillInput = {
+      killerCharacterId: killerId,
+      victimCharacterId: victimId,
+      deathId,
+    };
+    void this.enqueueAsset(() => this.recordPvpWithRetry(input))
+      .then((outcome) => {
+        if (outcome === null || outcome.honorGained <= 0) {
+          return;
+        }
+        const session = this.registry.findByPlayerId(killerId);
+        if (session === undefined) {
+          return;
+        }
+        this.sendSystemNotice(
+          session.client,
+          'info',
+          `击败 ${victimName}，获得 ${String(outcome.honorGained)} 点荣誉`,
+        );
+      })
+      .catch((error: unknown) => {
+        this.metrics.recordAssetFailure();
+        this.options.logger.error(
+          { err: error, roomId: this.roomId, killerId, victimId, deathId },
+          'failed to record pvp kill',
+        );
+      });
+  }
+
+  private async recordPvpWithRetry(input: PvpKillInput): Promise<PvpKillOutcome | null> {
+    for (let attempt = 1; attempt <= REWARD_RETRY_ATTEMPTS; attempt += 1) {
+      try {
+        return await this.assets.recordPvpKill(input);
+      } catch (error) {
+        if (attempt >= REWARD_RETRY_ATTEMPTS) {
+          throw error;
+        }
+        this.options.logger.warn(
+          { err: error, roomId: this.roomId, deathId: input.deathId, attempt },
+          'pvp record transaction failed; retrying',
+        );
+        await new Promise<void>((resolve) => setTimeout(resolve, 200 * attempt));
+      }
+    }
+    return null;
   }
 
   private async applyDeathPenaltyWithRetry(input: DeathPenaltyInput): Promise<void> {

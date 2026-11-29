@@ -757,11 +757,23 @@ export function GameScreen({ character, onExit }: GameScreenProps) {
           ? '尚未加入行会，无法参与行会榜'
           : `我的行会「${rankingSnapshot.self.guildName}」第 ${rankingSnapshot.self.rank} 名 · 总等级 ${rankingSnapshot.self.totalLevel}`;
     } else if (rankingSnapshot.self === null) {
-      rankingSelfLabel = rankingBoard === 'wealth' ? '还没有金币，暂未上榜' : '暂未上榜';
+      if (rankingBoard === 'wealth') {
+        rankingSelfLabel = '还没有金币，暂未上榜';
+      } else if (rankingBoard === 'pvp') {
+        rankingSelfLabel = '还没有击杀记录，击败其他玩家后上榜';
+      } else if (rankingBoard === 'boss') {
+        rankingSelfLabel = '还没有首领击杀记录';
+      } else {
+        rankingSelfLabel = '暂未上榜';
+      }
     } else if (rankingBoard === 'level') {
       rankingSelfLabel = `我的排名：第 ${rankingSnapshot.self.rank} 名 · ${rankingSnapshot.self.value} 经验`;
-    } else {
+    } else if (rankingBoard === 'wealth') {
       rankingSelfLabel = `我的财富：第 ${rankingSnapshot.self.rank} 名 · ${rankingSnapshot.self.value} 金`;
+    } else if (rankingBoard === 'pvp') {
+      rankingSelfLabel = `我的战绩：第 ${rankingSnapshot.self.rank} 名 · ${rankingSnapshot.self.value} 击杀 · ${rankingSnapshot.self.deaths ?? 0} 阵亡 · ${rankingSnapshot.self.honor ?? 0} 荣誉`;
+    } else {
+      rankingSelfLabel = `我的排名：第 ${rankingSnapshot.self.rank} 名 · ${rankingSnapshot.self.value} 次首领击杀`;
     }
   }
 
@@ -3165,6 +3177,8 @@ export function GameScreen({ character, onExit }: GameScreenProps) {
               [
                 { board: 'level', label: '等级' },
                 { board: 'wealth', label: '财富' },
+                { board: 'pvp', label: '击杀' },
+                { board: 'boss', label: '首领' },
                 { board: 'guild', label: '行会' },
               ] as const
             ).map((tab) => (
@@ -3248,7 +3262,11 @@ export function GameScreen({ character, onExit }: GameScreenProps) {
                   <span className="ranking-value">
                     {rankingSnapshot.board === 'level'
                       ? `${entry.value} 经验`
-                      : `${entry.value} 金`}
+                      : rankingSnapshot.board === 'wealth'
+                        ? `${entry.value} 金`
+                        : rankingSnapshot.board === 'pvp'
+                          ? `${entry.value} 击杀 · ${entry.deaths ?? 0} 阵亡`
+                          : `${entry.value} 次首领击杀`}
                   </span>
                 </li>
               ))}
@@ -3258,7 +3276,7 @@ export function GameScreen({ character, onExit }: GameScreenProps) {
             {rankingSelfLabel}
           </p>
           <p className="shop-hint">
-            等级榜按等级与经验排序；财富榜按金币排序；行会榜按成员等级总和排序。榜单来自已保存的角色数据，不包含未建立角色。
+            等级榜按等级与经验排序；财富榜按金币排序；击杀榜只计入与对手等级接近的有效击杀；首领榜按首领击杀次数排序；行会榜按成员等级总和排序。榜单来自已保存的角色数据。
           </p>
         </aside>
       ) : null}

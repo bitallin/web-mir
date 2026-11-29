@@ -430,6 +430,7 @@ function validateRules(bundle: ContentBundle, issues: ContentIssue[]): void {
   validateDungeonRule(bundle, issues);
   validateEnhancementRule(bundle, issues);
   validateAutoCombatRule(bundle, issues);
+  validatePvpRule(bundle, issues);
   const rule = bundle.rules?.deathPenalty;
   if (rule === undefined) {
     return;
@@ -474,6 +475,30 @@ function validateDungeonRule(bundle: ContentBundle, issues: ContentIssue[]): voi
   }
   if (rule.clearReward.exp === 0 && rule.clearReward.gold === 0) {
     issue(issues, 'warning', 'rules.dungeon.clearReward', '通关奖励为空，通关没有额外回报');
+  }
+}
+
+/**
+ * PvP records and honour (ADR-058). A kill only counts when the victim is
+ * within the level gap, which is what keeps a max-level character from padding
+ * the board with low-level alts. Zero honour is legal but produces a board
+ * with no reward, so it is surfaced as a warning.
+ */
+function validatePvpRule(bundle: ContentBundle, issues: ContentIssue[]): void {
+  const rule = bundle.rules?.pvp;
+  if (rule === undefined) {
+    return;
+  }
+  if (rule.honorPerKill === 0) {
+    issue(issues, 'warning', 'rules.pvp.honorPerKill', 'PvP 击杀不产生荣誉，击杀榜只有计数');
+  }
+  if (rule.honorLevelGap > 20) {
+    issue(
+      issues,
+      'warning',
+      'rules.pvp.honorLevelGap',
+      '荣耀等级差大于 20 级，远低于自身等级的击杀仍会计入荣誉',
+    );
   }
 }
 

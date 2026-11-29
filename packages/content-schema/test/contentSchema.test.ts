@@ -496,6 +496,35 @@ describe('content validation', () => {
     );
   });
 
+  it('validates PvP honour values and warns about a disabled or wide-gap rule', () => {
+    const invalid = validateContentBundle(
+      withMutation((bundle) => {
+        bundle.rules = {
+          ...bundle.rules,
+          pvp: { honorPerKill: -1, honorLevelGap: 101 },
+        };
+      }),
+    );
+    expect(invalid.valid).toBe(false);
+    expect(invalid.issues.some((issue) => issue.path.startsWith('rules.pvp'))).toBe(true);
+
+    const warned = validateContentBundle(
+      withMutation((bundle) => {
+        bundle.rules = {
+          ...bundle.rules,
+          pvp: { honorPerKill: 0, honorLevelGap: 25 },
+        };
+      }),
+    );
+    expect(warned.valid).toBe(true);
+    expect(
+      warned.issues
+        .filter((issue) => issue.path.startsWith('rules.pvp'))
+        .map((issue) => issue.path)
+        .sort(),
+    ).toEqual(['rules.pvp.honorLevelGap', 'rules.pvp.honorPerKill']);
+  });
+
   it('rejects an enraged dodge radius without a wind-up', () => {
     const result = validateContentBundle(
       withMutation((bundle) => {
