@@ -206,6 +206,8 @@ export type PartyKillRewardOutcome = {
   stats: CombatStats;
   expGained: number;
   leveledUp: boolean;
+  /** Assisting member's kill quests that advanced in this same transaction. */
+  questUpdates: KillQuestUpdate[];
 };
 
 export type DungeonClearInput = {
@@ -880,11 +882,13 @@ export class AssetService {
   }
 
   /**
-   * Shares one monster kill with a nearby party member (ADR-035). The killer's
-   * transaction already rolled the full reward; assists receive a fixed share
-   * of the loot table's base experience, so the amount is deterministic and a
-   * retry cannot re-roll it. Gold, drops and quest progress stay killer-only.
-   * Returns `null` when the share was already settled or the table pays none.
+   * Shares one monster kill with a nearby party member (ADR-035, ADR-060). The
+   * killer's transaction already rolled the full reward; assists receive a
+   * fixed share of the loot table's base experience, so the amount is
+   * deterministic and a retry cannot re-roll it. Gold and drops stay
+   * killer-only, but the assist advances the member's own kill quests in this
+   * same transaction. Returns `null` when the share was already settled or the
+   * table pays none.
    */
   async grantPartyKillExperience(
     input: PartyKillRewardInput,
@@ -944,12 +948,20 @@ export class AssetService {
         })
         .where(eq(characters.id, character.id));
 
+      const questUpdates = await this.advanceQuestsOnKill(
+        tx,
+        character.id,
+        input.monsterTemplateId,
+        now,
+      );
+
       const loaded = await this.loadAssetsWithin(tx, character.id);
       return {
         snapshot: loaded.snapshot,
         stats: loaded.stats,
         expGained: share,
         leveledUp,
+        questUpdates,
       };
     });
   }

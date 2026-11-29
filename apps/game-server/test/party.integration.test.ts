@@ -16,6 +16,7 @@ import {
   lootClaimedSchema,
   partyInviteViewSchema,
   partySnapshotSchema,
+  questUpdateSchema,
   sessionTransferSchema,
   worldRoomNameFor,
   type ChatMessage,
@@ -25,11 +26,13 @@ import {
   type FriendSnapshot,
   type PartyInviteView,
   type PartySnapshot,
+  type QuestUpdate,
 } from '@web-legend/contracts';
 import { WorldState, type WorldStateInstance } from '@web-legend/contracts/world-state';
 import { createLogger } from '@web-legend/observability';
 import {
   assetCommands,
+  characterQuests,
   characters,
   createDatabase,
   itemInstances,
@@ -971,6 +974,29 @@ describe.runIf(databaseUrl !== undefined)('world_map parties', () => {
     });
     await farJoined;
 
+    // Both members hold the slime daily/kill quest row; only the one inside
+    // the assist radius may see it advance (ADR-060).
+    await db.insert(characterQuests).values([
+      {
+        characterId: nearby.character.id,
+        questId: 'quest_slime_cleanup',
+        periodKey: '',
+        status: 'active',
+        progress: 0,
+      },
+      {
+        characterId: faraway.character.id,
+        questId: 'quest_slime_cleanup',
+        periodKey: '',
+        status: 'active',
+        progress: 0,
+      },
+    ]);
+    const memberQuestUpdates: QuestUpdate[] = [];
+    roomNearby.onMessage('quest.update', (payload: unknown) => {
+      memberQuestUpdates.push(questUpdateSchema.parse(payload));
+    });
+
     await killSlime(roomKiller);
     await waitForDatabase(
       async () => (await characterExp(nearby.character.id)) === 6,
@@ -989,7 +1015,38 @@ describe.runIf(databaseUrl !== undefined)('world_map parties', () => {
     // commit proves the far member's share was skipped, not merely pending.
     expect(await characterExp(faraway.character.id)).toBe(0);
 
-    // Assists never receive gold, drops or quest progress.
+    // The nearby member's own kill quest advances in the assist transaction
+    // and reaches the client as a quest update.
+    await waitUntil(
+      () =>
+        memberQuestUpdates.some(
+          (update) => update.quest.questId === 'quest_slime_cleanup' && update.quest.progress === 1,
+        ),
+      5_000,
+      'assist quest progress delivered',
+    );
+    const [nearbyQuest] = await db
+      .select()
+      .from(characterQuests)
+      .where(
+        and(
+          eq(characterQuests.characterId, nearby.character.id),
+          eq(characterQuests.questId, 'quest_slime_cleanup'),
+        ),
+      );
+    expect(nearbyQuest?.progress).toBe(1);
+    const [farawayQuest] = await db
+      .select()
+      .from(characterQuests)
+      .where(
+        and(
+          eq(characterQuests.characterId, faraway.character.id),
+          eq(characterQuests.questId, 'quest_slime_cleanup'),
+        ),
+      );
+    expect(farawayQuest?.progress).toBe(0);
+
+    // Assists never receive gold or drops.
     expect(
       await db
         .select()

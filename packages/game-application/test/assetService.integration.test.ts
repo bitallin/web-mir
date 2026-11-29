@@ -14,6 +14,7 @@ import {
 } from '@web-legend/game-domain';
 import {
   assetCommands,
+  characterQuests,
   characters,
   createDatabase,
   currencyLedger,
@@ -2067,6 +2068,63 @@ describe.runIf(databaseUrl !== undefined)('AssetService with PostgreSQL', () => 
     expect(
       await db.select().from(assetCommands).where(eq(assetCommands.characterId, mate.id)),
     ).toHaveLength(0);
+  });
+
+  it('credits the assisting member with one kill quest step per shared kill', async () => {
+    const mate = await createCharacter(db, 'taoist', { level: 2 });
+    await service.acceptQuest({
+      characterId: mate.id,
+      commandId: randomUUID(),
+      questId: 'quest_slime_cleanup',
+    });
+    const reference = `test-party-quest-${randomUUID()}`;
+    const input = {
+      characterId: mate.id,
+      reference,
+      monsterTemplateId: 'wild_slime',
+      sharePermille: 500,
+    };
+
+    const first = await service.grantPartyKillExperience(input);
+    expect(first?.expGained).toBe(6);
+    expect(first?.questUpdates).toHaveLength(1);
+    expect(first?.questUpdates[0]?.record).toMatchObject({
+      questId: 'quest_slime_cleanup',
+      progress: 1,
+      status: 'active',
+    });
+    expect(first?.questUpdates[0]?.completedNow).toBe(false);
+
+    // A retried share is deduplicated and must not advance the quest twice.
+    expect(await service.grantPartyKillExperience(input)).toBeNull();
+    const [row] = await db
+      .select()
+      .from(characterQuests)
+      .where(
+        and(
+          eq(characterQuests.characterId, mate.id),
+          eq(characterQuests.questId, 'quest_slime_cleanup'),
+        ),
+      );
+    expect(row?.progress).toBe(1);
+
+    // A different monster leaves the slime objective untouched.
+    const other = await service.grantPartyKillExperience({
+      ...input,
+      reference: `test-party-quest-wolf-${randomUUID()}`,
+      monsterTemplateId: 'forest_wolf',
+    });
+    expect(other?.questUpdates).toHaveLength(0);
+    const [unchanged] = await db
+      .select()
+      .from(characterQuests)
+      .where(
+        and(
+          eq(characterQuests.characterId, mate.id),
+          eq(characterQuests.questId, 'quest_slime_cleanup'),
+        ),
+      );
+    expect(unchanged?.progress).toBe(1);
   });
 
   it('lets a party member loot a kill inside the owner window', async () => {

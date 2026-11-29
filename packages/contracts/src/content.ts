@@ -302,9 +302,10 @@ export const deathPenaltyRuleSchema = z
 export type DeathPenaltyRule = z.infer<typeof deathPenaltyRuleSchema>;
 
 /**
- * Party size and kill-experience sharing (ADR-035). The share applies to every
+ * Party size and kill sharing (ADR-035, ADR-060). The share applies to every
  * other living member inside the radius; the killer always keeps the full
- * rolled reward (gold, drops and quest progress stay killer-only).
+ * rolled reward (gold and drops stay killer-only), while assists also credit
+ * kill objectives of their own active quests.
  */
 export const partyRuleSchema = z
   .object({

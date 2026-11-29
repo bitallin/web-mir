@@ -4095,10 +4095,10 @@ export class WorldMapRoom extends Room<{ state: WorldStateInstance }> {
   }
 
   /**
-   * Shares the kill's base experience with living, connected party members
-   * inside the configured radius (ADR-035). Assists never receive gold, drops
-   * or quest progress, and each share is its own idempotent transaction queued
-   * behind the killer's reward.
+   * Shares the kill's base experience and kill-quest credit with living,
+   * connected party members inside the configured radius (ADR-035, ADR-060).
+   * Assists never receive gold or drops, and each share is its own idempotent
+   * transaction queued behind the killer's reward.
    */
   private schedulePartyAssists(
     ownerId: string,
@@ -4179,6 +4179,12 @@ export class WorldMapRoom extends Room<{ state: WorldStateInstance }> {
       return;
     }
     session.assetSnapshot = outcome.snapshot;
+    this.applyQuestUpdates(session, outcome.questUpdates);
+    // A level gained from an assist can satisfy a quest's level requirement;
+    // re-send the resolved chain so locked entries unlock without a rejoin.
+    if (outcome.leveledUp) {
+      this.sendQuestSnapshot(session.client, session);
+    }
     this.sendProgress(session, outcome.leveledUp);
     this.sendProfile(session.client, characterId);
     if (outcome.leveledUp) {
