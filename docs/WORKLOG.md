@@ -6036,3 +6036,99 @@ pnpm verify:invariants docs/phase-reports/alpha-03/party-quest-credit/database-i
 - 功能提交：`d5ff36e`
   `feat(alpha-03): credit party assists with kill quest progress`
 - 文档提交即本提交。
+
+## 2026-11-29 Alpha 0.3 S12-A：主城拍卖行与托管结算
+
+### 目标
+
+Alpha 0.3 路线图要求“主城拍卖行或摆摊的最小版本”，而玩家间经济此前只有
+面对面同步交易：双方必须同时在线、同图、3 格内。本轮交付异步拍卖行：卖家
+上架后可离开或下线，买家随时购买；手续费与成交税形成确定性的金币回收端，
+售出与补货形成回城理由。
+
+### 实际改动
+
+1. **契约**：新增 `auction.ts`——列表/快照视图、`auction.browse/sell/buy/
+cancel/claim` 命令、6 个 `AUCTION_*` 拒绝码、`rules.auction` 内容规则、
+   费用/税纯函数；扩展 `assetCommandKind` 四个拍卖种类与消息表。
+2. **内容**：基线 `rules.auction`（5% 成交税、2% 手续费最低 1 金币、8 件
+   在售、72 小时、3 格）；校验“有拍卖师无规则/有规则无拍卖师/零费用/税率
+   过高”；发布并激活 `2026.11.29.3`（checksum `951ea04a…`）。
+3. **地图**：`MAP_NPC_ROLES` 增加 `auctioneer`；主城 `(17,7)` 新增
+   「拍卖师」`town_auctioneer`；重编地图。
+4. **持久化**：迁移 `0020` 新建 `auction_listings`（快照列、状态、买家、
+   税、所得、到期、部分唯一在售索引）并为 `item_instances` 增加 `auction`
+   容器约束；物品仍归卖家所有，但背包/装备查询看不到。
+5. **应用**：`AuctionService` 读取/惰性过期/快照投影；`AssetService` 新增
+   `createAuctionListing`、`buyAuctionListing`、`cancelAuctionListing`、
+   `claimAuctionListing`，复用角色行锁、命令幂等、钱包条件更新、账本与
+   背包合并规则；`itemView` 抽成共享模块。
+6. **服务端**：拍卖浏览走社交命令门禁，资产命令走 `runAssetCommand`；校验
+   拍卖师 NPC、距离、存活与内容规则；买家成交后向卖家投递系统提示、资产
+   快照与面板刷新（`PlayerDirectory` 新增 `assets`/`auction.refresh`）。
+7. **客户端**：右停靠拍卖面板（购买/上架/我的）、HUD 拍卖师按钮、NPC 点击、
+   手续费/到手金额提示、在售剩余时间、到期取回；`ItemIcon` 抽成共享组件。
+8. **不变量**：新增 3 项拍卖检查（托管物品必须有列表、在售列表必须有托管
+   物品、已售列表不能仍有托管物品），恢复校验接受 `auction` 容器。
+
+### 命令与结果
+
+```bash
+pnpm test
+pnpm lint
+pnpm typecheck
+pnpm format:check
+pnpm build
+PLAYWRIGHT_CHROMIUM_EXECUTABLE=/root/.cache/ms-playwright/chromium-1148/chrome-linux/chrome \
+  PLAYWRIGHT_WORKERS=2 pnpm test:e2e
+LOAD_PLAYERS=50 LOAD_ATTACKERS=10 LOAD_DURATION_MS=120000 \
+  LOAD_OUTPUT=docs/phase-reports/alpha-03/auction/load-50p2a.json pnpm load:scenario
+pnpm verify:invariants docs/phase-reports/alpha-03/auction/database-invariants.txt
+```
+
+- 单元/集成：106 个文件、**827 个测试**通过（新增 18）。
+- 浏览器 E2E：全量 **64/64 通过（8.0 分钟，2 worker）**；新增
+  `tests/e2e/auction.spec.ts`（双 Browser Context 上架→购买→金币/背包）。
+- 格式/lint/类型/构建：全部通过（本容器 Node v24.22.2）。
+- 容量：50 人 × 2 分钟 50/50、接受率 98.7%、184 击杀、0 资产失败；tick
+  p50 1.36ms / p95 **3.26ms** / p99 4.0ms / max 4.85ms；资产事务 p95
+  45.37ms（`auction/load-50p2a.json`）。
+- 资产不变量：**12/12 为 0**（`auction/database-invariants.txt`）。
+- 迁移 `0020` 已应用到开发库；内容 `2026.11.29.3` 已发布并激活，Game Server
+  日志确认刷新。
+- 8584：真实 Chromium 出生点即见「拍卖师」；上架 3 瓶金创药（售价 10，手续费
+  1，金币 50→49）；「我的」显示在售 3 天；下架后物品回包、列表变为已下架。
+
+### 遇到的问题及解决方法
+
+1. **双端距离量化不一致**：拍卖师距出生格 3 格，服务端按格取整允许，客户端
+   用子格中心算出 3.54 格，HUD 按钮不出现；E2E 因移动到 `(17,9)` 掩盖了它。
+   客户端改为同样按格取整（EL-062）。
+2. **跨玩家资产只落库不送达**：买家成交只收到买家快照，卖家金币 HUD 仍停在
+   旧值。新增 `PlayerDirectory` 的资产快照与拍卖刷新投递（EL-063）。
+3. **幂等与状态检查顺序**：重复购买时先检查“列表是否在售”会返回
+   `AUCTION_LISTING_UNAVAILABLE`，而不是幂等结果；改为先认领命令再校验状态。
+4. **共享测试库的列表计数**：应用与服务端集成测试并行写同一个 `wl_test_*`
+   库，浏览会看到其他文件的在售列表；测试改为按卖家/列表 id 过滤。
+5. **格式化与编译产物**：`prettier` 重排了编译地图 JSON；地图新鲜度测试按
+   解析后的 JSON 比较，`maps:compile` 与 `format:check` 不冲突。
+
+### 尚未解决
+
+- 过期列表无强制归还/邮件，卖家不取回时物品长期停在托管容器（TD-ECO-17）。
+- 浏览最多 50 条、无搜索/分类/分页/竞拍（TD-CLI-29）；税率/手续费/上限/期限
+  未用试玩数据校准（TD-ECO-18）；列表历史无归档（TD-DATA-15）。
+- 商人/任务/副本等既有 NPC 提示仍有子格距离（TD-CLI-30）。
+- 远端 CI、5 人试玩与 30 天留存仍是 Alpha 0.3 硬门禁。
+
+### 下一步计划
+
+1. 双浏览器试玩上架→购买→到期取回，观察费率、在售上限与面板信息量。
+2. 按市场数据决定先做搜索/分类、到期邮件归还，还是竞拍。
+3. 保持全量测试、隔离 E2E、容量与 12 项资产不变量门禁。
+
+### 提交
+
+- 功能提交：`36b3e5d`
+  `feat(alpha-03): open a town auction house with escrowed listings`
+- 文档提交即本提交。
