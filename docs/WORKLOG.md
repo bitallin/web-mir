@@ -5952,3 +5952,87 @@ S10-A 让 PvP 击杀产生荣誉，但荣誉没有消耗端，防刷也只有等
 - 功能提交：`409b2ca`
   `feat(alpha-03): sell honour rewards and curb repeat kills`
 - 文档提交即本提交。
+
+## 2026-11-29 Alpha 0.3 S11-A：队伍助攻计入击杀任务
+
+### 目标
+
+组队已共享击杀经验，但任务进度只记在怪物归属者身上：两名玩家组队做同一个
+击杀任务时，只有归属者的计数前进，另一名全程参与的队员进度为 0。本轮让
+助攻事务在分享经验的同时推进**队友自己**的活动击杀任务，并把更新下发到其
+客户端；金币与掉落仍只归归属者。
+
+### 实际改动
+
+1. **应用**：`PartyKillRewardOutcome` 增加 `questUpdates`；
+   `AssetService.grantPartyKillExperience` 在锁定成员角色行与写入
+   `party_kill:<击杀引用>:<角色 id>` 幂等命令后，调用既有的
+   `advanceQuestsOnKill`，经验、任务进度与幂等行同事务提交/回滚。
+2. **服务端**：`WorldMapRoom.applyPartyReward` 把 `questUpdates` 写入该成员
+   的会话任务记录并发送 `quest.update`；升级时重发任务快照，使新解锁任务
+   立即可见。
+3. **资格**：沿用同队、存活、在线、与怪物距离 ≤ `assistRangeTiles`；
+   `assistSharePermille = 0` 时经验与任务助攻都关闭，历史 Release 行为不变。
+4. **契约注释**：更新 `partyRuleSchema` 与助攻方法说明：金币/掉落仍只归
+   击杀者，任务进度改为各自的击杀目标。
+5. **测试**：应用集成覆盖推进一次、重试不重复、不同怪物不推进；服务端集成
+   在三人队伍中验证范围内成员收到 `quest.update` 且数据库进度为 1，范围外
+   成员仍为 0。
+6. **文档**：ADR-060、ADR-035 §9 修订、ADR 索引、执行计划、状态、日志、
+   演进记录与 EL-061 同步。
+
+### 命令与结果
+
+```bash
+pnpm typecheck
+pnpm lint
+pnpm build
+pnpm test
+pnpm test:e2e
+LOAD_PLAYERS=50 LOAD_ATTACKERS=10 LOAD_DURATION_MS=120000 \
+  LOAD_OUTPUT=docs/phase-reports/alpha-03/party-quest-credit/load-50p2a.json \
+  pnpm load:scenario
+pnpm verify:invariants docs/phase-reports/alpha-03/party-quest-credit/database-invariants.txt
+```
+
+- 单元/集成：103 个文件、**809 个测试**通过（新增 1）。
+- 浏览器 E2E：全量 **63/63 通过（7.8 分钟，2 worker）**。
+- 格式/lint/类型/构建：`pnpm verify` 全部通过（本容器 Node v24.22.2）。
+- 容量：50 人 × 2 分钟 50/50、接受率 98.7%、208 击杀、0 资产失败；tick
+  p50 1.54ms / p95 **3.57ms** / p99 4.23ms / max 4.79ms；资产事务 p95
+  45.87ms（`party-quest-credit/load-50p2a.json`）。
+- 资产不变量：9/9 为 0（`party-quest-credit/database-invariants.txt`）。
+- 开发栈：84–87 于 12:49 重启到本切片代码；内容 `2026.11.29.2` 刷新无错误。
+- 无数据库迁移、无内容发布、协议版本不变。
+- 8584：两个独立 Browser Context 在主城接取「清理史莱姆」并组队，到野外
+  `wilds_slime_9` 由队长击杀，双方任务同时从 0/3 变为 1/3；截图
+  `party-quest-credit/dev-8584-party-quest-alice.png` 与 `-bob.png`。
+
+### 遇到的问题及解决方法
+
+1. **只写事务不送达的风险**：助攻事务推进任务后，若结果类型/ Room 未接上，
+   数据库正确但客户端不会刷新。实现时同时扩展返回类型与 `applyPartyReward`，
+   服务端集成测试以 `room.onMessage('quest.update')` 断言送达（EL-061）。
+2. **旧测试把“不推进任务”写成断言**：`party.integration` 的注释与共享经验
+   用例原先声明助攻不推进任务。已改为先种入两名成员的活动任务，再断言范围内
+   进度 1、范围外 0；注释与契约同步更新。
+
+### 尚未解决
+
+- 收集任务仍按各自背包，不随队友击杀共享；掉落分配规则不在本切片。
+- 12 格助攻范围与任务节奏未用真人试玩校准。
+- 任务进度与经验仍无逐笔流水（TD-DATA-11）。
+- 远端 CI、5 人试玩与 30 天留存仍是 Alpha 0.3 硬门禁。
+
+### 下一步计划
+
+1. 双浏览器试玩组队任务，观察范围、追赶与远程职业的感受；需要时只改内容。
+2. 继续按反馈在荣誉数值校准、强化/铁匠体验、行会/交易迭代与首杀/赛季之间
+   选择下一片。
+3. 保持全量测试与隔离 E2E 门禁。
+
+### 提交
+
+- 功能提交：`d5ff36e`
+  `feat(alpha-03): credit party assists with kill quest progress`
+- 文档提交即本提交。

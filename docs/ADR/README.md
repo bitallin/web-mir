@@ -63,5 +63,7 @@
 | [ADR-056](ADR-056-server-owned-auto-potion.md)                                 | 自动战斗中的服务端喝药与资源保护         | Accepted              |
 | [ADR-057](ADR-057-dungeon-seats-and-reconnect-routing.md)                      | 副本座位预留与断线回填路由               | Accepted              |
 | [ADR-058](ADR-058-pvp-kill-records-honour-and-combat-boards.md)                | PvP 击杀战绩、轻量荣誉与击杀/首领榜      | Accepted              |
+| [ADR-059](ADR-059-honour-vendor-and-diminishing-returns.md)                    | 荣誉商店、同目标递减与荣誉流水           | Accepted              |
+| [ADR-060](ADR-060-party-kill-quest-credit.md)                                  | 队伍助攻计入击杀任务进度                 | Accepted              |
 
 模板：[ADR-000-template.md](ADR-000-template.md)
