@@ -38,6 +38,7 @@
 | S8-B  | 自动战斗技能循环：内容阈值、治疗/护盾/DoT/伤害优先级、未命中修复 | 完成 | `docs/phase-reports/alpha-03/ALPHA_03_AUTO_COMBAT_REPORT.md`、ADR-055        |
 | S8-C  | 自动战斗喝药：内容阈值、最小够用药水、任务保护与玩家开关         | 完成 | `docs/phase-reports/alpha-03/ALPHA_03_AUTO_POTION_REPORT.md`、ADR-056        |
 | S9-A  | 副本断线回填：座位预留、重登路由回原实例、队伍保留与过期清理     | 完成 | `docs/phase-reports/alpha-03/ALPHA_03_DUNGEON_RECONNECT_REPORT.md`、ADR-057  |
+| S10-A | 战斗战绩：PvP 击杀/死亡/荣誉、首领计数与击杀/首领榜              | 完成 | `docs/phase-reports/alpha-03/ALPHA_03_PVP_RECORD_REPORT.md`、ADR-058         |
 
 ## S2 验收（已完成）
 
@@ -446,6 +447,24 @@
    全量浏览器 E2E 与 `pnpm verify` 结果见切片报告。
 7. 文档：ADR-057、切片报告、状态、日志、债务与演进记录同步。
 
+## S10-A 验收（已完成）
+
+1. 记录：PvP 击杀只在死亡事件确认“击杀者为玩家”时写入；击杀者与受害者按
+   角色 id 升序锁定，幂等键 `pvp:<deathId>`；重复事件不重复计数。
+2. 有效击杀：`victim.level >= killer.level - honorLevelGap` 才计入
+   `pvp_kills` 与荣誉；`pvp_deaths` 无条件 +1。边界来自 Room 固定的内容
+   Release；旧 Release 无 `rules.pvp` 时不发荣誉。
+3. 荣誉：内容 `rules.pvp.honorPerKill`/`honorLevelGap`；荣誉是非消耗声望分，
+   不进入金币、物品或交易；提交后向击杀者发送私有提示。
+4. 首领：`grantKillReward` 在同一事务内按内容 `monster.boss` 增加
+   `boss_kills`；回滚与重放不移动计数。
+5. 榜单：新增 `pvp`/`boss` board，区服隔离、只读投影；击杀榜按击杀/荣誉/
+   角色 id 排序，首领榜按计数/角色 id 排序；无有效计数时本人不上榜。
+6. 兼容：迁移 `0017` 为加法列与索引；协议版本不变，`ranking.list` board
+   枚举与条目 `deaths`/`honor` 为加法字段；历史 Release checksum 不变。
+7. 验证：契约/内容/应用/服务端单元与集成、全量浏览器 E2E、构建、容量
+   sanity、资产不变量与 8584 实测见切片报告 §5。
+
 ## 下一片选择依据
 
 1. **副本断线回填已完成（S9-A）**：剩余的是进程重启/多进程下的实例注册与
@@ -459,6 +478,9 @@
    （TD-ECO-10），用试玩数据决定是否加入失败风险。
 7. **自动战斗体验剩余**：阈值与药水消耗校准（TD-ECO-12/13）、玩家级技能
    开关（TD-CLI-27）与持久化偏好（TD-CLI-28），由三职业试玩数据决定优先级。
+8. **荣誉与竞技深化（S10-A 之后）**：击杀/首领榜已交付；荣誉暂无消耗端与
+   防互刷（TD-ECO-14/15），首杀/赛季/击杀榜历史留到 TD-ECO-09 的剩余部分，
+   由试玩数据决定是否先做荣誉商店或赛季。
 
 S6-A 已交付 3 人副本最小闭环；S6-B 已交付每日次数、通关奖励与剩余次数显示，
 关闭 TD-ECO-07 的无限刷取缺口；S7-A 交付等级/财富/行会三张只读榜单与本人
@@ -552,6 +574,11 @@ S8-A 交付装备强化，为 12 级以后提供长期装备投入与金币/材�
   仍是 TD-SRV-20 的剩余部分。新增 TD-SRV-22（空实例在等待座位期间继续运行
   固定 tick；座位 TTL 未用真实网络数据校准，P3）。无数据库迁移、无内容发布、
   协议版本不变；复用 `session.transfer.roomId`，公开 Room State 不新增字段。
+- S10-A 部分关闭 TD-ECO-09 的“击杀榜/首领榜”：新增 `pvp`/`boss` 两张只读榜；
+  首杀榜、赛季与榜单历史仍开放。新增 TD-ECO-14（荣誉无消耗端、数值未校准）
+  与 TD-ECO-15（只按等级差防刷，无账号级检测/同受害者衰减）。迁移 `0017`
+  （四个计数列与两个索引）；内容 `2026.11.29.1` 新增 `rules.pvp`；协议版本
+  不变，`ranking.list` 的 board 与条目字段为加法。
 - 保持：TD-SRV-11（队伍仅内存）、TD-CLI-17（私聊历史/黑名单等剩余）、
   TD-CLI-13（正式美术）。
 - S2 不新增数据库迁移、不改资产模型、不引入 Redis；S3-A 增加一条向前兼容

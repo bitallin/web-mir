@@ -62,5 +62,6 @@
 | [ADR-055](ADR-055-server-owned-auto-combat-skill-rotation.md)                  | 自动战斗中的服务端技能循环               | Accepted              |
 | [ADR-056](ADR-056-server-owned-auto-potion.md)                                 | 自动战斗中的服务端喝药与资源保护         | Accepted              |
 | [ADR-057](ADR-057-dungeon-seats-and-reconnect-routing.md)                      | 副本座位预留与断线回填路由               | Accepted              |
+| [ADR-058](ADR-058-pvp-kill-records-honour-and-combat-boards.md)                | PvP 击杀战绩、轻量荣誉与击杀/首领榜      | Accepted              |
 
 模板：[ADR-000-template.md](ADR-000-template.md)

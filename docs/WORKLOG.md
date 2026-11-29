@@ -5777,3 +5777,93 @@ pnpm verify:invariants docs/phase-reports/alpha-03/dungeon-reconnect/database-in
 ### 提交
 
 - 本切片功能与文档随本条记录提交。
+
+## 2026-11-29 Alpha 0.3 S10-A：PvP 击杀战绩与竞技榜
+
+### 目标
+
+Alpha 0.3 的玩法范围要求“PK 与竞争：决斗开关、野外 PK 奖励/惩罚（先做轻度：
+击杀获得少量荣誉，不爆装）；排行榜（等级/击杀/Boss）”。此前野外 PvP 只广播
+一条系统消息，没有持久战绩；排行榜只有等级、财富与行会三张。本轮让击杀留下
+跨会话的结果：PvP 击杀/死亡、轻量荣誉、首领击杀，以及击杀/首领两张只读榜。
+
+### 实际改动
+
+1. **契约**：`RANKING_BOARDS` 增加 `pvp`/`boss` 与对应快照 schema；玩家条目
+   与本人名次增加可选 `deaths`/`honor`；新增 `pvpRuleSchema` 与
+   `DEFAULT_PVP_HONOR_LEVEL_GAP`；`assetCommandKind` 增加 `pvp_kill_record`。
+2. **内容**：基线增加 `rules.pvp = { honorPerKill: 10, honorLevelGap: 10 }`；
+   校验对荣誉为 0 与等级差 > 20 产生 warning；规则节可选，历史 Release
+   checksum 不变。
+3. **持久化**：`characters` 增加 `pvp_kills`/`pvp_deaths`/`honor`/`boss_kills`
+   与两个区服索引、一个非负 CHECK；迁移 `0017`。新增 PvP/首领榜查询与
+   “本人前面人数”查询，排序分别按击杀/荣誉/角色 id 与首领计数/角色 id。
+4. **应用**：`AssetService.recordPvpKill` 按角色 id 升序锁定两行，幂等键
+   `pvp:<deathId>`，按内容等级差决定计入击杀与荣誉，死亡无条件 +1；
+   `grantKillReward` 在同一事务内按内容 `monster.boss` 增加 `boss_kills`；
+   `RankingService.pvpBoard`/`bossBoard` 复用只读投影与本人名次逻辑。
+5. **服务端**：玩家击杀死亡事件经资产队列记录，提交后向击杀者发送荣誉提示；
+   `ranking.list` 分派增加 pvp/boss。
+6. **客户端**：排行榜增加「击杀」「首领」标签；击杀榜显示击杀/阵亡，本人行
+   显示名次、击杀、阵亡与荣誉；首领榜显示首领击杀次数；无记录时提示未上榜。
+7. **测试**：契约、内容、应用集成、真实 Room 集成与浏览器 E2E 覆盖计入/不计入、
+   幂等、自我击杀拒绝、首领计数、榜单排序与并列决胜、未上榜与真实击杀后的
+   榜首/荣誉展示。
+8. **文档**：ADR-058、切片报告、执行计划、状态、债务、演进与经验同步。
+
+### 命令与结果
+
+- 单元/集成：102 个文件、**790 个测试**通过（新增 8）。
+- 浏览器 E2E：全量 **63/63 通过（7.8 分钟，2 worker）**；受影响用例单跑
+  18/18，首轮全量暴露的三个失败均定位为测试环境/顺序问题（见下方）。
+- 格式/lint/类型/测试/构建：`pnpm verify` 全部通过（本容器 Node v24.22.2）；
+  期间修复了 `combat.integration` 既有的加入竞态（见下方问题 3）。
+- 开发栈：停止会话前遗留的旧 `pnpm dev`（旧代码），84–87 于 08:49 重启到
+  S10-A 代码；`pnpm verify` 后于 09:14 再次重启；四个服务健康检查通过。
+- 内容：`2026.11.29.1` 发布并激活（checksum `3712108b…`，added=1，0 error /
+  0 warning）；Game Server 在 08:49:33 确认 `content release refreshed`。
+- 容量：50 人 × 2 分钟 50/50、接受率 98.5%、197 击杀、0 资产失败；tick
+  p50 1.49ms / p95 **4.6ms** / p99 5.18ms / max 6.48ms；资产事务 p95
+  57.06ms（`pvp-record/load-50p2a.json`）。
+- 资产不变量：7/7 为 0（`pvp-record/database-invariants.txt`）。
+- 8584 实测：真实 Chromium 新角色打开排行榜，「击杀」显示“还没有击杀记录，
+  击败其他玩家后上榜”、“首领”显示“还没有首领击杀记录”；截图
+  `pvp-record/dev-8584-kill-board.png`。
+
+### 遇到的问题及解决方法
+
+1. **新荣誉提示让旧 E2E 定位器变歧义**：死亡广播与私有荣誉提示都含“击败”，
+   `filter({ hasText: '击败' })` 从单元素变成两个，严格模式失败。改为断言
+   “存在一条击败提示”用 `.first()`，并保留独立定位器校验荣誉文案（EL-059）。
+2. **共享史莱姆刷点导致动作测试抖动**：`classes.spec.ts` 的基础攻击片段测试
+   在 2 worker 全量下偶发等到 10 秒仍为 `idle`（攻击目标被其他 spec 引走或
+   击杀）。改用开发专用 `?fresh=1&freshTransfer=1` 为该用例创建独立地图
+   Room，不降低任何断言。
+3. **`combat.integration.test.ts` 的加入竞态**：`keeps a potion that is offered
+in an open trade` 在 `createWorld`/`joinWorld` 之后才订阅
+   `combat.profile`；并行负载下延迟 profile 可能在订阅前到达，等待 5 秒超时。
+   改为等待复制的 Room state 中出现角色（同样是“已在房间”的可观察条件），
+   不改变断言；此前该用例单跑通过、首轮全量也通过。
+
+### 尚未解决
+
+- 荣誉没有消耗端，数值与等级差未用真人试玩校准（TD-ECO-14）。
+- 只按等级差防刷，没有账号级检测、同受害者衰减或异常击杀审计（TD-ECO-15）；
+  荣誉可消费前必须补齐。
+- 首领计数只有总数，没有首杀/赛季/榜单历史（TD-ECO-09 剩余）。
+- 远端 CI 首次结果、5 人试玩与 30 天留存仍是 Alpha 0.3 的硬门禁。
+
+### 下一步计划
+
+1. 在 8584 用双浏览器试玩野外击杀，观察荣誉提示、击杀榜与首领榜。
+2. 用试玩数据校准 `honorPerKill`/`honorLevelGap`，再决定先做荣誉商店还是
+   赛季/首杀。
+3. 继续按反馈在自动战斗/强化经济校准、行会/交易迭代与排行榜深化之间选择。
+
+### 提交
+
+- 功能提交：`aea568f`
+  `feat(alpha-03): record pvp kills and add kill and boss boards`
+- 测试稳定性：`6223273`
+  `test(alpha-03): stabilize world join waits in combat and animation specs`
+- 文档提交即本提交。
