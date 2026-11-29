@@ -66,5 +66,6 @@
 | [ADR-059](ADR-059-honour-vendor-and-diminishing-returns.md)                    | 荣誉商店、同目标递减与荣誉流水           | Accepted              |
 | [ADR-060](ADR-060-party-kill-quest-credit.md)                                  | 队伍助攻计入击杀任务进度                 | Accepted              |
 | [ADR-061](ADR-061-town-auction-house-escrow-and-settlement.md)                 | 主城拍卖行、托管容器与原子结算           | Accepted              |
+| [ADR-062](ADR-062-town-mailbox-and-offline-delivery.md)                        | 主城邮箱、离线投递与拍卖到期归还         | Accepted              |
 
 模板：[ADR-000-template.md](ADR-000-template.md)

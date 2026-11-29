@@ -6227,3 +6227,92 @@ pnpm verify:invariants docs/phase-reports/alpha-03/world-chat/database-invariant
 - 测试修复：`4d44c8d`
   `test(alpha-03): observe short animation clips through history`
 - 文档提交即本提交。
+
+## 2026-11-29 Alpha 0.3 S13-A：主城邮箱与拍卖到期归还
+
+### 目标
+
+拍卖到期未售出的物品此前会一直留在 `auction` 托管容器，卖家必须回拍卖行
+手动「取回」，否则物品永远不回到背包（TD-ECO-17）。本轮交付标准 MMO 的
+邮箱最小闭环：到期列表转为系统邮件，玩家在主城邮箱旁一次性领取附件与金币；
+领取是单个资产事务，背包满整体回滚，重复领取幂等，未领取不可删除。
+
+### 实际改动
+
+1. **契约**：新增 `mail.ts`（快照、附件、四个命令、50 封/8 附件/3 格等
+   常量）；`CLIENT_MESSAGES` 增加 `mail.list/read/claim/delete`，
+   `SERVER_MESSAGES` 增加 `mail.snapshot`，拒绝码增加
+   `MAIL_UNAVAILABLE/NOT_FOUND/NOT_CLAIMED`，资产命令种类增加 `mail_claim`，
+   `MAP_NPC_ROLES` 增加 `mailbox`。
+2. **持久化**：迁移 `0021` 新建 `mail_messages`（收件人、发件方、主题、正文、
+   金币、来源列表、已读/已领取/已删除）与 `mail_attachments`（邮件+位置主键、
+   物品唯一）；`item_instances` 增加 `mail` 容器并替换 CHECK。
+3. **应用**：`MailService` 负责惰性到期转换、私有快照、已读与删除保护；
+   `AssetService.claimMail` 锁角色/邮件/附件，按背包模拟放置全部附件，金币与
+   `currency_ledger(reason=mail_claim)` 同事务入账，失败整体回滚。
+4. **服务端**：四个命令复用社交/资产门禁与 NPC 距离校验；邮箱 NPC
+   `town_mailbox` 位于主城 `(19,8)`，出生点 3 格内；公开 Room State 不新增
+   字段。
+5. **客户端**：右停靠邮箱面板（未读点、正文、附件图标、金币、领取、删除），
+   HUD「邮箱 N」按钮；与其他右栏面板互斥。
+6. **地图**：`starter_town.tmj` 增加邮箱 NPC 并重编译；其余地图无变化。
+7. **不变量**：新增 3 项邮件容器/附件/已领取检查。
+
+### 命令与结果
+
+```bash
+pnpm test
+pnpm typecheck
+pnpm lint
+pnpm format:check
+pnpm build
+PLAYWRIGHT_CHROMIUM_EXECUTABLE=/root/.cache/ms-playwright/chromium-1148/chrome-linux/chrome \
+  PLAYWRIGHT_WORKERS=2 pnpm test:e2e
+LOAD_PLAYERS=50 LOAD_ATTACKERS=10 LOAD_DURATION_MS=120000 \
+  LOAD_OUTPUT=docs/phase-reports/alpha-03/mail/load-50p2a.json pnpm load:scenario
+pnpm verify:invariants docs/phase-reports/alpha-03/mail/database-invariants.txt
+```
+
+- 单元/集成：109 个文件、**840 个测试**通过（新增 10）。
+- 浏览器 E2E：全量 **66/66 通过（8.4 分钟，2 worker）**；新增
+  `tests/e2e/mail.spec.ts`。首轮全量中 `classes.spec` 的战士攻击片段在
+  2 worker 下超时，单跑 5/5 通过、全量重跑 66/66 通过；未降低其断言。
+- 格式/lint/类型/构建：全部通过（本容器 Node v24.22.2）。
+- 容量：50 人 × 2 分钟 50/50、接受率 98.9%、206 击杀、0 资产失败；tick
+  p50 1.29ms / p95 **2.82ms** / p99 3.99ms / max 4.35ms；资产事务 p95
+  42.07ms（`mail/load-50p2a.json`）。
+- 资产不变量：**15/15 为 0**（`mail/database-invariants.txt`）。
+- 开发栈：84–87 于 16:08 重启到本切片代码；迁移 `0021` 已应用，内容
+  `2026.11.29.3` 刷新正常。8584 真实 Chromium 在出生点看到「邮箱」NPC 与
+  HUD 按钮，打开面板显示空邮箱与引导文案。
+
+### 遇到的问题及解决方法
+
+1. **领取后附件行未清理**：附件按空槽落包时物品实例仍在，`mail_attachments`
+   继续指向它；列表会显示「已领取但仍有附件」。改为领取事务末尾删除该邮件
+   全部附件行；应用集成测试在实现后立即抓到这个缺陷。
+2. **ADR 编号**：拍卖代码注释写成 ADR-062，实际文件是 ADR-061；本轮新增
+   邮箱 ADR 时把拍卖注释改回 ADR-061，邮箱使用 ADR-062。
+3. **地图编译格式噪声**：`maps:compile` 重写全部编译地图；编译后运行
+   Prettier，最终只有 `starter_town` 新增 NPC 与 checksum 变化。
+
+### 尚未解决
+
+- 转换仍以卖家打开邮箱为触发，无全局定时清扫；没有打开的卖家物品继续留在
+  托管容器（TD-ECO-17 剩余）。
+- 邮件无过期清理与归档（TD-DATA-16）；无分页、未读不主动推送、只有系统邮件
+  （TD-CLI-32）。
+- 缺少真实 Room 的邮件集成测试，当前由应用集成与浏览器 E2E 覆盖完整链路。
+- 远端 CI、5 人试玩与 30 天留存仍是 Alpha 0.3 硬门禁。
+
+### 下一步计划
+
+1. 双浏览器试玩拍卖到期 → 邮箱领取，观察「回城取信」的节奏。
+2. 按试玩反馈决定先做全局到期清扫、邮件过期清理，还是玩家寄信/离线消息。
+3. 保持全量测试、隔离 E2E、容量与 15 项资产不变量门禁。
+
+### 提交
+
+- 功能提交：`beff4cb`
+  `feat(alpha-03): deliver expired auction items through a town mailbox`
+- 文档提交即本提交。
