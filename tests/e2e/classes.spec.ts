@@ -36,6 +36,7 @@ async function registerWorld(
   browser: Browser,
   prefix: string,
   classId: ClassId,
+  options: { freshTransfer?: boolean } = {},
 ): Promise<WorldPage> {
   const context = await browser.newContext();
   const page = await context.newPage();
@@ -43,7 +44,7 @@ async function registerWorld(
   const username = `${prefix.toLowerCase()}_${token()}`;
   const characterName = `${prefix}${token()}`;
 
-  await page.goto('/?fresh=1');
+  await page.goto(options.freshTransfer === true ? '/?fresh=1&freshTransfer=1' : '/?fresh=1');
   await page.getByRole('tab', { name: '注册' }).click();
   await page.getByTestId('auth-username').fill(username);
   await page.getByTestId('auth-password').fill(PASSWORD);
@@ -135,7 +136,9 @@ for (const classId of ['warrior', 'mage', 'taoist'] as const) {
 
 test('a warrior swings the basic attack clip at a slime', async ({ browser }) => {
   mkdirSync(ARTIFACT_DIR, { recursive: true });
-  const { page } = await registerWorld(browser, 'Swing', 'warrior');
+  // A dedicated room per map keeps another spec from pulling this spawn out
+  // of range between the arrival check and the swing (TD-QA-11).
+  const { page } = await registerWorld(browser, 'Swing', 'warrior', { freshTransfer: true });
   await transferToWilds(page);
   await moveTo(page, SLIME_TILE.x, SLIME_TILE.y - 1);
 

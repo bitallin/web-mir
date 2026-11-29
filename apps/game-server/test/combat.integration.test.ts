@@ -918,8 +918,12 @@ describe.runIf(databaseUrl !== undefined)('world_map combat', () => {
     aliceRoom.onMessage('trade.state', (payload: unknown) => {
       trades.push(tradeStateSchema.parse(payload));
     });
-    await waitForMessage(aliceRoom, 'combat.profile', (payload) =>
-      combatProfileSchema.parse(payload),
+    // The delayed profile can be delivered before the join promise resolves,
+    // so gate on replicated state instead of subscribing after the fact.
+    await waitUntil(
+      () => aliceRoom.state.players.get(alice.character.id) !== undefined,
+      5_000,
+      'alice in room state',
     );
     // A joinById can deliver the profile before the promise resolves; waiting
     // on the replicated state is the observable "both are in the room" gate.
