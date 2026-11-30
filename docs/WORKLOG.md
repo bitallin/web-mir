@@ -7057,3 +7057,34 @@ Skills”，本轮只做研究与设计，不修改核心代码、协议、内�
 - 新注册的 MCP 服务器需重启会话才进入工具列表；本次用独立 MCP 客户端完成
   端到端验证。
 - 未跑 `pnpm verify`/E2E：本次只新增工具脚本与文档，未改产品代码。
+
+## 2026-11-30 Blender MCP 改为项目级接入（`.mcp.json`）
+
+### 目标
+
+让“当前项目”直接带上 Blender MCP，而不是只在 `~/.claude.json` 的 local
+scope 里存在。
+
+### 实际改动
+
+- 新增 `.mcp.json`（project scope）：`blender` → `./scripts/blender-mcp/mcp-server.sh`。
+- 新增 `scripts/blender-mcp/mcp-server.sh`：本机优先用 Blender 自带 Python 3.11
+  与阿里云 PyPI 镜像，其他机器退回 `uvx mcp-for-blender`。
+- 删除 `~/.claude.json` 中的 local scope 条目，避免同名重复。
+- 本项目条目加入 `enabledMcpjsonServers: ["blender"]`，完成项目 scope 批准。
+- 更新 `docs/BLENDER_MCP_SETUP.md` 的注册与批准说明。
+
+### 命令与结果
+
+| 命令 | 结果 |
+| --- | --- |
+| `claude mcp list` | `blender: ./scripts/blender-mcp/mcp-server.sh - ✔ Connected` |
+| stdio `initialize` 探针（项目根目录） | 返回 `MCP for Blender 1.30.0` 与工具能力 |
+| MCP SDK 探针 | `PROBE 4.5.17 LTS`，12 个工具 |
+
+### 未验证 / 风险
+
+- 当前会话仍是启动时加载的配置，工具列表需重启会话后才出现；已用独立
+  MCP 客户端验证链路。
+- 项目 scope 的允许按服务器名记录，`.mcp.json` 后续改动会直接生效；该文件
+  需按可执行代码对待。

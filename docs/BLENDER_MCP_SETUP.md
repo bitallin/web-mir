@@ -46,22 +46,32 @@ scripts/blender-mcp/start-blender.sh > /tmp/blender-mcp.log 2>&1 &
 scripts/blender-mcp/stop-blender.sh
 ```
 
-MCP 注册命令（已执行，local scope，写在 `~/.claude.json` 的项目条目里）：
+MCP 通过仓库根目录的 `.mcp.json` 以 **project scope** 接入，命令指向
+`scripts/blender-mcp/mcp-server.sh`。包装脚本在本机优先用 Blender 自带的
+Python 与国内 pypi 镜像（本机无 Python ≥3.10、GitHub Python 构建下载不通），
+其他机器上自动退回普通的 `uvx mcp-for-blender`：
 
-```bash
-claude mcp add blender --scope local \
-  -e UV_DEFAULT_INDEX=https://mirrors.aliyun.com/pypi/simple \
-  -e UV_PYTHON_DOWNLOADS=never \
-  -- /usr/local/bin/uvx --python /opt/blender/4.5/python/bin/python3.11 mcp-for-blender
+```json
+{
+  "mcpServers": {
+    "blender": {
+      "type": "stdio",
+      "command": "./scripts/blender-mcp/mcp-server.sh",
+      "args": []
+    }
+  }
+}
 ```
 
-镜像与 `--python` 参数是本机网络/运行时约束（无 Python ≥3.10、GitHub
-Python 构建下载不通），换机器时应去掉。
+项目 scope 的服务器首次使用需要一次批准（应用内提示，或把 `blender` 写进
+`~/.claude.json` 该项目条目的 `enabledMcpjsonServers`）。当前已加入本项目允许
+列表；注意允许是按服务器名记录的，之后 `.mcp.json` 内容改动仍会直接生效，
+改动这个文件时要像对待可执行代码一样审查。
 
 验证：
 
 ```bash
-claude mcp list          # blender: ... ✔ Connected
+claude mcp list          # blender: ./scripts/blender-mcp/mcp-server.sh - ✔ Connected
 ```
 
 MCP 工具要在会话启动时加载，新注册的服务器需要重启会话/应用后才出现。
