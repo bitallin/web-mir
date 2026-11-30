@@ -3,7 +3,8 @@
 > 调研日期：2026-11-30（同日按复核意见修订）
 > 范围：8 个开源 GameDev / Agent Skills 项目 + Phaser 官方 Skills 的源码级
 > 评估，以及 Web Legend 项目级 Skills 体系与战斗样板计划。
-> 状态：**研究与设计完成，未修改任何核心代码、协议、内容或架构。**
+> 状态：**研究与设计完成；第一批 4 个 Skills 已创建，八方向已按 ADR-065 落地。**
+> 实现记录见 `docs/phase-reports/alpha-03/ALPHA_03_EIGHT_DIRECTION_REPORT.md`。
 
 ## 文档索引
 
