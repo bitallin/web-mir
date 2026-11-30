@@ -20,7 +20,7 @@ function token(): string {
 
 async function registerWorld(
   browser: Browser,
-  classId: 'warrior' | 'mage' = 'warrior',
+  classId: 'warrior' | 'mage' | 'taoist' = 'warrior',
 ): Promise<Page> {
   const context = await browser.newContext();
   const page = await context.newPage();
@@ -216,24 +216,26 @@ test('the hero and the wolf render matching eight-direction sheets', async ({ br
     .toBe(true);
 });
 
-test('the mage wears its reviewed master without a client import', async ({ browser }) => {
-  const page = await registerWorld(browser, 'mage');
-  await expect
-    .poll(async () => (await appearance(page))?.textureKey, { timeout: 20_000 })
-    .toBe('character-mage');
-  await expect.poll(async () => (await appearance(page))?.clip, { timeout: 10_000 }).toBe('idle');
+for (const classId of ['mage', 'taoist'] as const) {
+  test(`the ${classId} wears its reviewed master without a client import`, async ({ browser }) => {
+    const page = await registerWorld(browser, classId);
+    await expect
+      .poll(async () => (await appearance(page))?.textureKey, { timeout: 20_000 })
+      .toBe(`character-${classId}`);
+    await expect.poll(async () => (await appearance(page))?.clip, { timeout: 10_000 }).toBe('idle');
 
-  await hideHud(page);
-  await page.screenshot({ path: join(ARTIFACT_DIR, 'mage-hero-full.png') });
+    await hideHud(page);
+    await page.screenshot({ path: join(ARTIFACT_DIR, `${classId}-hero-full.png`) });
 
-  await page.evaluate(() => window.__webLegendDebug?.moveToTile(22, 10));
-  await expect
-    .poll(async () => (await appearance(page))?.clip, {
-      timeout: 10_000,
-      intervals: [50, 100, 200],
-    })
-    .toBe('walk');
-});
+    await page.evaluate(() => window.__webLegendDebug?.moveToTile(22, 10));
+    await expect
+      .poll(async () => (await appearance(page))?.clip, {
+        timeout: 10_000,
+        intervals: [50, 100, 200],
+      })
+      .toBe('walk');
+  });
+}
 
 test('a kill drops loot and the pickup is confirmed by the server', async ({ browser }) => {
   const page = await registerWorld(browser);

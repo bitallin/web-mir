@@ -203,6 +203,11 @@ describe('asset manifest', () => {
     expect(mage?.frames).toBe(16);
     expect(mage?.animations?.cast?.frames).toEqual([10, 11, 12]);
 
+    const taoist = manifest.characters.hero_taoist;
+    expect(taoist?.kind).toBe('hand-authored');
+    expect(taoist?.frames).toBe(16);
+    expect(taoist?.animations?.attack?.frames).toEqual([6, 7, 8, 9]);
+
     const wolf = manifest.characters.monster_forest_wolf;
     expect(wolf?.kind).toBe('hand-authored');
     expect(wolf?.frameWidth).toBe(40);
@@ -215,6 +220,7 @@ describe('asset manifest', () => {
     const manifest = assetManifestSchema.parse(rawAssetManifest);
     expect(manifest.classSheets?.warrior).toBe('hero_warrior');
     expect(manifest.classSheets?.mage).toBe('hero_mage');
+    expect(manifest.classSheets?.taoist).toBe('hero_taoist');
     const broken = {
       ...manifest,
       classSheets: { warrior: 'hero_missing' },
