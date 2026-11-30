@@ -5,6 +5,8 @@
 > 计划：`docs/skills-research/06_COMBAT_VERTICAL_SLICE.md`
 > 美术基线：`docs/ART_DIRECTION.md` v0.2
 > 资源来源：`docs/phase-reports/alpha-03/combat-sample/PROVENANCE.md`
+> 后续：表现层可插拔化把 manifest 升到 `alpha0.5.0` 并新增 `classSheets`，
+> 见 `docs/PRESENTATION_ARCHITECTURE.md`；本报告的验证数字对应 `alpha0.4.0`。
 
 ## 1. 目标与非目标
 

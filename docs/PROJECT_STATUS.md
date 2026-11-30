@@ -22,19 +22,21 @@
 - **最近里程碑**：战斗样板 v1——英雄战士（`hero_warrior`，32×48、16 列 ×
   8 方向）与森林狼（`monster_forest_wolf`，40×40、12 列 × 8 方向）手工母版，
   确定性构建；攻击挥砍弧、命中爆点、受击白闪、伤害数字弹出、相机轻震与死亡
-  爆点接入；manifest 升到 `alpha0.4.0`，四张地图重编译。**864 个单元/集成
+  爆点接入；manifest 升到 `alpha0.4.0`，四张地图重编译。**874 个单元/集成
   测试**、战斗样板 E2E **2/2**、角色 E2E **6/6**、全量 E2E **71/71**、
   lint/typecheck/build 通过；
   修复怪物名字牌声明位置错误（名字牌重叠）。四/八方向结论：保留八方向。
   证据：`docs/phase-reports/alpha-03/COMBAT_VERTICAL_SLICE_REPORT.md`、
   `docs/phase-reports/alpha-03/combat-sample/`、
   `docs/phase-reports/alpha-03/combat-sample/PROVENANCE.md`。
-- **正在工作**：战斗样板 v1 已交付，人类美术评审未完成；战士/森林狼之外的
-  职业与怪物仍是占位或几何剪影；全量 E2E 71/71 已通过（9.0 分钟）。下一步：组织
-  母版评审（1280×720 / 1600×1000），通过后按同一管线扩展其余职业/怪物，并把
+- **正在工作**：表现层已可插拔化——manifest 新增 `classSheets`，资源按文件名
+  自动解析，怪物按 `monster_<templateId>` 自动发现，战斗特效与数字样式集中到
+  `presentation/effects`，HUD 色值走 `:root` 变量；见
+  `docs/PRESENTATION_ARCHITECTURE.md`。人类美术评审未完成；战士/森林狼之外的
+  职业与怪物仍是占位或几何剪影。下一步：按同一管线扩展其余职业/怪物，并把
   流程定稿为 `wl-sprite-animation`、`wl-game-feel-vfx`。拍卖行竞价试玩仍待
   人工反馈。
-- **最近提交**：战斗样板 `09463e9`；八方向 `ed7151d`、首批 Skills
+- **最近提交**：表现层可插拔 `de5dd65`、战斗样板 `09463e9`；八方向 `ed7151d`、首批 Skills
   `baf661a`；功能基线仍含 S15-A `af76f2b`。技能调研 `945e2bf`、复核 `d7ce7f3`。
 - **未完成/阻塞**：5 人试玩与 30 天留存（Alpha 0.3 门禁，需真人数据）；远端
   CI 首次 verify/e2e（本环境无 gh）；竞价无保留价、加价幅度固定 1 金币、无
@@ -115,23 +117,24 @@
 
 ### 文档地图
 
-| 文档                         | 作用                                 |
-| ---------------------------- | ------------------------------------ |
-| `AGENTS.md`                  | 不可违反的工程与协作规则             |
-| `PROJECT_STATUS.md`          | 唯一权威状态入口（本文件）           |
-| `PRODUCT_VISION.md`          | 产品使命、支柱、体验循环、决策边界   |
-| `PROJECT_ROADMAP.md`         | 版本路线与门禁                       |
-| `ALPHA_03_EXECUTION_PLAN.md` | 当前版本切片、验收与债务影响         |
-| `EVOLUTION_LOG.md`           | 里程碑级决策、结果与反思             |
-| `WORKLOG.md`                 | 任务级命令、改动、测试输出（追加式） |
-| `TECHNICAL_DEBT.md`          | 债务编号、证据、影响与处理版本       |
-| `ENGINEERING_LEARNINGS.md`   | 有证据的可复用工程经验               |
-| `ADR/`                       | 不可默默更改的架构决策               |
-| `phase-reports/`             | 阶段/切片报告与截图、日志、指标证据  |
-| `runbooks/`                  | 部署、恢复与演练手册                 |
-| `skills-research/`           | 开源 GameDev Skills 评估与项目级体系 |
-| `ART_DIRECTION.md`           | 视觉基线（2:1、八方向、调色板、HUD） |
-| `.claude/skills/`            | 第一批 4 个项目级 Skills             |
+| 文档                           | 作用                                 |
+| ------------------------------ | ------------------------------------ |
+| `AGENTS.md`                    | 不可违反的工程与协作规则             |
+| `PROJECT_STATUS.md`            | 唯一权威状态入口（本文件）           |
+| `PRODUCT_VISION.md`            | 产品使命、支柱、体验循环、决策边界   |
+| `PROJECT_ROADMAP.md`           | 版本路线与门禁                       |
+| `ALPHA_03_EXECUTION_PLAN.md`   | 当前版本切片、验收与债务影响         |
+| `EVOLUTION_LOG.md`             | 里程碑级决策、结果与反思             |
+| `WORKLOG.md`                   | 任务级命令、改动、测试输出（追加式） |
+| `TECHNICAL_DEBT.md`            | 债务编号、证据、影响与处理版本       |
+| `ENGINEERING_LEARNINGS.md`     | 有证据的可复用工程经验               |
+| `ADR/`                         | 不可默默更改的架构决策               |
+| `phase-reports/`               | 阶段/切片报告与截图、日志、指标证据  |
+| `runbooks/`                    | 部署、恢复与演练手册                 |
+| `skills-research/`             | 开源 GameDev Skills 评估与项目级体系 |
+| `ART_DIRECTION.md`             | 视觉基线（2:1、八方向、调色板、HUD） |
+| `PRESENTATION_ARCHITECTURE.md` | 素材/特效/UI 的可替换边界与回退规则  |
+| `.claude/skills/`              | 第一批 4 个项目级 Skills             |
 
 ## 0. Alpha 0.2 切片 1：主城杂货商与经济闭环（2026-11-25）
 

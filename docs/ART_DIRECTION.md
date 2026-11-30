@@ -110,6 +110,7 @@
 - `content/assets/generateCharacters.ts` 仍是**程序化占位器**，用于灰盒/测试；
 - manifest 的 `kind: procedural-placeholder` 必须保留到正式资产替换；
 - 正式资产走 `wl-game-asset-pipeline` 的“生成 → 构建”两阶段；
+- 素材/特效/UI 的替换边界与回退规则见 `docs/PRESENTATION_ARCHITECTURE.md`；
 - 八方向已由 ADR-065 采用；正式美术只需保持 8 行顺序与 manifest 描述。
 
 ## 10. 已决与待定

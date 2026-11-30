@@ -6861,3 +6861,59 @@ Skills”，本轮只做研究与设计，不修改核心代码、协议、内�
 
 - `09463e9` `feat(alpha-03): add the hero and wolf combat slice`
 - 本条记录与证据随后续 docs 提交归档。
+
+---
+
+## 2026-11-30 表现层可插拔化：素材 / 特效 / HUD
+
+### 目标
+
+战斗样板通过后，先把“换素材、换特效、换 UI 不改场景代码”的边界立起来，再扩
+职业/怪物；避免在 `WorldScene` 里继续堆 URL、颜色和 `if (skillId)`。
+
+### 实际改动
+
+- manifest 新增 `classSheets`（`warrior → hero_warrior`），版本 `alpha0.5.0`；
+  契约校验引用必须存在；四张地图重编译。
+- 新增 `presentation/assetRegistry.ts`：
+  - Vite glob 自动解析 `content/assets/generated/*.png`，新增资源无需改 import；
+  - `sheetIdForClass` / `characterForClass`：职业 → 图集（覆盖优先，缺失回退）；
+  - `monsterTemplateId` / `monsterSheets`：`monster_<templateId>` 自动发现。
+- `mapCatalog.ts` 改为使用注册表，删除全部硬编码图片 URL。
+- 新增 `presentation/effects.ts`：
+  - `DAMAGE_STYLES`、`EFFECT_TONES`、`EFFECT_TIMING` 成为特效唯一配置；
+  - `CombatEffects` 提供 `text/impact/slash/skillLink/death` 与
+    `activeImpacts()`；`WorldScene` 只决定“发生了什么”。
+- 新增 `presentation/settings.ts`：localStorage 控制 `effects`、`screenShake`；
+  关闭装饰时伤害数字仍显示。
+- HUD：新增 `--gold-bright` 变量并替换硬编码色值；换皮边界写入架构文档。
+- 新增 `docs/PRESENTATION_ARCHITECTURE.md`：分层、替换步骤、回退矩阵、验证。
+
+### 命令与结果
+
+| 命令                                                | 结果                     |
+| --------------------------------------------------- | ------------------------ |
+| `pnpm maps:compile`                                 | 4 张地图，`alpha0.5.0`   |
+| `pnpm exec vitest run presentation + mapRuntime`    | 31 passed                |
+| `pnpm typecheck`                                    | 通过                     |
+| `pnpm lint`                                         | 通过                     |
+| `pnpm test:e2e combatSample + classes + autoAttack` | 9/9 passed（1.4 分钟）   |
+| `pnpm test`                                         | 874 passed / 111 files   |
+| `pnpm test:e2e`（全量）                             | 71/71 passed（9.2 分钟） |
+
+### 决策
+
+1. 资源用**命名约定 + manifest**，不引入插件运行时或配置语言；
+2. 特效配置集中在 `presentation/effects`，场景不出现技能 id 分支；
+3. 关闭特效不关闭伤害数字——数字是信息，不是装饰；
+4. 设置只在场景创建时读取，避免运行中状态分裂；
+5. HUD 继续用 CSS 变量 + 稳定 `data-testid`，换皮不改测试契约。
+
+### 未验证 / 风险
+
+- 人类美术评审仍未完成；扩展职业/怪物前仍需母版评审。
+- 技能特效目前只有 `physical/critical/skill` 三套色调，未按具体技能分派。
+- 设置没有 UI 入口，只能通过 localStorage 调整（后续接入 HUD 设置面板）。
+- 首次 `pnpm test` 与全量 E2E 并行时出现 1 条失败；串行复跑 874/874 通过，
+  判断为并行资源竞争，不是代码失败。
+- 全量 E2E 71/71、`pnpm build` 通过。
