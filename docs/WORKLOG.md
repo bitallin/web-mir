@@ -6717,3 +6717,71 @@ Skills”，本轮只做研究与设计，不修改核心代码、协议、内�
 2. 若批准，按 05 落地批次 0–2，并以核心战斗循环做体验评审/画布视觉 QA
    试点。
 3. 试点通过后按 06 启动战斗样板；四/八方向按对比结果决定是否写 ADR。
+
+## 2026-11-30 八方向角色表现与第一批 Skills 落地
+
+### 目标
+
+按用户决定采用八方向（参考传奇标准），把 ADR-043 的八方向移动落到角色表现；
+同时落地第一批 4 个项目级 Skills，为战斗样板提供流程与验收基础。
+
+### 实际改动
+
+- ADR-065：八方向图集、方向行序、资源布局、协议/数据兼容与回退。
+- 契约：`CHARACTER_DIRECTIONS` 8 项；`assetCharacterSchema.directions` 要求
+  8 行；导出方向类型。
+- 资源：manifest 升到 `alpha0.3.0`；三职业图集 320×384；占位图 64×384；
+  四张编译地图重算。
+- 客户端：`directionRowFor` 按方向名映射行；`setMotion` 保留 0–7；
+  `appearance()` 暴露 `facing`/`row`。
+- 测试：契约 8 方向、方向映射单测、斜向真实浏览器 E2E + 截图。
+- Skills：`.claude/skills/` 创建 `wl-game-experience-review`、
+  `wl-visual-game-qa`、`wl-art-direction`、`wl-game-asset-pipeline` 及
+  references。
+- 美术：`docs/ART_DIRECTION.md` v0.1（2:1、32×48、八方向、调色板、HUD）。
+
+### 命令与结果
+
+| 命令                                            | 结果                                          |
+| ----------------------------------------------- | --------------------------------------------- |
+| `pnpm assets:generate`                          | 3 张 320×384 职业图 + 64×384 占位图 + 53 图标 |
+| `pnpm maps:compile`                             | 4 张地图，`assetManifestVersion=alpha0.3.0`   |
+| `pnpm typecheck`                                | 通过（Node 24.22.2；项目声明 26）             |
+| `pnpm lint`                                     | 通过                                          |
+| `pnpm test`                                     | 863 passed / 109 files                        |
+| `pnpm build`                                    | 通过                                          |
+| `pnpm test:e2e classes + movement + autoAttack` | 10/10 passed（1.4 分钟）                      |
+
+证据：`docs/phase-reports/alpha-03/eight-direction/`（8 行图集预览、斜向整页与
+画布截图）、`docs/phase-reports/alpha-03/ALPHA_03_EIGHT_DIRECTION_REPORT.md`。
+
+### 问题与处理
+
+1. `maps:compile` 直接输出的 JSON 数组逐项换行，导致 2 万行噪声 diff；运行
+   Prettier 后只保留 `assetManifestVersion` 与 checksum 变化。
+2. E2E 的 `global.d.ts` 仍用旧 `PlayerAppearance` 形状，typecheck 报缺
+   `facing/row`；同步测试类型声明。
+3. 本容器 Node 为 24.22.2，pnpm 持续提示 engine 不匹配；测试/构建可跑，但
+   Node 26 门禁仍未在本机复跑。
+4. 完整 68 条 E2E 未重跑；本轮只跑角色/移动/自动攻击 10 条。
+
+### 未验证 / 风险
+
+- 八方向仍是程序化占位美术，斜向与正向差异有限；正式轮廓/光位/动作质量待
+  样板评审。
+- 怪物仍为几何造型，未使用八方向图集。
+- 战斗样板尚未开始；`wl-sprite-animation`/`wl-game-feel-vfx` 尚未建为 Skill。
+- 截图会随正式美术变化，按切片归档，不覆盖历史。
+
+### 下一步
+
+1. 重启开发栈到本切片，在 8584 观察八方向移动/攻击。
+2. 按 `docs/skills-research/06_COMBAT_VERTICAL_SLICE.md` 启动战斗样板：先做
+   战士母版与五动作、一个怪物、特效/命中反馈、地图局部与 HUD。
+3. 用 `wl-art-direction` 批准母版，用 `wl-game-asset-pipeline` 走生成/构建
+   两阶段，用 `wl-visual-game-qa` 做画布断言。
+
+### 提交
+
+- `ed7151d` `feat(alpha-03): render eight-direction character sheets`
+- `baf661a` `docs(skills): land the first four project skills`

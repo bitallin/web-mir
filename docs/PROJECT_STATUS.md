@@ -17,29 +17,22 @@
   S7-B 经济与容量门禁、S8-A 装备强化、S8-B 自动战斗技能循环、S8-C 自动战斗
   喝药、S9-A 副本断线回填、S10-A PvP 击杀战绩与竞技榜、S10-B 荣誉商店与
   防刷、S11-A 队伍任务助攻、S12-A 主城拍卖行、S12-B 世界频道、S13-A 主城
-  邮箱、S13-B 玩家邮件、S14-A 拍卖行浏览、S15-A 拍卖行竞价、移动手感修复与
-  Alpha 0.2 的 S1–S4-G 均已交付。
-- **最近里程碑**：拍卖行竞价——买家可在一口价以下对在售物品出价，金币当场
-  托管；被超过、一口价买走或卖家下架时恰好退回一次；到期后最高出价者收到
-  物品邮件、卖家收到税后金币邮件。浏览、打开邮箱与每 60 秒后台清扫三个触发
-  点共用同一幂等结算；列表最高价只由 `auction_bids` 的 `active` 行派生，
-  部分唯一索引保证一件在售最多一条有效出价。**860 个单元/集成测试**（新增 9）、
-  拍卖 E2E 2/2 与全量 E2E 串行 **68/68**（16.5 分钟）、构建、50 人 × 2 分钟容量
-  （tick p95 5.79ms、0 资产失败）与 **19 项**资产不变量通过。无迁移之外的内容
-  发布，协议版本不变。证据：
-  `docs/phase-reports/alpha-03/ALPHA_03_AUCTION_BIDDING_REPORT.md`、
-  `docs/phase-reports/alpha-03/auction/`、`.../auction-bidding/`。
-- **正在工作**：开发栈 84–87 已重启到 S15-A 代码（进程组 17012，06:00）；
-  激活内容仍为 `2026.11.29.3`（checksum `951ea04a…`），迁移 `0023` 已应用。
-  出价输入、领先/退回提示与「我的竞价」页签待 8584 人工试玩。**Skills 体系
-  调研与复核已完成（2026-11-30，仅文档）**：评估 8 个开源 GameDev Skills 与
-  Phaser 官方 7 个 Skills，产出 9 个候选项目级 Skills、风险清单、第一批 4 个
-  集成计划与战斗样板/四八方向决策计划，见 `docs/skills-research/`；第一批
-  试点改为核心战斗循环，视觉 QA 覆盖 Phaser 画布，拍卖行仅作 UI 案例。未安装
-  第三方 Skill、未修改代码/协议/内容/架构，待决定是否实施第一批与样板。
-- **最近提交**：2026-11-30 技能调研 `945e2bf`、复核修订 `d7ce7f3`（仅 docs）；
-  功能仍为 S15-A `af76f2b`，上一轮 S14-A `4397b61`/`e311fa6`、S13-B
-  `6980a7c`、S13-A `beff4cb`。
+  邮箱、S13-B 玩家邮件、S14-A 拍卖行浏览、S15-A 拍卖行竞价、八方向角色表现、
+  移动手感修复与 Alpha 0.2 的 S1–S4-G 均已交付。
+- **最近里程碑**：八方向角色表现——ADR-065 把角色图集从 4 行扩到 8 行
+  （`n,e,s,w,ne,se,sw,nw`），客户端按 manifest 方向名解析行，斜向移动不再
+  `% 4` 回退；manifest 升到 `alpha0.3.0`，四张地图重编译。**863 个单元/集成
+  测试**、角色/移动/自动攻击 E2E **10/10**、lint/typecheck/build 与真实浏览器
+  斜向断言通过。第一批 4 个项目级 Skills 已创建，`docs/ART_DIRECTION.md` v0.1
+  已建立。证据：`docs/phase-reports/alpha-03/ALPHA_03_EIGHT_DIRECTION_REPORT.md`、
+  `docs/phase-reports/alpha-03/eight-direction/`、`docs/ADR/ADR-065-eight-direction-character-animation.md`。
+- **正在工作**：八方向代码已落地，开发栈需重启到本切片后才能在 8584 看到新
+  图集；战斗样板尚未开始。下一步按 `docs/skills-research/06_COMBAT_VERTICAL_SLICE.md`
+  做正式角色/怪物母版、五动作、特效、命中反馈、地图局部与 HUD；先用
+  `wl-art-direction` 批准母版，再走 `wl-game-asset-pipeline` 的生成/构建两阶段。
+  拍卖行竞价试玩仍待人工反馈。
+- **最近提交**：八方向 `ed7151d`、首批 Skills `baf661a`；功能基线仍含 S15-A
+  `af76f2b`。技能调研 `945e2bf`、复核 `d7ce7f3`。
 - **未完成/阻塞**：5 人试玩与 30 天留存（Alpha 0.3 门禁，需真人数据）；远端
   CI 首次 verify/e2e（本环境无 gh）；竞价无保留价、加价幅度固定 1 金币、无
   防狙击延时、卖家可在有出价时下架（TD-ECO-19）；结算清扫是进程内定时器，
@@ -133,6 +126,8 @@
 | `phase-reports/`             | 阶段/切片报告与截图、日志、指标证据  |
 | `runbooks/`                  | 部署、恢复与演练手册                 |
 | `skills-research/`           | 开源 GameDev Skills 评估与项目级体系 |
+| `ART_DIRECTION.md`           | 视觉基线（2:1、八方向、调色板、HUD） |
+| `.claude/skills/`            | 第一批 4 个项目级 Skills             |
 
 ## 0. Alpha 0.2 切片 1：主城杂货商与经济闭环（2026-11-25）
 
