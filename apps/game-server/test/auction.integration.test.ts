@@ -283,6 +283,17 @@ describe.runIf(databaseUrl !== undefined)('world_map auction house', () => {
     });
   }
 
+  function bid(room: WorldRoom, listingId: string, amount: number): void {
+    room.send('auction.bid', {
+      protocolVersion: PROTOCOL_VERSION,
+      commandId: randomUUID(),
+      clientSequence: nextSequence(),
+      npcId: 'town_auctioneer',
+      listingId,
+      amount,
+    });
+  }
+
   function buy(room: WorldRoom, listingId: string): void {
     room.send('auction.buy', {
       protocolVersion: PROTOCOL_VERSION,
@@ -422,6 +433,64 @@ describe.runIf(databaseUrl !== undefined)('world_map auction house', () => {
     const soldEntry = sold.mine.find((entry) => entry.listingId === listing.listingId);
     expect(soldEntry?.proceeds).toBe(19);
     expect(soldEntry?.tax).toBe(1);
+  });
+
+  it('lets two players outbid each other and refunds the displaced gold', async () => {
+    const seller = await actorInTown({ x: 17, y: 10 }, { gold: 100 });
+    const potionId = await giveItem(seller, 'small_hp_potion', 3, 0);
+    const first = await actorInTown({ x: 18, y: 9 }, { gold: 100, classId: 'mage' });
+    const second = await actorInTown({ x: 16, y: 9 }, { gold: 100, classId: 'taoist' });
+    const sellerRoom = await createTown(seller.ticket);
+    await waitUntil(
+      () => sellerRoom.state.players.has(seller.character.id),
+      10_000,
+      'seller joined',
+    );
+    const firstRoom = await joinTown(sellerRoom.roomId, first.ticket);
+    const secondRoom = await joinTown(sellerRoom.roomId, second.ticket);
+    await waitUntil(() => firstRoom.state.players.has(first.character.id), 10_000, 'first joined');
+    await waitUntil(
+      () => secondRoom.state.players.has(second.character.id),
+      10_000,
+      'second joined',
+    );
+
+    const listed = waitForAuction(sellerRoom, (snapshot) => snapshot.mine.length === 1);
+    sell(sellerRoom, potionId, 30);
+    const sellerSnapshot = await listed;
+    const listing = sellerSnapshot.mine[0];
+    if (listing === undefined) {
+      throw new Error('listing missing from snapshot');
+    }
+
+    const firstBid = waitForAuction(firstRoom, (snapshot) =>
+      snapshot.listings.some(
+        (entry) => entry.listingId === listing.listingId && entry.bidAmount === 10,
+      ),
+    );
+    bid(firstRoom, listing.listingId, 10);
+    await firstBid;
+
+    // The displaced bidder is told through the private channel, and the new
+    // leader sees the raised bid in the shared snapshot.
+    const outbidNotice = waitForNotice(firstRoom, '金币已退回');
+    const secondBid = waitForAuction(secondRoom, (snapshot) =>
+      snapshot.listings.some(
+        (entry) => entry.listingId === listing.listingId && entry.bidAmount === 12,
+      ),
+    );
+    bid(secondRoom, listing.listingId, 12);
+    await Promise.all([outbidNotice, secondBid]);
+
+    const firstAfter = await new Promise<AuctionSnapshot>((resolve, reject) => {
+      const timer = setTimeout(() => reject(new Error('browse timed out')), 5_000);
+      firstRoom.onMessage('auction.snapshot', (payload: unknown) => {
+        clearTimeout(timer);
+        resolve(auctionSnapshotSchema.parse(payload));
+      });
+      browse(firstRoom);
+    });
+    expect(firstAfter.biddings ?? []).toHaveLength(0);
   });
 
   it('rejects auction commands away from the auctioneer', async () => {

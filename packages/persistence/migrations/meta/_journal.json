@@ -162,6 +162,13 @@
       "when": 1795971513075,
       "tag": "0022_aberrant_hairball",
       "breakpoints": true
+    },
+    {
+      "idx": 23,
+      "version": "7",
+      "when": 1796017521627,
+      "tag": "0023_careless_starfox",
+      "breakpoints": true
     }
   ]
 }

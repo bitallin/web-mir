@@ -9,21 +9,25 @@ import {
   type AuctionSnapshot,
 } from '@web-legend/contracts';
 import {
+  auctionBids,
   auctionListings,
   characters,
   type AuctionListing,
   type Database,
 } from '@web-legend/persistence';
 import type { ContentBundle, ItemContent } from '@web-legend/contracts';
-import { and, asc, count, desc, eq, inArray, lte, type SQL } from 'drizzle-orm';
+import { and, asc, count, desc, eq, inArray, type SQL } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/pg-core';
 
+import { AuctionSettlementService } from './auctionSettlement';
 import { itemViewFromSnapshot } from './itemView';
 
 export type AuctionServiceOptions = {
   database: Database;
   content: ContentBundle;
   now?: () => Date;
+  /** Shared with the mailbox and the sweep; tests may inject their own. */
+  settlement?: Pick<AuctionSettlementService, 'settleDue'>;
 };
 
 /**
@@ -35,11 +39,19 @@ export class AuctionService {
   private readonly db: Database;
   private readonly content: ContentBundle;
   private readonly now: () => Date;
+  private readonly settlement: Pick<AuctionSettlementService, 'settleDue'>;
 
   constructor(options: AuctionServiceOptions) {
     this.db = options.database;
     this.content = options.content;
     this.now = options.now ?? (() => new Date());
+    this.settlement =
+      options.settlement ??
+      new AuctionSettlementService({
+        database: options.database,
+        content: options.content,
+        ...(options.now === undefined ? {} : { now: options.now }),
+      });
   }
 
   async browse(
@@ -52,7 +64,9 @@ export class AuctionService {
     if (rule === undefined) {
       return { enabled: false, listings: [], mine: [], serverTime: now.getTime() };
     }
-    await this.expire(realmId, now);
+    // Settling before the read means the panel never shows a listing that has
+    // already ended; a bounded batch keeps one browse cheap (ADR-064).
+    await this.settlement.settleDue({ realmId, limit: 10 });
 
     const searchText = (filter.search ?? '').trim();
     const search = normalizeAuctionSearch(searchText);
@@ -72,17 +86,24 @@ export class AuctionService {
     };
 
     const buyer = alias(characters, 'auction_buyer');
-    const [activePage, mineRows] = await Promise.all([
+    const activeBid = and(
+      eq(auctionBids.listingId, auctionListings.id),
+      eq(auctionBids.status, 'active'),
+    );
+    const [activePage, mineRows, biddingRows] = await Promise.all([
       this.activePage(realmId, templateIds, sort, page, browse),
       this.db
         .select({
           listing: auctionListings,
           sellerName: characters.name,
           buyerName: buyer.name,
+          bidAmount: auctionBids.amount,
+          bidderId: auctionBids.bidderCharacterId,
         })
         .from(auctionListings)
         .innerJoin(characters, eq(characters.id, auctionListings.sellerCharacterId))
         .leftJoin(buyer, eq(buyer.id, auctionListings.buyerCharacterId))
+        .leftJoin(auctionBids, activeBid)
         .where(
           and(
             eq(auctionListings.realmId, realmId),
@@ -90,6 +111,27 @@ export class AuctionService {
           ),
         )
         .orderBy(desc(auctionListings.createdAt))
+        .limit(AUCTION_HISTORY_LIMIT),
+      // Listings where this player's gold is currently escrowed, so the panel
+      // can show what they are leading without searching the market (ADR-064).
+      this.db
+        .select({
+          listing: auctionListings,
+          sellerName: characters.name,
+          bidAmount: auctionBids.amount,
+          bidderId: auctionBids.bidderCharacterId,
+        })
+        .from(auctionBids)
+        .innerJoin(auctionListings, eq(auctionListings.id, auctionBids.listingId))
+        .innerJoin(characters, eq(characters.id, auctionListings.sellerCharacterId))
+        .where(
+          and(
+            eq(auctionBids.bidderCharacterId, viewerId),
+            eq(auctionBids.status, 'active'),
+            eq(auctionListings.status, 'active'),
+          ),
+        )
+        .orderBy(desc(auctionBids.createdAt))
         .limit(AUCTION_HISTORY_LIMIT),
     ]);
 
@@ -105,10 +147,40 @@ export class AuctionService {
       },
       browse,
       listings: activePage
-        .map((row) => this.listingView(row.listing, row.sellerName, undefined))
+        .map((row) =>
+          this.listingView(
+            row.listing,
+            row.sellerName,
+            undefined,
+            viewerId,
+            row.bidAmount,
+            row.bidderId,
+          ),
+        )
         .filter((view): view is AuctionListingView => view !== null),
       mine: mineRows
-        .map((row) => this.listingView(row.listing, row.sellerName, row.buyerName ?? undefined))
+        .map((row) =>
+          this.listingView(
+            row.listing,
+            row.sellerName,
+            row.buyerName ?? undefined,
+            viewerId,
+            row.bidAmount,
+            row.bidderId,
+          ),
+        )
+        .filter((view): view is AuctionListingView => view !== null),
+      biddings: biddingRows
+        .map((row) =>
+          this.listingView(
+            row.listing,
+            row.sellerName,
+            undefined,
+            viewerId,
+            row.bidAmount,
+            row.bidderId,
+          ),
+        )
         .filter((view): view is AuctionListingView => view !== null),
       serverTime: now.getTime(),
     };
@@ -143,7 +215,14 @@ export class AuctionService {
     sort: AuctionBrowseSort,
     page: number,
     browse: AuctionBrowseEcho,
-  ): Promise<{ listing: AuctionListing; sellerName: string }[]> {
+  ): Promise<
+    {
+      listing: AuctionListing;
+      sellerName: string;
+      bidAmount: number | null;
+      bidderId: string | null;
+    }[]
+  > {
     if (templateIds !== null && templateIds.length === 0) {
       return [];
     }
@@ -169,33 +248,28 @@ export class AuctionService {
       .select({
         listing: auctionListings,
         sellerName: characters.name,
+        bidAmount: auctionBids.amount,
+        bidderId: auctionBids.bidderCharacterId,
       })
       .from(auctionListings)
       .innerJoin(characters, eq(characters.id, auctionListings.sellerCharacterId))
+      .leftJoin(
+        auctionBids,
+        and(eq(auctionBids.listingId, auctionListings.id), eq(auctionBids.status, 'active')),
+      )
       .where(where)
       .orderBy(...order)
       .limit(AUCTION_PAGE_SIZE)
       .offset((page - 1) * AUCTION_PAGE_SIZE);
   }
 
-  /** Marks active listings past their deadline as expired (no item movement). */
-  async expire(realmId: string, now = this.now()): Promise<void> {
-    await this.db
-      .update(auctionListings)
-      .set({ status: 'expired', updatedAt: now })
-      .where(
-        and(
-          eq(auctionListings.realmId, realmId),
-          eq(auctionListings.status, 'active'),
-          lte(auctionListings.expiresAt, now),
-        ),
-      );
-  }
-
   private listingView(
     listing: AuctionListing,
     sellerName: string,
     buyerName: string | undefined,
+    viewerId: string,
+    bidAmount: number | null,
+    bidderId: string | null,
   ): AuctionListingView | null {
     const definition = this.content.items[listing.itemTemplateId];
     if (definition === undefined) {
@@ -227,6 +301,9 @@ export class AuctionService {
       ...(buyerName === undefined ? {} : { buyerName }),
       tax: listing.tax,
       proceeds: listing.proceeds,
+      ...(bidAmount === null ? {} : { bidAmount }),
+      // Only the leading bidder learns that the bid is theirs.
+      ...(bidderId === null || bidderId !== viewerId ? {} : { highestBidderId: bidderId }),
     };
   }
 }

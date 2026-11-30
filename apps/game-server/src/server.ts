@@ -11,11 +11,11 @@ import {
   type MapMonsterSpawn,
 } from '@web-legend/contracts';
 import { MAP_MANIFESTS } from '@web-legend/contracts/maps';
-import { AssetService } from '@web-legend/game-application';
+import { AssetService, AuctionSettlementService } from '@web-legend/game-application';
 import { createMapRuntime } from '@web-legend/map-runtime';
 import type { ChatFilter } from '@web-legend/game-domain';
 import { RuntimeMetrics } from '@web-legend/observability';
-import { pingDatabase, type Database } from '@web-legend/persistence';
+import { findRealmByCode, pingDatabase, type Database } from '@web-legend/persistence';
 import express from 'express';
 import type { Logger } from 'pino';
 
@@ -109,6 +109,14 @@ function tokenMatches(expected: string, provided: unknown): boolean {
   return left.length === right.length && timingSafeEqual(left, right);
 }
 
+/**
+ * Auctions must end even when nobody is browsing or opening a mailbox, so the
+ * process settles due listings on a timer (ADR-064). The sweep is bounded and
+ * idempotent; a crash simply leaves the rows for the next pass.
+ */
+const AUCTION_SWEEP_INTERVAL_MS = 60_000;
+const AUCTION_SWEEP_BATCH = 50;
+
 export function createGameServer(options: CreateGameServerOptions): GameServerRuntime {
   const startedAt = Date.now();
   const { env, logger, database } = options;
@@ -155,6 +163,63 @@ export function createGameServer(options: CreateGameServerOptions): GameServerRu
         : { seatTtlMs: options.world.dungeonSeatTtlMs }),
     },
   );
+
+  let auctionSweepTimer: NodeJS.Timeout | null = null;
+  const sweepDueAuctions = async (): Promise<void> => {
+    try {
+      const realm = await findRealmByCode(database, env.GAME_SERVER_REALM);
+      if (realm === undefined) {
+        return;
+      }
+      const settlement = new AuctionSettlementService({
+        database,
+        content: contentStore.snapshot().bundle,
+      });
+      const outcomes = await settlement.settleDue({
+        realmId: realm.id,
+        limit: AUCTION_SWEEP_BATCH,
+      });
+      for (const outcome of outcomes) {
+        if (outcome.kind === 'returned') {
+          playerDirectory.deliver(outcome.sellerId, {
+            kind: 'notice',
+            notice: {
+              kind: 'info',
+              message: `上架的 ${outcome.itemName} ×${String(outcome.quantity)} 已到期，拍卖行已寄回邮箱`,
+              toast: true,
+            },
+          });
+          playerDirectory.deliver(outcome.sellerId, { kind: 'auction.refresh' });
+          continue;
+        }
+        if (outcome.winnerId !== null) {
+          playerDirectory.deliver(outcome.winnerId, {
+            kind: 'notice',
+            notice: {
+              kind: 'info',
+              message: `你在拍卖行拍得 ${outcome.itemName} ×${String(outcome.quantity)}，物品已寄到主城邮箱`,
+              toast: true,
+            },
+          });
+          playerDirectory.deliver(outcome.winnerId, { kind: 'auction.refresh' });
+        }
+        playerDirectory.deliver(outcome.sellerId, {
+          kind: 'notice',
+          notice: {
+            kind: 'info',
+            message: `你上架的 ${outcome.itemName} 以 ${String(outcome.amount)} 金币成交，税后 ${String(outcome.proceeds)} 金币已寄到邮箱`,
+            toast: true,
+          },
+        });
+        playerDirectory.deliver(outcome.sellerId, { kind: 'auction.refresh' });
+      }
+      if (outcomes.length > 0) {
+        logger.info({ settled: outcomes.length }, 'settled due auction listings');
+      }
+    } catch (error) {
+      logger.warn({ err: error }, 'auction settlement sweep failed');
+    }
+  };
 
   const server = new Server({
     // index.ts owns SIGTERM/SIGINT so it can drain rooms, stop metrics and
@@ -343,8 +408,17 @@ export function createGameServer(options: CreateGameServerOptions): GameServerRu
         logger.warn({ err: error }, 'startup drop purge failed; rooms will retry');
       }
       await server.listen(env.GAME_SERVER_PORT, env.GAME_SERVER_HOST);
+      auctionSweepTimer = setInterval(() => {
+        void sweepDueAuctions();
+      }, AUCTION_SWEEP_INTERVAL_MS);
+      auctionSweepTimer.unref();
+      void sweepDueAuctions();
     },
     shutdown: async () => {
+      if (auctionSweepTimer !== null) {
+        clearInterval(auctionSweepTimer);
+        auctionSweepTimer = null;
+      }
       contentStore.stop();
       runtimeMetrics.stop();
       await server.gracefullyShutdown(false);

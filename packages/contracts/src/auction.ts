@@ -20,6 +20,10 @@ export const AUCTION_MAX_PAGE = 100;
 export const AUCTION_SEARCH_MAX_LENGTH = 32;
 /** Own listings returned by one snapshot, newest first. */
 export const AUCTION_HISTORY_LIMIT = 30;
+/** Smallest opening bid, in gold. The first bid may start below the buyout. */
+export const AUCTION_MIN_BID = 1;
+/** Each later bid must beat the current one by at least this many gold. */
+export const AUCTION_MIN_BID_INCREMENT = 1;
 /** Hard wire bound; content may choose a smaller per-character limit. */
 export const AUCTION_MAX_LISTINGS = 20;
 /** Client-side hint for the town NPC; the server uses the content rule. */
@@ -103,6 +107,13 @@ export const auctionListingViewSchema = z
     tax: z.number().int().nonnegative().optional(),
     /** Gold the seller received after tax, in gold. */
     proceeds: z.number().int().nonnegative().optional(),
+    /** Highest bid so far, in gold; absent when nobody has bid (ADR-064). */
+    bidAmount: z.number().int().min(1).max(AUCTION_MAX_PRICE).optional(),
+    /**
+     * Echoed only to the highest bidder: the panel shows "领先" without
+     * telling everyone else who is bidding (ADR-064).
+     */
+    highestBidderId: z.uuid().optional(),
   })
   .strict();
 
@@ -136,6 +147,11 @@ export const auctionSnapshotSchema = z
     browse: auctionBrowseEchoSchema.optional(),
     listings: z.array(auctionListingViewSchema).max(AUCTION_BROWSE_LIMIT),
     mine: z.array(auctionListingViewSchema).max(AUCTION_HISTORY_LIMIT),
+    /**
+     * Listings where this character holds the highest bid and the gold is in
+     * escrow. Additive: pre-bidding clients simply ignore the field.
+     */
+    biddings: z.array(auctionListingViewSchema).max(AUCTION_HISTORY_LIMIT).optional(),
     serverTime: z.number().nonnegative(),
   })
   .strict();
@@ -178,6 +194,17 @@ export const auctionBuyCommandSchema = z
 
 export type AuctionBuyCommand = z.infer<typeof auctionBuyCommandSchema>;
 
+/** An offer below the buyout price; the gold leaves the wallet at bid time. */
+export const auctionBidCommandSchema = z
+  .object({
+    ...auctionCommandBase,
+    listingId: z.uuid(),
+    amount: z.number().int().min(AUCTION_MIN_BID).max(AUCTION_MAX_PRICE),
+  })
+  .strict();
+
+export type AuctionBidCommand = z.infer<typeof auctionBidCommandSchema>;
+
 export const auctionCancelCommandSchema = z
   .object({
     ...auctionCommandBase,
@@ -200,6 +227,11 @@ export type AuctionClaimCommand = z.infer<typeof auctionClaimCommandSchema>;
 /** Gold the house keeps from a sale; both sides use the same formula. */
 export function auctionTax(price: number, taxPermille: number): number {
   return Math.floor((price * taxPermille) / 1_000);
+}
+
+/** Smallest bid that would beat the current one; shared with the panel. */
+export function auctionMinimumBid(currentBid: number | undefined): number {
+  return currentBid === undefined ? AUCTION_MIN_BID : currentBid + AUCTION_MIN_BID_INCREMENT;
 }
 
 /** Gold charged when a listing is created (never refunded). */

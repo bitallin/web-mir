@@ -133,3 +133,28 @@ where i.id is null or i.container <> 'mail' or i.character_id <> m.recipient_cha
 select count(*) as n from mail_messages m
 join mail_attachments a on a.mail_message_id = m.id
 where m.claimed_at is not null or m.deleted_at is not null;
+
+\echo active-bids-on-ended-listings
+select count(*) as n from auction_bids b
+join auction_listings l on l.id = b.listing_id
+where b.status = 'active' and l.status <> 'active';
+
+\echo listings-with-multiple-active-bids
+select count(*) as n from (
+  select listing_id from auction_bids where status = 'active'
+  group by listing_id having count(*) > 1
+) dup;
+
+\echo won-bids-without-sale
+select count(*) as n from auction_bids b
+join auction_listings l on l.id = b.listing_id
+where b.status = 'won'
+  and (
+    l.status <> 'sold'
+    or l.buyer_character_id <> b.bidder_character_id
+    or l.claimed_at is null
+  );
+
+\echo stale-active-listings
+select count(*) as n from auction_listings
+where status = 'active' and expires_at < now() - interval '10 minutes';

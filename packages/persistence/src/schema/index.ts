@@ -1,6 +1,18 @@
 export { ACCOUNT_STATUSES, accounts, accountSessions } from './accounts';
-export { AUCTION_LISTING_STATUSES, auctionListings } from './auction';
-export type { AuctionListing, AuctionListingStatus, NewAuctionListing } from './auction';
+export {
+  AUCTION_BID_STATUSES,
+  AUCTION_LISTING_STATUSES,
+  auctionBids,
+  auctionListings,
+} from './auction';
+export type {
+  AuctionBid,
+  AuctionBidStatus,
+  AuctionListing,
+  AuctionListingStatus,
+  NewAuctionBid,
+  NewAuctionListing,
+} from './auction';
 export type { Account, AccountSession, AccountStatus, NewAccount } from './accounts';
 export {
   ADMIN_AUDIT_RESULTS,

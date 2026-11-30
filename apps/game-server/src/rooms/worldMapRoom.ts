@@ -19,6 +19,7 @@ import {
   TILE_UNITS,
   WORLD_CHAT_COOLDOWN_MS,
   assetResultSchema,
+  auctionBidCommandSchema,
   auctionBrowseCommandSchema,
   auctionBuyCommandSchema,
   auctionCancelCommandSchema,
@@ -191,6 +192,7 @@ import {
   MailService,
   RankingService,
   SocialError,
+  type AuctionRefundNotice,
   type DeathPenaltyInput,
   type DeathPenaltyOutcome,
   type DungeonClearOutcome,
@@ -778,6 +780,9 @@ export class WorldMapRoom extends Room<{ state: WorldStateInstance }> {
     });
     this.onMessage<unknown>(CLIENT_MESSAGES.auctionBuy, (client, message) => {
       this.handleAuctionBuy(client, message);
+    });
+    this.onMessage<unknown>(CLIENT_MESSAGES.auctionBid, (client, message) => {
+      this.handleAuctionBid(client, message);
     });
     this.onMessage<unknown>(CLIENT_MESSAGES.auctionCancel, (client, message) => {
       this.handleAuctionCancel(client, message);
@@ -5082,9 +5087,72 @@ export class WorldMapRoom extends Room<{ state: WorldStateInstance }> {
           }
           this.directory.deliver(sale.sellerId, { kind: 'auction.refresh' });
         }
+        if (outcome.refund !== null) {
+          this.notifyAuctionRefund(outcome.refund);
+        }
         void this.sendAuctionSnapshot(session, null);
       },
     );
+  }
+
+  private handleAuctionBid(client: Client, raw: unknown): void {
+    const parsed = auctionBidCommandSchema.safeParse(raw);
+    if (!parsed.success) {
+      this.sendRejection(client, extractCommandMeta(raw), 'INVALID_PAYLOAD');
+      return;
+    }
+    const command = parsed.data;
+    void this.runAssetCommand(
+      client,
+      command,
+      'auction_bid',
+      (session) => {
+        const alive = this.requireAlive(session);
+        return alive ?? this.validateAuctioneer(session, command.npcId);
+      },
+      (session) =>
+        this.assets.bidAuctionListing({
+          characterId: session.playerId,
+          commandId: command.commandId,
+          realmId: session.realmId,
+          listingId: command.listingId,
+          amount: command.amount,
+        }),
+      (session, outcome) => {
+        if (outcome.bid !== null) {
+          this.sendSystemNotice(
+            session.client,
+            'info',
+            `已出价 ${String(outcome.bid.amount)} 金币；被超过或流拍时金币会退回`,
+          );
+        }
+        if (outcome.sellerId !== null) {
+          // The seller may be on another map with the panel open.
+          this.directory.deliver(outcome.sellerId, { kind: 'auction.refresh' });
+        }
+        if (outcome.refund !== null) {
+          this.notifyAuctionRefund(outcome.refund);
+        }
+        void this.sendAuctionSnapshot(session, null);
+      },
+    );
+  }
+
+  /** Returns a displaced bidder's gold and points them back to the panel. */
+  private notifyAuctionRefund(refund: AuctionRefundNotice): void {
+    this.directory.deliver(refund.characterId, {
+      kind: 'notice',
+      notice: {
+        kind: 'warning',
+        message: `你的拍卖出价已结束，${String(refund.amount)} 金币已退回`,
+        toast: true,
+      },
+    });
+    this.directory.deliver(refund.characterId, {
+      kind: 'assets',
+      snapshot: refund.snapshot,
+    });
+    this.directory.deliver(refund.characterId, { kind: 'auction.refresh' });
   }
 
   private handleAuctionCancel(client: Client, raw: unknown): void {
@@ -5112,6 +5180,9 @@ export class WorldMapRoom extends Room<{ state: WorldStateInstance }> {
       (session, outcome) => {
         if (outcome.returned !== null) {
           this.sendSystemNotice(session.client, 'info', '已下架，物品回到背包');
+        }
+        if (outcome.refund !== null) {
+          this.notifyAuctionRefund(outcome.refund);
         }
         void this.sendAuctionSnapshot(session, null);
       },

@@ -545,6 +545,10 @@ export class WorldClient {
     return this.sendAuctionCommand(CLIENT_MESSAGES.auctionBuy, { npcId, listingId });
   }
 
+  sendAuctionBid(npcId: string, listingId: string, amount: number): boolean {
+    return this.sendAuctionCommand(CLIENT_MESSAGES.auctionBid, { npcId, listingId, amount });
+  }
+
   sendAuctionCancel(npcId: string, listingId: string): boolean {
     return this.sendAuctionCommand(CLIENT_MESSAGES.auctionCancel, { npcId, listingId });
   }
@@ -610,7 +614,13 @@ export class WorldClient {
 
   private sendAuctionCommand(
     type: string,
-    fields: { npcId: string; itemId?: string; listingId?: string; price?: number },
+    fields: {
+      npcId: string;
+      itemId?: string;
+      listingId?: string;
+      price?: number;
+      amount?: number;
+    },
   ): boolean {
     const room = this.room;
     if (room === null || this.stopped || this.transferring) {

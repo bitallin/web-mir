@@ -17,6 +17,9 @@ import { realms } from './realms';
 export const AUCTION_LISTING_STATUSES = ['active', 'sold', 'cancelled', 'expired'] as const;
 export type AuctionListingStatus = (typeof AUCTION_LISTING_STATUSES)[number];
 
+export const AUCTION_BID_STATUSES = ['active', 'outbid', 'won', 'cancelled'] as const;
+export type AuctionBidStatus = (typeof AUCTION_BID_STATUSES)[number];
+
 /**
  * One item offered at the realm auction house (ADR-061). While a listing is
  * active its item instance lives in the `auction` container and belongs to the
@@ -79,3 +82,43 @@ export const auctionListings = pgTable(
 
 export type AuctionListing = typeof auctionListings.$inferSelect;
 export type NewAuctionListing = typeof auctionListings.$inferInsert;
+
+/**
+ * One bid on a listing (ADR-064). The gold is debited from the bidder's wallet
+ * when the bid is accepted and held until the listing ends, so the winning bid
+ * can settle without a second charge. At most one row per listing stays
+ * `active`; the partial unique index is the database backstop for that rule.
+ */
+export const auctionBids = pgTable(
+  'auction_bids',
+  {
+    id: uuid('id')
+      .primaryKey()
+      .default(sql`uuidv7()`),
+    listingId: uuid('listing_id')
+      .notNull()
+      .references(() => auctionListings.id, { onDelete: 'cascade' }),
+    bidderCharacterId: uuid('bidder_character_id')
+      .notNull()
+      .references(() => characters.id, { onDelete: 'cascade' }),
+    amount: integer('amount').notNull(),
+    status: text('status', { enum: AUCTION_BID_STATUSES }).notNull().default('active'),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    uniqueIndex('auction_bids_active_listing_unique')
+      .on(table.listingId)
+      .where(sql`${table.status} = 'active'`),
+    index('auction_bids_listing_idx').on(table.listingId, table.createdAt),
+    index('auction_bids_bidder_idx').on(table.bidderCharacterId, table.createdAt),
+    check('auction_bids_amount_check', sql`${table.amount} > 0`),
+    check(
+      'auction_bids_status_check',
+      sql`${table.status} IN ('active', 'outbid', 'won', 'cancelled')`,
+    ),
+  ],
+);
+
+export type AuctionBid = typeof auctionBids.$inferSelect;
+export type NewAuctionBid = typeof auctionBids.$inferInsert;

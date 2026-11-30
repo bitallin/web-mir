@@ -69,6 +69,14 @@ check_zero attachment_without_mail_item \
   "select count(*) from mail_attachments a join mail_messages m on m.id=a.mail_message_id left join item_instances i on i.id=a.item_instance_id where i.id is null or i.container<>'mail' or i.character_id<>m.recipient_character_id"
 check_zero claimed_mail_with_attachments \
   "select count(*) from mail_messages m join mail_attachments a on a.mail_message_id=m.id where m.claimed_at is not null or m.deleted_at is not null"
+check_zero active_bids_on_ended_listings \
+  "select count(*) from auction_bids b join auction_listings l on l.id=b.listing_id where b.status='active' and l.status<>'active'"
+check_zero listings_with_multiple_active_bids \
+  "select count(*) from (select listing_id from auction_bids where status='active' group by listing_id having count(*)>1) d"
+check_zero won_bids_without_sale \
+  "select count(*) from auction_bids b join auction_listings l on l.id=b.listing_id where b.status='won' and (l.status<>'sold' or l.buyer_character_id<>b.bidder_character_id or l.claimed_at is null)"
+check_zero stale_active_listings \
+  "select count(*) from auction_listings where status='active' and expires_at < now() - interval '10 minutes'"
 
 if [[ "$failures" -ne 0 ]]; then
   echo "invariant failures: $failures (see $OUT)" >&2

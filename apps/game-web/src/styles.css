@@ -3030,6 +3030,38 @@ body {
   cursor: not-allowed;
 }
 
+/* Bidding (ADR-064): the current bid, a small amount box and two actions share
+   one row so the dock keeps its width. */
+.auction-panel .auction-bid-controls {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.auction-bid-controls .auction-price-input {
+  width: 64px;
+}
+
+.auction-bid-price {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 2px;
+}
+
+.auction-bid-note {
+  color: var(--muted);
+  font-size: 10px;
+  font-style: normal;
+}
+
+.auction-subhead {
+  margin: 10px 14px 0;
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 600;
+}
+
 /* Alpha 0.2 → 0.3 quest slice. The tracker stays inside the status plate so it
    never covers the player or the centre of the world; the full panel shares
    the right dock with the merchant and the bag. */

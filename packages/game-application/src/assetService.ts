@@ -1,5 +1,7 @@
 import {
   AUCTION_MAX_PRICE,
+  AUCTION_MIN_BID,
+  AUCTION_MIN_BID_INCREMENT,
   DEFAULT_CONTESTED_DELAY_MS,
   DEFAULT_PVP_DIMINISHING,
   DEFAULT_PVP_HONOR_LEVEL_GAP,
@@ -57,6 +59,7 @@ import {
 import {
   advanceCharacterQuest,
   assetCommands,
+  auctionBids,
   auctionListings,
   characters,
   currencyLedger,
@@ -96,6 +99,17 @@ const DROP_OFFSETS = [
   { x: -420, y: 360 },
   { x: 320, y: -360 },
 ] as const;
+
+type AuctionBidRow = typeof auctionBids.$inferSelect;
+
+/**
+ * De-duplicated ids in ascending order. Asset commands that touch several
+ * characters lock their rows in this order, which is what keeps two crossed
+ * trades or bids from deadlocking.
+ */
+function uniqueSorted(ids: readonly string[]): string[] {
+  return [...new Set(ids)].sort();
+}
 
 export type AssetServiceOptions = {
   now?: () => Date;
@@ -335,11 +349,45 @@ export type AuctionBuyInput = {
   listingId: string;
 };
 
+export type AuctionBidInput = {
+  characterId: string;
+  commandId: string;
+  realmId: string;
+  listingId: string;
+  amount: number;
+};
+
 export type AuctionReturnInput = {
   characterId: string;
   commandId: string;
   realmId: string;
   listingId: string;
+};
+
+/**
+ * Gold returned to a player whose bid lost (outbid, bought out, cancelled or
+ * refunded). The room forwards the notice and snapshot to that player, who may
+ * be on another map.
+ */
+export type AuctionRefundNotice = {
+  characterId: string;
+  amount: number;
+  listingId: string;
+  snapshot: InventorySnapshot;
+};
+
+/** What one due listing turned into when it was settled (ADR-064). */
+export type AuctionSettlementOutcome = {
+  listingId: string;
+  kind: 'returned' | 'bid_won';
+  sellerId: string;
+  winnerId: string | null;
+  itemName: string;
+  quantity: number;
+  /** Winning bid, or 0 when nothing was bid. */
+  amount: number;
+  tax: number;
+  proceeds: number;
 };
 
 /** A completed sale, so the room can tell the seller what happened. */
@@ -361,10 +409,22 @@ export type AuctionBuyOutcome = AssetCommandOutcome & {
   sale: AuctionSaleNotice | null;
   /** New seller state, so the room can refresh an online seller's HUD. */
   sellerSnapshot: InventorySnapshot | null;
+  /** Highest bid that the buyout displaced, so the room can tell that player. */
+  refund: AuctionRefundNotice | null;
+};
+
+export type AuctionBidOutcome = AssetCommandOutcome & {
+  bid: { listingId: string; amount: number } | null;
+  /** Seller of the listing, so their open panel can refresh the amount. */
+  sellerId: string | null;
+  /** Previous highest bidder whose gold was returned in this transaction. */
+  refund: AuctionRefundNotice | null;
 };
 
 export type AuctionReturnOutcome = AssetCommandOutcome & {
   returned: { listingId: string; templateId: string; quantity: number } | null;
+  /** A cancelled listing with a bid refunds that bidder (ADR-064). */
+  refund: AuctionRefundNotice | null;
 };
 
 export type ClaimMailOutcome = AssetCommandOutcome & {
@@ -2340,13 +2400,19 @@ export class AssetService {
       if (preview.sellerCharacterId === input.characterId) {
         throw new AssetError('AUCTION_SELF_PURCHASE');
       }
+      const previewBid = await this.activeAuctionBid(tx, input.listingId);
+      const lockIds = uniqueSorted([
+        input.characterId,
+        preview.sellerCharacterId,
+        ...(previewBid === undefined ? [] : [previewBid.bidderCharacterId]),
+      ]);
       const locked = await tx
         .select({ id: characters.id })
         .from(characters)
-        .where(inArray(characters.id, [input.characterId, preview.sellerCharacterId]))
+        .where(inArray(characters.id, lockIds))
         .orderBy(asc(characters.id))
         .for('update');
-      if (locked.length !== 2) {
+      if (locked.length !== lockIds.length) {
         throw new AssetError('INVALID_SESSION');
       }
       const claimed = await this.claimCommand(
@@ -2363,6 +2429,7 @@ export class AssetService {
           deduplicated: true,
           sale: null,
           sellerSnapshot: null,
+          refund: null,
         };
       }
 
@@ -2476,6 +2543,17 @@ export class AssetService {
         })
         .where(eq(auctionListings.id, listing.id));
 
+      // A buyout ends the bidding: the highest bidder gets the escrowed gold
+      // back in this same transaction (ADR-064). Refunding after the buyer and
+      // seller wallet writes means a bidder who is also the buyer sees the
+      // final balance, not a mid-transaction one.
+      const refund = await this.refundActiveAuctionBid(tx, {
+        listingId: listing.id,
+        nextStatus: 'outbid',
+        lockedCharacterIds: lockIds,
+        now,
+      });
+
       const loaded = await this.loadAssetsWithin(tx, input.characterId);
       const sellerLoaded = await this.loadAssetsWithin(tx, listing.sellerCharacterId);
       return {
@@ -2491,6 +2569,185 @@ export class AssetService {
           proceeds,
         },
         sellerSnapshot: sellerLoaded.snapshot,
+        refund,
+      };
+    });
+  }
+
+  /**
+   * Places a bid below the buyout price (ADR-064). The gold leaves the wallet
+   * at bid time and stays in escrow; the previous highest bid is refunded in
+   * the same transaction, so a bid is never lost between accounts. Buying out,
+   * cancelling or letting the listing expire always returns the escrow.
+   */
+  async bidAuctionListing(input: AuctionBidInput): Promise<AuctionBidOutcome> {
+    const now = this.now();
+    const rule = this.content.rules?.auction;
+    if (rule === undefined) {
+      throw new AssetError('AUCTION_UNAVAILABLE');
+    }
+    if (
+      !Number.isInteger(input.amount) ||
+      input.amount < AUCTION_MIN_BID ||
+      input.amount > AUCTION_MAX_PRICE
+    ) {
+      throw new AssetError('AUCTION_PRICE_INVALID');
+    }
+    return this.db.transaction(async (tx) => {
+      // Read the seller and the standing bid before locking so every touched
+      // character row can be locked in UUID order, matching the buyout path.
+      const [preview] = await tx
+        .select({ sellerCharacterId: auctionListings.sellerCharacterId })
+        .from(auctionListings)
+        .where(eq(auctionListings.id, input.listingId))
+        .limit(1);
+      if (preview === undefined) {
+        throw new AssetError('AUCTION_LISTING_UNAVAILABLE');
+      }
+      if (preview.sellerCharacterId === input.characterId) {
+        throw new AssetError('AUCTION_BID_SELF');
+      }
+      // No rejection before the idempotency claim: a retried command must come
+      // back as `deduplicated`, not as "you are already the highest bidder".
+      const previewBid = await this.activeAuctionBid(tx, input.listingId);
+      const lockIds = uniqueSorted([
+        input.characterId,
+        preview.sellerCharacterId,
+        ...(previewBid === undefined ? [] : [previewBid.bidderCharacterId]),
+      ]);
+      const locked = await tx
+        .select({ id: characters.id })
+        .from(characters)
+        .where(inArray(characters.id, lockIds))
+        .orderBy(asc(characters.id))
+        .for('update');
+      if (locked.length !== lockIds.length) {
+        throw new AssetError('INVALID_SESSION');
+      }
+      const claimed = await this.claimCommand(
+        tx,
+        input.characterId,
+        'auction_bid',
+        input.commandId,
+      );
+      if (!claimed) {
+        const current = await this.loadAssetsWithin(tx, input.characterId);
+        return {
+          snapshot: current.snapshot,
+          stats: current.stats,
+          deduplicated: true,
+          bid: null,
+          sellerId: null,
+          refund: null,
+        };
+      }
+
+      const [listing] = await tx
+        .select()
+        .from(auctionListings)
+        .where(eq(auctionListings.id, input.listingId))
+        .for('update');
+      if (
+        listing === undefined ||
+        listing.realmId !== input.realmId ||
+        listing.status !== 'active' ||
+        listing.expiresAt.getTime() <= now.getTime()
+      ) {
+        throw new AssetError('AUCTION_LISTING_UNAVAILABLE');
+      }
+      if (listing.sellerCharacterId === input.characterId) {
+        throw new AssetError('AUCTION_BID_SELF');
+      }
+
+      const activeBid = await this.activeAuctionBid(tx, listing.id, true);
+      if (activeBid !== undefined && !lockIds.includes(activeBid.bidderCharacterId)) {
+        // The standing bid changed between the preview and the listing lock;
+        // the player's panel is stale, so ask them to refresh.
+        throw new AssetError('AUCTION_LISTING_UNAVAILABLE');
+      }
+      if (activeBid?.bidderCharacterId === input.characterId) {
+        throw new AssetError('AUCTION_BID_ALREADY_HIGHEST');
+      }
+      const minimumBid =
+        activeBid === undefined ? AUCTION_MIN_BID : activeBid.amount + AUCTION_MIN_BID_INCREMENT;
+      if (input.amount < minimumBid) {
+        throw new AssetError('AUCTION_BID_TOO_LOW');
+      }
+      if (input.amount >= listing.price) {
+        throw new AssetError('AUCTION_BID_ABOVE_PRICE');
+      }
+
+      const [wallet] = await tx
+        .update(wallets)
+        .set({
+          balance: sql`${wallets.balance} - ${input.amount}`,
+          version: sql`${wallets.version} + 1`,
+          updatedAt: now,
+        })
+        .where(and(eq(wallets.characterId, input.characterId), gte(wallets.balance, input.amount)))
+        .returning({ balance: wallets.balance });
+      if (wallet === undefined) {
+        throw new AssetError('INSUFFICIENT_GOLD');
+      }
+
+      // The partial unique index allows one active bid per listing, so the
+      // displaced bid must leave that state before the new row is inserted.
+      let refund: AuctionRefundNotice | null = null;
+      if (activeBid !== undefined) {
+        await tx
+          .update(auctionBids)
+          .set({ status: 'outbid', updatedAt: now })
+          .where(eq(auctionBids.id, activeBid.id));
+        await this.creditGoldWithin(tx, {
+          characterId: activeBid.bidderCharacterId,
+          amount: activeBid.amount,
+          reason: 'auction_bid_refund',
+          referenceId: listing.id,
+          idempotencyKey: `auction_bid_refund:${activeBid.id}:gold`,
+          now,
+        });
+        const previous = await this.loadAssetsWithin(tx, activeBid.bidderCharacterId);
+        refund = {
+          characterId: activeBid.bidderCharacterId,
+          amount: activeBid.amount,
+          listingId: listing.id,
+          snapshot: previous.snapshot,
+        };
+      }
+
+      const [bid] = await tx
+        .insert(auctionBids)
+        .values({
+          listingId: listing.id,
+          bidderCharacterId: input.characterId,
+          amount: input.amount,
+          status: 'active',
+          createdAt: now,
+          updatedAt: now,
+        })
+        .returning({ id: auctionBids.id });
+      if (bid === undefined) {
+        throw new AssetError('SERVICE_UNAVAILABLE');
+      }
+      await tx.insert(currencyLedger).values({
+        characterId: input.characterId,
+        currencyType: 'gold',
+        delta: -input.amount,
+        balanceAfter: wallet.balance,
+        reason: 'auction_bid',
+        referenceId: listing.id,
+        idempotencyKey: `auction_bid:${bid.id}:gold`,
+        createdAt: now,
+      });
+
+      const loaded = await this.loadAssetsWithin(tx, input.characterId);
+      return {
+        snapshot: loaded.snapshot,
+        stats: loaded.stats,
+        deduplicated: false,
+        bid: { listingId: listing.id, amount: input.amount },
+        sellerId: listing.sellerCharacterId,
+        refund,
       };
     });
   }
@@ -2517,12 +2774,20 @@ export class AssetService {
   ): Promise<AuctionReturnOutcome> {
     const now = this.now();
     return this.db.transaction(async (tx) => {
-      const [character] = await tx
-        .select()
+      // The seller and a standing bidder (when one exists) are locked in UUID
+      // order before the listing, so cancelling under a bid cannot deadlock.
+      const previewBid = await this.activeAuctionBid(tx, input.listingId);
+      const lockIds = uniqueSorted([
+        input.characterId,
+        ...(previewBid === undefined ? [] : [previewBid.bidderCharacterId]),
+      ]);
+      const locked = await tx
+        .select({ id: characters.id })
         .from(characters)
-        .where(eq(characters.id, input.characterId))
+        .where(inArray(characters.id, lockIds))
+        .orderBy(asc(characters.id))
         .for('update');
-      if (character === undefined) {
+      if (locked.length !== lockIds.length) {
         throw new AssetError('INVALID_SESSION');
       }
       const claimed = await this.claimCommand(tx, input.characterId, kind, input.commandId);
@@ -2533,6 +2798,7 @@ export class AssetService {
           stats: current.stats,
           deduplicated: true,
           returned: null,
+          refund: null,
         };
       }
 
@@ -2553,6 +2819,15 @@ export class AssetService {
       }
       const expired = listing.status === 'expired' || listing.expiresAt.getTime() <= now.getTime();
       if (requiresExpiry && !expired) {
+        throw new AssetError('AUCTION_LISTING_UNAVAILABLE');
+      }
+      const activeBid = await this.activeAuctionBid(tx, listing.id, true);
+      if (activeBid !== undefined && !lockIds.includes(activeBid.bidderCharacterId)) {
+        throw new AssetError('AUCTION_LISTING_UNAVAILABLE');
+      }
+      // An expired listing under a standing bid belongs to the settlement path:
+      // the winner takes the item and the seller is paid from escrow.
+      if (requiresExpiry && activeBid !== undefined) {
         throw new AssetError('AUCTION_LISTING_UNAVAILABLE');
       }
       if (listing.itemInstanceId === null) {
@@ -2582,6 +2857,16 @@ export class AssetService {
         })
         .where(eq(auctionListings.id, listing.id));
 
+      const refund =
+        kind === 'auction_cancel'
+          ? await this.refundActiveAuctionBid(tx, {
+              listingId: listing.id,
+              nextStatus: 'cancelled',
+              lockedCharacterIds: lockIds,
+              now,
+            })
+          : null;
+
       const loaded = await this.loadAssetsWithin(tx, input.characterId);
       return {
         snapshot: loaded.snapshot,
@@ -2592,6 +2877,7 @@ export class AssetService {
           templateId: item.templateId,
           quantity: item.quantity,
         },
+        refund,
       };
     });
   }
@@ -2643,6 +2929,298 @@ export class AssetService {
         updatedAt: now,
       })
       .where(eq(itemInstances.id, item.id));
+  }
+
+  /**
+   * Settles one due listing (ADR-064). Without bids the item returns to the
+   * seller's mailbox, as before. With a standing bid the winner receives the
+   * item by mail and the seller receives the tax-free proceeds as mail gold,
+   * so settlement needs no wallet write and cannot half-pay anyone: both
+   * messages and the listing's terminal state commit together.
+   *
+   * Returns null when the listing is not due, already settled or broken; a
+   * broken row is left untouched for repair instead of silently dropping the
+   * item. The listing row lock plus `source_listing_id` uniqueness make the
+   * call safe to run from a browse, a mailbox open and the background sweep.
+   */
+  async settleAuctionListing(listingId: string): Promise<AuctionSettlementOutcome | null> {
+    const now = this.now();
+    const rule = this.content.rules?.auction;
+    if (rule === undefined) {
+      return null;
+    }
+    return this.db.transaction(async (tx) => {
+      const [listing] = await tx
+        .select()
+        .from(auctionListings)
+        .where(eq(auctionListings.id, listingId))
+        .for('update');
+      if (
+        listing === undefined ||
+        listing.status !== 'active' ||
+        listing.expiresAt.getTime() > now.getTime()
+      ) {
+        return null;
+      }
+      const bid = await this.activeAuctionBid(tx, listing.id, true);
+      const itemInstanceId = listing.itemInstanceId;
+      const [item] =
+        itemInstanceId === null
+          ? []
+          : await tx
+              .select()
+              .from(itemInstances)
+              .where(eq(itemInstances.id, itemInstanceId))
+              .for('update');
+      if (
+        item === undefined ||
+        item.characterId !== listing.sellerCharacterId ||
+        item.container !== 'auction' ||
+        item.templateId !== listing.itemTemplateId
+      ) {
+        return null;
+      }
+      const definition = this.content.items[listing.itemTemplateId];
+      const itemName = definition?.name ?? listing.itemTemplateId;
+      const [existingMail] = await tx
+        .select({ id: mailMessages.id })
+        .from(mailMessages)
+        .where(eq(mailMessages.sourceListingId, listing.id))
+        .limit(1);
+
+      if (bid === undefined) {
+        if (existingMail === undefined) {
+          const [mail] = await tx
+            .insert(mailMessages)
+            .values({
+              recipientCharacterId: listing.sellerCharacterId,
+              sender: 'auction',
+              senderName: '拍卖行',
+              subject: `上架物品到期：${itemName} ×${String(item.quantity)}`,
+              body: '你上架的物品未在期限内售出，已由拍卖行寄回。请到主城邮箱领取。',
+              gold: 0,
+              sourceListingId: listing.id,
+              createdAt: now,
+              updatedAt: now,
+            })
+            .returning({ id: mailMessages.id });
+          if (mail === undefined) {
+            throw new AssetError('SERVICE_UNAVAILABLE');
+          }
+          await tx.insert(mailAttachments).values({
+            mailMessageId: mail.id,
+            itemInstanceId: item.id,
+            position: 0,
+          });
+          await tx
+            .update(itemInstances)
+            .set({
+              container: 'mail',
+              slotIndex: null,
+              version: sql`${itemInstances.version} + 1`,
+              updatedAt: now,
+            })
+            .where(eq(itemInstances.id, item.id));
+        }
+        await tx
+          .update(auctionListings)
+          .set({ status: 'expired', claimedAt: now, updatedAt: now })
+          .where(eq(auctionListings.id, listing.id));
+        return {
+          listingId: listing.id,
+          kind: 'returned',
+          sellerId: listing.sellerCharacterId,
+          winnerId: null,
+          itemName,
+          quantity: item.quantity,
+          amount: 0,
+          tax: 0,
+          proceeds: 0,
+        };
+      }
+
+      const tax = auctionTax(bid.amount, rule.taxPermille);
+      const proceeds = bid.amount - tax;
+      if (existingMail === undefined) {
+        const [winnerMail] = await tx
+          .insert(mailMessages)
+          .values({
+            recipientCharacterId: bid.bidderCharacterId,
+            sender: 'auction',
+            senderName: '拍卖行',
+            subject: `你拍得的物品：${itemName} ×${String(item.quantity)}`,
+            body: `你在拍卖行以 ${String(bid.amount)} 金币拍得这件物品，金币已从出价时扣除。物品已寄到邮箱，请到主城邮箱领取。`,
+            gold: 0,
+            sourceListingId: listing.id,
+            createdAt: now,
+            updatedAt: now,
+          })
+          .returning({ id: mailMessages.id });
+        if (winnerMail === undefined) {
+          throw new AssetError('SERVICE_UNAVAILABLE');
+        }
+        await tx.insert(mailAttachments).values({
+          mailMessageId: winnerMail.id,
+          itemInstanceId: item.id,
+          position: 0,
+        });
+        await tx
+          .update(itemInstances)
+          .set({
+            // The winner now owns the item; the mail claim checks ownership.
+            characterId: bid.bidderCharacterId,
+            container: 'mail',
+            slotIndex: null,
+            version: sql`${itemInstances.version} + 1`,
+            updatedAt: now,
+          })
+          .where(eq(itemInstances.id, item.id));
+        if (proceeds > 0) {
+          // The seller's gold arrives as mail gold, so it is paid exactly once
+          // when claimed and the settlement itself writes no wallet row.
+          await tx.insert(mailMessages).values({
+            recipientCharacterId: listing.sellerCharacterId,
+            sender: 'auction',
+            senderName: '拍卖行',
+            subject: `拍卖成交：${itemName} ×${String(item.quantity)}`,
+            body: `该物品以 ${String(bid.amount)} 金币成交，扣除 ${String(tax)} 金币税费后，${String(proceeds)} 金币已寄到邮箱。`,
+            gold: proceeds,
+            createdAt: now,
+            updatedAt: now,
+          });
+        }
+      }
+      await tx
+        .update(auctionBids)
+        .set({ status: 'won', updatedAt: now })
+        .where(eq(auctionBids.id, bid.id));
+      await tx
+        .update(auctionListings)
+        .set({
+          status: 'sold',
+          buyerCharacterId: bid.bidderCharacterId,
+          tax,
+          proceeds,
+          soldAt: now,
+          claimedAt: now,
+          updatedAt: now,
+        })
+        .where(eq(auctionListings.id, listing.id));
+      return {
+        listingId: listing.id,
+        kind: 'bid_won',
+        sellerId: listing.sellerCharacterId,
+        winnerId: bid.bidderCharacterId,
+        itemName,
+        quantity: item.quantity,
+        amount: bid.amount,
+        tax,
+        proceeds,
+      };
+    });
+  }
+
+  /** Current highest bid on a listing, optionally row-locked. */
+  private async activeAuctionBid(
+    tx: DbExecutor,
+    listingId: string,
+    lock = false,
+  ): Promise<AuctionBidRow | undefined> {
+    const where = and(eq(auctionBids.listingId, listingId), eq(auctionBids.status, 'active'));
+    if (lock) {
+      const [row] = await tx.select().from(auctionBids).where(where).limit(1).for('update');
+      return row;
+    }
+    const [row] = await tx.select().from(auctionBids).where(where).limit(1);
+    return row;
+  }
+
+  /**
+   * Marks the standing bid as ended and returns its escrowed gold. The caller
+   * must have locked the bidder's character row; if the bidder changed after
+   * the caller planned its locks, the command is refused so the panel refreshes
+   * instead of touching an unlocked character.
+   */
+  private async refundActiveAuctionBid(
+    tx: DbExecutor,
+    input: {
+      listingId: string;
+      nextStatus: 'outbid' | 'cancelled';
+      lockedCharacterIds: string[];
+      now: Date;
+    },
+  ): Promise<AuctionRefundNotice | null> {
+    const bid = await this.activeAuctionBid(tx, input.listingId, true);
+    if (bid === undefined) {
+      return null;
+    }
+    if (!input.lockedCharacterIds.includes(bid.bidderCharacterId)) {
+      throw new AssetError('AUCTION_LISTING_UNAVAILABLE');
+    }
+    await tx
+      .update(auctionBids)
+      .set({ status: input.nextStatus, updatedAt: input.now })
+      .where(eq(auctionBids.id, bid.id));
+    await this.creditGoldWithin(tx, {
+      characterId: bid.bidderCharacterId,
+      amount: bid.amount,
+      reason: 'auction_bid_refund',
+      referenceId: input.listingId,
+      idempotencyKey: `auction_bid_refund:${bid.id}:gold`,
+      now: input.now,
+    });
+    const loaded = await this.loadAssetsWithin(tx, bid.bidderCharacterId);
+    return {
+      characterId: bid.bidderCharacterId,
+      amount: bid.amount,
+      listingId: input.listingId,
+      snapshot: loaded.snapshot,
+    };
+  }
+
+  /** Credits gold and records the matching ledger row inside a transaction. */
+  private async creditGoldWithin(
+    tx: DbExecutor,
+    input: {
+      characterId: string;
+      amount: number;
+      reason: string;
+      referenceId: string;
+      idempotencyKey: string;
+      now: Date;
+    },
+  ): Promise<number> {
+    const [wallet] = await tx
+      .insert(wallets)
+      .values({
+        characterId: input.characterId,
+        balance: input.amount,
+        version: 1,
+        updatedAt: input.now,
+      })
+      .onConflictDoUpdate({
+        target: wallets.characterId,
+        set: {
+          balance: sql`${wallets.balance} + ${input.amount}`,
+          version: sql`${wallets.version} + 1`,
+          updatedAt: input.now,
+        },
+      })
+      .returning({ balance: wallets.balance });
+    if (wallet === undefined) {
+      throw new AssetError('SERVICE_UNAVAILABLE');
+    }
+    await tx.insert(currencyLedger).values({
+      characterId: input.characterId,
+      currencyType: 'gold',
+      delta: input.amount,
+      balanceAfter: wallet.balance,
+      reason: input.reason,
+      referenceId: input.referenceId,
+      idempotencyKey: input.idempotencyKey,
+      createdAt: input.now,
+    });
+    return wallet.balance;
   }
 
   /**

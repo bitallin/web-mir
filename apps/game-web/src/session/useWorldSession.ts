@@ -1955,6 +1955,12 @@ class WorldSession {
     return sent;
   }
 
+  bidAuctionListing(npcId: string, listingId: string, amount: number): boolean {
+    const sent = this.client?.sendAuctionBid(npcId, listingId, amount) ?? false;
+    this.trackAuctionCommand(sent);
+    return sent;
+  }
+
   cancelAuctionListing(npcId: string, listingId: string): boolean {
     const sent = this.client?.sendAuctionCancel(npcId, listingId) ?? false;
     this.trackAuctionCommand(sent);
@@ -2418,6 +2424,7 @@ export type WorldSessionControls = {
   browseAuction: (npcId: string, filter?: AuctionBrowseFilter) => boolean;
   sellAuctionItem: (npcId: string, itemId: string, price: number) => boolean;
   buyAuctionListing: (npcId: string, listingId: string) => boolean;
+  bidAuctionListing: (npcId: string, listingId: string, amount: number) => boolean;
   cancelAuctionListing: (npcId: string, listingId: string) => boolean;
   claimAuctionListing: (npcId: string, listingId: string) => boolean;
   listMail: (npcId: string) => boolean;
@@ -2574,6 +2581,11 @@ export function useWorldSession(
   const buyAuctionListing = useCallback(
     (npcId: string, listingId: string) =>
       sessionRef.current?.buyAuctionListing(npcId, listingId) ?? false,
+    [],
+  );
+  const bidAuctionListing = useCallback(
+    (npcId: string, listingId: string, amount: number) =>
+      sessionRef.current?.bidAuctionListing(npcId, listingId, amount) ?? false,
     [],
   );
   const cancelAuctionListing = useCallback(
@@ -2764,6 +2776,7 @@ export function useWorldSession(
     browseAuction,
     sellAuctionItem,
     buyAuctionListing,
+    bidAuctionListing,
     cancelAuctionListing,
     claimAuctionListing,
     listMail,

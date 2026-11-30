@@ -5,7 +5,6 @@ import {
   type MailSnapshot,
 } from '@web-legend/contracts';
 import {
-  auctionListings,
   itemInstances,
   mailAttachments,
   mailMessages,
@@ -13,8 +12,9 @@ import {
   type ItemInstance,
   type MailMessage,
 } from '@web-legend/persistence';
-import { and, asc, count, desc, eq, inArray, isNull, lte, sql } from 'drizzle-orm';
+import { and, asc, count, desc, eq, inArray, isNull } from 'drizzle-orm';
 
+import { AuctionSettlementService } from './auctionSettlement';
 import { SocialError } from './errors';
 import { itemViewFromSnapshot } from './itemView';
 
@@ -22,6 +22,8 @@ export type MailServiceOptions = {
   database: Database;
   content: ContentBundle;
   now?: () => Date;
+  /** Shared with the auction panel and the background sweep (ADR-064). */
+  settlement?: Pick<AuctionSettlementService, 'settleDue'>;
 };
 
 /**
@@ -34,16 +36,27 @@ export class MailService {
   private readonly db: Database;
   private readonly content: ContentBundle;
   private readonly now: () => Date;
+  private readonly settlement: Pick<AuctionSettlementService, 'settleDue'>;
 
   constructor(options: MailServiceOptions) {
     this.db = options.database;
     this.content = options.content;
     this.now = options.now ?? (() => new Date());
+    this.settlement =
+      options.settlement ??
+      new AuctionSettlementService({
+        database: options.database,
+        content: options.content,
+        ...(options.now === undefined ? {} : { now: options.now }),
+      });
   }
 
   async list(characterId: string): Promise<MailSnapshot> {
     const now = this.now();
-    await this.returnExpiredAuctions(characterId, now);
+    // Settle this player's own due listings (seller returns, winning bids) so
+    // opening the mailbox always shows the current outcome (ADR-064).
+    await this.settlement.settleDue({ sellerCharacterId: characterId, limit: MAIL_PAGE_LIMIT });
+    await this.settlement.settleDue({ bidderCharacterId: characterId, limit: MAIL_PAGE_LIMIT });
     const messages = await this.db
       .select()
       .from(mailMessages)
@@ -117,115 +130,6 @@ export class MailService {
         .where(eq(mailMessages.id, mailId));
     });
     return this.list(characterId);
-  }
-
-  /**
-   * Expired auction listings become mail instead of staying in escrow until
-   * the seller happens to browse the auction house (TD-ECO-17). Conversion is
-   * lazy but idempotent: the listing row is locked, and the unique
-   * `source_listing_id` index is the database-level backstop.
-   */
-  private async returnExpiredAuctions(characterId: string, now: Date): Promise<void> {
-    const expired = await this.db
-      .select({ id: auctionListings.id })
-      .from(auctionListings)
-      .where(
-        and(
-          eq(auctionListings.sellerCharacterId, characterId),
-          eq(auctionListings.status, 'active'),
-          lte(auctionListings.expiresAt, now),
-          isNull(auctionListings.claimedAt),
-        ),
-      )
-      .limit(MAIL_PAGE_LIMIT);
-    for (const listing of expired) {
-      await this.db.transaction(async (tx) => {
-        const [locked] = await tx
-          .select()
-          .from(auctionListings)
-          .where(eq(auctionListings.id, listing.id))
-          .for('update');
-        if (
-          locked === undefined ||
-          locked.status !== 'active' ||
-          locked.claimedAt !== null ||
-          locked.expiresAt.getTime() > now.getTime()
-        ) {
-          return;
-        }
-        const [alreadySent] = await tx
-          .select({ id: mailMessages.id })
-          .from(mailMessages)
-          .where(eq(mailMessages.sourceListingId, locked.id))
-          .limit(1);
-        if (alreadySent !== undefined) {
-          await tx
-            .update(auctionListings)
-            .set({ status: 'expired', claimedAt: now, updatedAt: now })
-            .where(eq(auctionListings.id, locked.id));
-          return;
-        }
-        const itemInstanceId = locked.itemInstanceId;
-        const [item] =
-          itemInstanceId === null
-            ? []
-            : await tx
-                .select()
-                .from(itemInstances)
-                .where(eq(itemInstances.id, itemInstanceId))
-                .for('update');
-        if (
-          item === undefined ||
-          item.characterId !== characterId ||
-          item.container !== 'auction'
-        ) {
-          // The item is gone; leave the listing expired and unclaimed so a
-          // future repair can see it instead of silently dropping the row.
-          await tx
-            .update(auctionListings)
-            .set({ status: 'expired', updatedAt: now })
-            .where(eq(auctionListings.id, locked.id));
-          return;
-        }
-        const definition = this.content.items[item.templateId];
-        const itemName = definition?.name ?? item.templateId;
-        const [mail] = await tx
-          .insert(mailMessages)
-          .values({
-            recipientCharacterId: characterId,
-            sender: 'auction',
-            senderName: '拍卖行',
-            subject: `上架物品到期：${itemName} ×${String(item.quantity)}`,
-            body: '你上架的物品未在期限内售出，已由拍卖行寄回。请到主城邮箱领取。',
-            gold: 0,
-            sourceListingId: locked.id,
-            createdAt: now,
-            updatedAt: now,
-          })
-          .returning({ id: mailMessages.id });
-        if (mail === undefined) {
-          throw new SocialError('SERVICE_UNAVAILABLE');
-        }
-        await tx.insert(mailAttachments).values({
-          mailMessageId: mail.id,
-          itemInstanceId: item.id,
-          position: 0,
-        });
-        await tx
-          .update(itemInstances)
-          .set({
-            container: 'mail',
-            slotIndex: null,
-            version: sql`${itemInstances.version} + 1`,
-            updatedAt: now,
-          })
-          .where(eq(itemInstances.id, item.id));
-        await tx
-          .update(auctionListings)
-          .set({ status: 'expired', claimedAt: now, updatedAt: now })
-          .where(eq(auctionListings.id, locked.id));
-      });
-    }
   }
 
   private async loadAttachments(

@@ -3,12 +3,14 @@ import { randomUUID } from 'node:crypto';
 import { INVENTORY_CAPACITY, type ContentBundle } from '@web-legend/contracts';
 import { DEFAULT_CONTENT_BUNDLE, STARTER_KIT, combatStatsFor } from '@web-legend/game-domain';
 import {
+  auctionBids,
   auctionListings,
   createDatabase,
   currencyLedger,
   insertAccount,
   insertCharacterWithItems,
   itemInstances,
+  mailMessages,
   realms,
   wallets,
   type Character,
@@ -19,7 +21,7 @@ import {
 import { and, asc, eq } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
-import { AssetService, AuctionService } from '../src/index';
+import { AssetService, AuctionService, AuctionSettlementService, MailService } from '../src/index';
 
 const databaseUrl = process.env.DATABASE_URL;
 const PASSWORD_HASH = 'auction-test-hash';
@@ -149,6 +151,8 @@ describe.runIf(databaseUrl !== undefined)('auction house with PostgreSQL', () =>
   let db: Database;
   let assets: AssetService;
   let auctions: AuctionService;
+  let settlement: AuctionSettlementService;
+  let mailService: MailService;
   let clock: Date;
 
   beforeAll(async () => {
@@ -164,6 +168,16 @@ describe.runIf(databaseUrl !== undefined)('auction house with PostgreSQL', () =>
     clock = new Date(Date.now() + 24 * 60 * 60 * 1_000);
     assets = new AssetService(db, { now: () => clock, rng: () => 0 });
     auctions = new AuctionService({
+      database: db,
+      content: DEFAULT_CONTENT_BUNDLE,
+      now: () => clock,
+    });
+    settlement = new AuctionSettlementService({
+      database: db,
+      content: DEFAULT_CONTENT_BUNDLE,
+      now: () => clock,
+    });
+    mailService = new MailService({
       database: db,
       content: DEFAULT_CONTENT_BUNDLE,
       now: () => clock,
@@ -304,6 +318,322 @@ describe.runIf(databaseUrl !== undefined)('auction house with PostgreSQL', () =>
     ).rejects.toMatchObject({ code: 'AUCTION_LISTING_UNAVAILABLE' });
   });
 
+  it('escrows a bid and refunds the previous high bidder exactly once', async () => {
+    const seller = await createCharacter(db, 'warrior', { gold: 100 });
+    const first = await createCharacter(db, 'mage', { gold: 50 });
+    const second = await createCharacter(db, 'taoist', { gold: 60 });
+    const potion = await inventoryStack(db, seller.id, 'small_hp_potion');
+    const listed = await assets.createAuctionListing({
+      characterId: seller.id,
+      commandId: command(),
+      realmId: seller.realmId,
+      itemId: potion.id,
+      price: 30,
+    });
+    if (listed.listingId === null) {
+      throw new Error('listing was not created');
+    }
+
+    const firstBid = await assets.bidAuctionListing({
+      characterId: first.id,
+      commandId: command(),
+      realmId: first.realmId,
+      listingId: listed.listingId,
+      amount: 10,
+    });
+    expect(firstBid.bid).toEqual({ listingId: listed.listingId, amount: 10 });
+    expect(firstBid.refund).toBeNull();
+    expect(await balance(db, first.id)).toBe(40);
+    expect((await ledgerRows(db, first.id)).at(-1)).toMatchObject({
+      reason: 'auction_bid',
+      delta: -10,
+      balanceAfter: 40,
+    });
+
+    const secondCommand = command();
+    const secondBid = await assets.bidAuctionListing({
+      characterId: second.id,
+      commandId: secondCommand,
+      realmId: second.realmId,
+      listingId: listed.listingId,
+      amount: 12,
+    });
+    expect(secondBid.refund).toMatchObject({
+      characterId: first.id,
+      amount: 10,
+      listingId: listed.listingId,
+    });
+    expect(await balance(db, second.id)).toBe(48);
+    expect(await balance(db, first.id)).toBe(50);
+    expect((await ledgerRows(db, first.id)).at(-1)).toMatchObject({
+      reason: 'auction_bid_refund',
+      delta: 10,
+      balanceAfter: 50,
+    });
+
+    const bids = await db
+      .select()
+      .from(auctionBids)
+      .where(eq(auctionBids.listingId, listed.listingId));
+    expect(bids.filter((bid) => bid.status === 'active')).toHaveLength(1);
+    expect(bids.find((bid) => bid.status === 'active')?.bidderCharacterId).toBe(second.id);
+    expect(bids.filter((bid) => bid.status === 'outbid')).toHaveLength(1);
+
+    // The seller sees the amount; only the leader learns the bid is theirs.
+    const sellerView = await auctions.browse(seller.realmId, seller.id);
+    const mineRow = sellerView.mine.find((entry) => entry.listingId === listed.listingId);
+    expect(mineRow?.bidAmount).toBe(12);
+    expect(mineRow?.highestBidderId).toBeUndefined();
+    const leaderView = await auctions.browse(seller.realmId, second.id);
+    const leading = leaderView.biddings?.find((entry) => entry.listingId === listed.listingId);
+    expect(leading?.bidAmount).toBe(12);
+    expect(leading?.highestBidderId).toBe(second.id);
+
+    // Replaying the same command never charges the escrow twice.
+    const replay = await assets.bidAuctionListing({
+      characterId: second.id,
+      commandId: secondCommand,
+      realmId: second.realmId,
+      listingId: listed.listingId,
+      amount: 12,
+    });
+    expect(replay.deduplicated).toBe(true);
+    expect(await balance(db, second.id)).toBe(48);
+  });
+
+  it('rejects invalid bids without moving gold', async () => {
+    const seller = await createCharacter(db, 'warrior', { gold: 100 });
+    const bidder = await createCharacter(db, 'mage', { gold: 50 });
+    const poor = await createCharacter(db, 'taoist', { gold: 5 });
+    const potion = await inventoryStack(db, seller.id, 'small_hp_potion');
+    const listed = await assets.createAuctionListing({
+      characterId: seller.id,
+      commandId: command(),
+      realmId: seller.realmId,
+      itemId: potion.id,
+      price: 30,
+    });
+    if (listed.listingId === null) {
+      throw new Error('listing was not created');
+    }
+    const listingId = listed.listingId;
+    const bid = (characterId: string, amount: number) =>
+      assets.bidAuctionListing({
+        characterId,
+        commandId: command(),
+        realmId: seller.realmId,
+        listingId,
+        amount,
+      });
+
+    await expect(bid(seller.id, 10)).rejects.toMatchObject({ code: 'AUCTION_BID_SELF' });
+    await bid(bidder.id, 10);
+    await expect(bid(bidder.id, 11)).rejects.toMatchObject({
+      code: 'AUCTION_BID_ALREADY_HIGHEST',
+    });
+    await expect(bid(poor.id, 10)).rejects.toMatchObject({ code: 'AUCTION_BID_TOO_LOW' });
+    await expect(bid(poor.id, 30)).rejects.toMatchObject({ code: 'AUCTION_BID_ABOVE_PRICE' });
+    await expect(bid(poor.id, 11)).rejects.toMatchObject({ code: 'INSUFFICIENT_GOLD' });
+
+    expect(await balance(db, bidder.id)).toBe(40);
+    expect(await balance(db, poor.id)).toBe(5);
+
+    // A due listing takes no more bids, even before the sweep settles it.
+    await db
+      .update(auctionListings)
+      .set({ expiresAt: new Date(clock.getTime() - 1_000) })
+      .where(eq(auctionListings.id, listed.listingId));
+    await expect(bid(bidder.id, 13)).rejects.toMatchObject({
+      code: 'AUCTION_LISTING_UNAVAILABLE',
+    });
+    await assets.settleAuctionListing(listed.listingId);
+  });
+
+  it('refunds the highest bid when someone buys out the listing', async () => {
+    const seller = await createCharacter(db, 'warrior', { gold: 100 });
+    const bidder = await createCharacter(db, 'mage', { gold: 50 });
+    const buyer = await createCharacter(db, 'taoist', { gold: 100 });
+    const potion = await inventoryStack(db, seller.id, 'small_hp_potion');
+    const listed = await assets.createAuctionListing({
+      characterId: seller.id,
+      commandId: command(),
+      realmId: seller.realmId,
+      itemId: potion.id,
+      price: 30,
+    });
+    if (listed.listingId === null) {
+      throw new Error('listing was not created');
+    }
+    await assets.bidAuctionListing({
+      characterId: bidder.id,
+      commandId: command(),
+      realmId: bidder.realmId,
+      listingId: listed.listingId,
+      amount: 10,
+    });
+    expect(await balance(db, bidder.id)).toBe(40);
+
+    const purchase = await assets.buyAuctionListing({
+      characterId: buyer.id,
+      commandId: command(),
+      realmId: buyer.realmId,
+      listingId: listed.listingId,
+    });
+    expect(purchase.sale).toMatchObject({ price: 30, tax: 1, proceeds: 29 });
+    expect(purchase.refund).toMatchObject({ characterId: bidder.id, amount: 10 });
+    expect(await balance(db, bidder.id)).toBe(50);
+    expect(await balance(db, buyer.id)).toBe(70);
+    const bids = await db
+      .select()
+      .from(auctionBids)
+      .where(eq(auctionBids.listingId, listed.listingId));
+    expect(bids.map((bid) => bid.status)).toEqual(['outbid']);
+  });
+
+  it('refunds the highest bid when the seller cancels the listing', async () => {
+    const seller = await createCharacter(db, 'warrior', { gold: 100 });
+    const bidder = await createCharacter(db, 'mage', { gold: 50 });
+    const potion = await inventoryStack(db, seller.id, 'small_hp_potion');
+    const listed = await assets.createAuctionListing({
+      characterId: seller.id,
+      commandId: command(),
+      realmId: seller.realmId,
+      itemId: potion.id,
+      price: 30,
+    });
+    if (listed.listingId === null) {
+      throw new Error('listing was not created');
+    }
+    await assets.bidAuctionListing({
+      characterId: bidder.id,
+      commandId: command(),
+      realmId: bidder.realmId,
+      listingId: listed.listingId,
+      amount: 10,
+    });
+
+    const cancelled = await assets.cancelAuctionListing({
+      characterId: seller.id,
+      commandId: command(),
+      realmId: seller.realmId,
+      listingId: listed.listingId,
+    });
+    expect(cancelled.returned?.listingId).toBe(listed.listingId);
+    expect(cancelled.refund).toMatchObject({ characterId: bidder.id, amount: 10 });
+    expect(await balance(db, bidder.id)).toBe(50);
+    const bids = await db
+      .select()
+      .from(auctionBids)
+      .where(eq(auctionBids.listingId, listed.listingId));
+    expect(bids.map((bid) => bid.status)).toEqual(['cancelled']);
+  });
+
+  it('settles a due auction by mailing the item to the winner and gold to the seller', async () => {
+    const seller = await createCharacter(db, 'warrior', { gold: 100 });
+    const winner = await createCharacter(db, 'mage', { gold: 60 });
+    const potion = await inventoryStack(db, seller.id, 'small_hp_potion');
+    const listed = await assets.createAuctionListing({
+      characterId: seller.id,
+      commandId: command(),
+      realmId: seller.realmId,
+      itemId: potion.id,
+      price: 100,
+    });
+    if (listed.listingId === null) {
+      throw new Error('listing was not created');
+    }
+    await assets.bidAuctionListing({
+      characterId: winner.id,
+      commandId: command(),
+      realmId: winner.realmId,
+      listingId: listed.listingId,
+      amount: 40,
+    });
+    await db
+      .update(auctionListings)
+      .set({ expiresAt: new Date(clock.getTime() - 1_000) })
+      .where(eq(auctionListings.id, listed.listingId));
+
+    // The seller cannot grab a listing that has a standing bid; settlement owns it.
+    await expect(
+      assets.claimAuctionListing({
+        characterId: seller.id,
+        commandId: command(),
+        realmId: seller.realmId,
+        listingId: listed.listingId,
+      }),
+    ).rejects.toMatchObject({ code: 'AUCTION_LISTING_UNAVAILABLE' });
+
+    const outcomes = await settlement.settleDue({ realmId: seller.realmId, limit: 50 });
+    const settled = outcomes.find((entry) => entry.listingId === listed.listingId);
+    expect(settled).toMatchObject({
+      kind: 'bid_won',
+      sellerId: seller.id,
+      winnerId: winner.id,
+      amount: 40,
+      tax: 2,
+      proceeds: 38,
+    });
+    // A second pass finds nothing left to settle.
+    const again = await settlement.settleDue({ realmId: seller.realmId, limit: 50 });
+    expect(again.some((entry) => entry.listingId === listed.listingId)).toBe(false);
+
+    const [row] = await db
+      .select()
+      .from(auctionListings)
+      .where(eq(auctionListings.id, listed.listingId));
+    expect(row).toMatchObject({
+      status: 'sold',
+      buyerCharacterId: winner.id,
+      tax: 2,
+      proceeds: 38,
+    });
+    const bids = await db
+      .select()
+      .from(auctionBids)
+      .where(eq(auctionBids.listingId, listed.listingId));
+    expect(bids.map((bid) => bid.status)).toEqual(['won']);
+
+    const winnerMailbox = await mailService.list(winner.id);
+    const wonMail = winnerMailbox.messages.find((entry) => entry.subject.includes('你拍得'));
+    expect(wonMail?.attachments[0]?.item.templateId).toBe('small_hp_potion');
+    if (wonMail === undefined) {
+      throw new Error('winner mail is missing');
+    }
+    const claimed = await assets.claimMail({
+      characterId: winner.id,
+      commandId: command(),
+      mailId: wonMail.mailId,
+    });
+    expect(claimed.items[0]).toMatchObject({ templateId: 'small_hp_potion', quantity: 3 });
+
+    const sellerMailbox = await mailService.list(seller.id);
+    const proceedsMail = sellerMailbox.messages.find((entry) => entry.subject.includes('拍卖成交'));
+    expect(proceedsMail?.gold).toBe(38);
+    if (proceedsMail === undefined) {
+      throw new Error('seller proceeds mail is missing');
+    }
+    const goldClaim = await assets.claimMail({
+      characterId: seller.id,
+      commandId: command(),
+      mailId: proceedsMail.mailId,
+    });
+    expect(goldClaim.gold).toBe(38);
+    // Listing fee 2, then the tax-free proceeds arrive when the mail is claimed.
+    expect(await balance(db, seller.id)).toBe(136);
+    expect((await ledgerRows(db, seller.id)).at(-1)).toMatchObject({
+      reason: 'mail_claim',
+      delta: 38,
+      balanceAfter: 136,
+    });
+    expect(await balance(db, winner.id)).toBe(20);
+    const wonMails = await db
+      .select()
+      .from(mailMessages)
+      .where(eq(mailMessages.sourceListingId, listed.listingId));
+    expect(wonMails).toHaveLength(1);
+  });
+
   it('rejects buying your own listing before touching gold or the item', async () => {
     const seller = await createCharacter(db, 'taoist', { gold: 100 });
     const potion = await inventoryStack(db, seller.id, 'small_mp_potion');
@@ -360,7 +690,7 @@ describe.runIf(databaseUrl !== undefined)('auction house with PostgreSQL', () =>
     expect(row?.claimedAt).not.toBeNull();
   });
 
-  it('expires stale listings, blocks buying them and lets the seller claim the item', async () => {
+  it('returns an expired listing to the seller by mail when nobody bid', async () => {
     const seller = await createCharacter(db, 'warrior', { gold: 100 });
     const buyer = await createCharacter(db, 'mage', { gold: 100 });
     const potion = await inventoryStack(db, seller.id, 'small_hp_potion');
@@ -376,6 +706,7 @@ describe.runIf(databaseUrl !== undefined)('auction house with PostgreSQL', () =>
     }
 
     clock = new Date(clock.getTime() + 73 * 60 * 60 * 1_000);
+    // Browsing settles due listings instead of only marking them (ADR-064).
     const snapshot = await auctions.browse(seller.realmId, seller.id);
     expect(snapshot.listings.some((entry) => entry.listingId === listed.listingId)).toBe(false);
     expect(snapshot.mine.find((entry) => entry.listingId === listed.listingId)?.status).toBe(
@@ -391,16 +722,20 @@ describe.runIf(databaseUrl !== undefined)('auction house with PostgreSQL', () =>
       }),
     ).rejects.toMatchObject({ code: 'AUCTION_LISTING_UNAVAILABLE' });
 
-    const claimed = await assets.claimAuctionListing({
-      characterId: seller.id,
-      commandId: command(),
-      realmId: seller.realmId,
-      listingId: listed.listingId,
-    });
-    expect(claimed.returned?.listingId).toBe(listed.listingId);
-    expect(
-      claimed.snapshot.items.find((item) => item.templateId === 'small_hp_potion')?.quantity,
-    ).toBe(3);
+    // The item is already in the mailbox, so the manual claim has nothing left.
+    await expect(
+      assets.claimAuctionListing({
+        characterId: seller.id,
+        commandId: command(),
+        realmId: seller.realmId,
+        listingId: listed.listingId,
+      }),
+    ).rejects.toMatchObject({ code: 'AUCTION_LISTING_UNAVAILABLE' });
+
+    const mail = await mailService.list(seller.id);
+    const returned = mail.messages.find((entry) => entry.subject.includes('上架物品到期'));
+    expect(returned?.attachments[0]?.item.templateId).toBe('small_hp_potion');
+    expect(returned?.attachments[0]?.item.quantity).toBe(3);
     clock = new Date(Date.now() + 24 * 60 * 60 * 1_000);
   });
 
@@ -553,10 +888,13 @@ describe.runIf(databaseUrl !== undefined)('auction house with PostgreSQL', () =>
       sort: 'price_asc',
       page: 2,
     });
-    expect(second.browse?.total).toBe(first.browse?.total);
+    // The realm market is shared by every test file, and a browse now settles
+    // due listings, so the total can move by a row between two reads. The 25
+    // rows this test seeded stay active, which is the property that matters.
+    expect(second.browse?.total).toBeGreaterThanOrEqual(25);
     expect(second.listings.length).toBeGreaterThanOrEqual(5);
     expect(second.listings[0]?.price).toBeGreaterThanOrEqual(prices[prices.length - 1] ?? 0);
-    expect(second.browse?.hasMore).toBe((first.browse?.total ?? 0) > 40);
+    expect(second.browse?.hasMore).toBe((second.browse?.total ?? 0) > 40);
 
     const deep = await auctions.browse(seller.realmId, seller.id, { page: 100 });
     expect(deep.listings).toEqual([]);

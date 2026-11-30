@@ -206,6 +206,7 @@ export function GameScreen({ character, onExit }: GameScreenProps) {
     browseAuction,
     sellAuctionItem,
     buyAuctionListing,
+    bidAuctionListing,
     cancelAuctionListing,
     claimAuctionListing,
     listMail,
@@ -2410,6 +2411,9 @@ export function GameScreen({ character, onExit }: GameScreenProps) {
           }}
           onBuy={(listingId) => {
             buyAuctionListing(nearbyAuctioneer.id, listingId);
+          }}
+          onBid={(listingId, amount) => {
+            bidAuctionListing(nearbyAuctioneer.id, listingId, amount);
           }}
           onCancel={(listingId) => {
             cancelAuctionListing(nearbyAuctioneer.id, listingId);

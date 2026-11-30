@@ -2,10 +2,12 @@ import { describe, expect, it } from 'vitest';
 
 import {
   AUCTION_MAX_PRICE,
+  auctionBidCommandSchema,
   auctionBrowseCommandSchema,
   auctionBuyCommandSchema,
   auctionListingFee,
   auctionListingViewSchema,
+  auctionMinimumBid,
   auctionSellCommandSchema,
   auctionSnapshotSchema,
   auctionTax,
@@ -154,6 +156,59 @@ describe('auction contract', () => {
     });
     expect(parsed.success).toBe(true);
     expect(auctionListingViewSchema.safeParse({ ...listing, tax: -1 }).success).toBe(false);
+  });
+
+  it('accepts a bid below the buyout and rejects out-of-range amounts', () => {
+    expect(
+      auctionBidCommandSchema.safeParse({ ...commandBase, listingId: UUID_C, amount: 5 }).success,
+    ).toBe(true);
+    expect(
+      auctionBidCommandSchema.safeParse({ ...commandBase, listingId: UUID_C, amount: 0 }).success,
+    ).toBe(false);
+    expect(
+      auctionBidCommandSchema.safeParse({
+        ...commandBase,
+        listingId: UUID_C,
+        amount: AUCTION_MAX_PRICE + 1,
+      }).success,
+    ).toBe(false);
+    expect(
+      auctionBidCommandSchema.safeParse({ ...commandBase, listingId: UUID_C, amount: 1.5 }).success,
+    ).toBe(false);
+    expect(
+      auctionBidCommandSchema.safeParse({ ...commandBase, listingId: 'not-a-uuid', amount: 5 })
+        .success,
+    ).toBe(false);
+  });
+
+  it('derives the smallest acceptable bid from the standing bid', () => {
+    expect(auctionMinimumBid(undefined)).toBe(1);
+    expect(auctionMinimumBid(10)).toBe(11);
+  });
+
+  it('echoes a bid only to the bidder in the private snapshot', () => {
+    const listing = {
+      listingId: UUID_C,
+      sellerId: UUID_D,
+      sellerName: 'Alice',
+      item,
+      price: 20,
+      status: 'active',
+      createdAt: 1_000,
+      expiresAt: 2_000,
+      bidAmount: 7,
+      highestBidderId: UUID_B,
+    };
+    expect(auctionListingViewSchema.safeParse(listing).success).toBe(true);
+    expect(auctionListingViewSchema.safeParse({ ...listing, bidAmount: 0 }).success).toBe(false);
+    const parsed = auctionSnapshotSchema.safeParse({
+      enabled: true,
+      listings: [listing],
+      mine: [],
+      biddings: [listing],
+      serverTime: 1_200,
+    });
+    expect(parsed.success).toBe(true);
   });
 
   it('computes the fee and tax with the same integer rules as the server', () => {

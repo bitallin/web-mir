@@ -486,9 +486,12 @@ export {
   AUCTION_MAX_LISTINGS,
   AUCTION_MAX_PAGE,
   AUCTION_MAX_PRICE,
+  AUCTION_MIN_BID,
+  AUCTION_MIN_BID_INCREMENT,
   AUCTION_PAGE_SIZE,
   AUCTION_SEARCH_MAX_LENGTH,
   AUCTION_STATUSES,
+  auctionBidCommandSchema,
   auctionBrowseCategorySchema,
   auctionBrowseCommandSchema,
   auctionBrowseEchoSchema,
@@ -499,6 +502,7 @@ export {
   auctionClaimCommandSchema,
   auctionListingFee,
   auctionListingViewSchema,
+  auctionMinimumBid,
   auctionRuleViewSchema,
   auctionSellCommandSchema,
   auctionSnapshotSchema,
@@ -507,6 +511,7 @@ export {
   npcIdSchema,
 } from './auction';
 export type {
+  AuctionBidCommand,
   AuctionBrowseCategory,
   AuctionBrowseCommand,
   AuctionBrowseEcho,

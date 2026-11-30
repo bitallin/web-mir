@@ -2,6 +2,7 @@ import {
   AUCTION_BROWSE_CATEGORIES,
   AUCTION_BROWSE_SORTS,
   auctionListingFee,
+  auctionMinimumBid,
   auctionTax,
   type AuctionBrowseCategory,
   type AuctionBrowseFilter,
@@ -41,6 +42,7 @@ export type AuctionPanelProps = {
   onBrowse: (filter: AuctionBrowseFilter) => void;
   onSell: (itemId: string, price: number) => void;
   onBuy: (listingId: string) => void;
+  onBid: (listingId: string, amount: number) => void;
   onCancel: (listingId: string) => void;
   onClaim: (listingId: string) => void;
 };
@@ -83,11 +85,13 @@ export function AuctionPanel({
   onBrowse,
   onSell,
   onBuy,
+  onBid,
   onCancel,
   onClaim,
 }: AuctionPanelProps): JSX.Element {
   const [tab, setTab] = useState<AuctionTab>('browse');
   const [prices, setPrices] = useState<Record<string, string>>({});
+  const [bidDrafts, setBidDrafts] = useState<Record<string, string>>({});
   const [searchDraft, setSearchDraft] = useState('');
   const rule = snapshot?.rule;
   const now = snapshot?.serverTime ?? Date.now();
@@ -261,6 +265,15 @@ export function AuctionPanel({
               <ul className="shop-list" data-testid="auction-listings">
                 {snapshot.listings.map((listing) => {
                   const own = listing.sellerId === selfId;
+                  const minimum = auctionMinimumBid(listing.bidAmount);
+                  const leading = listing.highestBidderId === selfId;
+                  const draft = bidDrafts[listing.listingId] ?? '';
+                  const amount = Number.parseInt(draft, 10);
+                  const bidValid =
+                    Number.isInteger(amount) &&
+                    amount >= minimum &&
+                    amount < listing.price &&
+                    gold >= amount;
                   return (
                     <li
                       key={listing.listingId}
@@ -269,6 +282,9 @@ export function AuctionPanel({
                       data-listing-id={listing.listingId}
                       data-template-id={listing.item.templateId}
                       data-price={listing.price}
+                      data-bid-amount={
+                        listing.bidAmount === undefined ? '' : String(listing.bidAmount)
+                      }
                       data-own={own ? 'true' : 'false'}
                     >
                       <div className="shop-offer-main">
@@ -297,17 +313,60 @@ export function AuctionPanel({
                           </span>
                         </div>
                       </div>
-                      <span className="shop-price">{listing.price} 金币</span>
-                      <button
-                        type="button"
-                        data-testid="auction-buy"
-                        disabled={own || gold < listing.price}
-                        onClick={() => {
-                          onBuy(listing.listingId);
-                        }}
-                      >
-                        {own ? '自己的' : '买入'}
-                      </button>
+                      {listing.bidAmount === undefined ? (
+                        <span className="shop-price">{listing.price} 金币</span>
+                      ) : (
+                        <span className="shop-price auction-bid-price">
+                          当前 {listing.bidAmount} 金币
+                          <em className="auction-bid-note">一口价 {listing.price}</em>
+                        </span>
+                      )}
+                      {own ? (
+                        <button type="button" data-testid="auction-buy" disabled>
+                          自己的
+                        </button>
+                      ) : (
+                        <span className="auction-bid-controls">
+                          <input
+                            className="auction-price-input"
+                            data-testid="auction-bid-amount"
+                            inputMode="numeric"
+                            aria-label={`${listing.item.name} 的出价`}
+                            placeholder={`≥ ${String(minimum)}`}
+                            value={draft}
+                            onChange={(event) => {
+                              setBidDrafts((previous) => ({
+                                ...previous,
+                                [listing.listingId]: event.target.value
+                                  .replace(/[^0-9]/gu, '')
+                                  .slice(0, 7),
+                              }));
+                            }}
+                          />
+                          <button
+                            type="button"
+                            data-testid="auction-bid"
+                            disabled={!bidValid || leading}
+                            onClick={() => {
+                              if (bidValid) {
+                                onBid(listing.listingId, amount);
+                              }
+                            }}
+                          >
+                            {leading ? '领先' : '出价'}
+                          </button>
+                          <button
+                            type="button"
+                            data-testid="auction-buy"
+                            disabled={gold < listing.price}
+                            onClick={() => {
+                              onBuy(listing.listingId);
+                            }}
+                          >
+                            买入
+                          </button>
+                        </span>
+                      )}
                     </li>
                   );
                 })}
@@ -447,6 +506,9 @@ export function AuctionPanel({
                       </strong>
                       <span className="shop-offer-meta">
                         {listing.price} 金币 · {auctionStatusLabel(listing)}
+                        {listing.bidAmount === undefined
+                          ? ''
+                          : ` · 最高出价 ${String(listing.bidAmount)}`}
                         {listing.buyerName === undefined ? '' : ` · 买家 ${listing.buyerName}`}
                       </span>
                       <span className="shop-offer-level">
@@ -471,7 +533,9 @@ export function AuctionPanel({
                       下架
                     </button>
                   ) : null}
-                  {listing.status === 'expired' && listing.claimedAt === undefined ? (
+                  {listing.status === 'expired' &&
+                  listing.claimedAt === undefined &&
+                  listing.bidAmount === undefined ? (
                     <button
                       type="button"
                       data-testid="auction-claim"
@@ -482,14 +546,57 @@ export function AuctionPanel({
                       取回
                     </button>
                   ) : null}
+                  {listing.status === 'expired' &&
+                  listing.claimedAt === undefined &&
+                  listing.bidAmount !== undefined ? (
+                    <span className="auction-bid-note">到期结算中</span>
+                  ) : null}
                 </li>
               ))}
               {snapshot.mine.length === 0 ? <li className="empty">你还没有上架记录</li> : null}
             </ul>
           ) : null}
 
+          {tab === 'mine' ? (
+            <>
+              <h3 className="auction-subhead">我的竞价</h3>
+              <ul className="shop-list" data-testid="auction-biddings">
+                {(snapshot.biddings ?? []).map((listing) => (
+                  <li
+                    key={listing.listingId}
+                    className="shop-offer"
+                    data-testid="auction-bidding"
+                    data-listing-id={listing.listingId}
+                  >
+                    <div className="shop-offer-main">
+                      <ItemIcon
+                        templateId={listing.item.templateId}
+                        kind={listing.item.kind}
+                        quality={qualityOf(listing.item)}
+                      />
+                      <div className="shop-offer-copy">
+                        <strong>
+                          {listing.item.name} ×{String(listing.item.quantity)}
+                        </strong>
+                        <span className="shop-offer-meta">
+                          出价 {String(listing.bidAmount ?? 0)} 金币 · 领先
+                        </span>
+                        <span className="shop-offer-level">
+                          卖家 {listing.sellerName} · {remainingLabel(listing.expiresAt, now)}
+                        </span>
+                      </div>
+                    </div>
+                  </li>
+                ))}
+                {(snapshot.biddings ?? []).length === 0 ? (
+                  <li className="empty">还没有出价中的物品</li>
+                ) : null}
+              </ul>
+            </>
+          ) : null}
+
           <p className="shop-hint">
-            交易由服务器结算：物品先进入拍卖托管，成交后金币与物品同时更新，刷新或重登不会丢失。
+            交易由服务器结算：出价金币立即托管，被超过、流拍或下架都会退回；到期后买家收到物品、卖家收到税后金币（均到邮箱）。
           </p>
         </>
       )}

@@ -185,6 +185,7 @@ export const assetCommandKindSchema = z.enum([
   'honor_purchase',
   'auction_list',
   'auction_buy',
+  'auction_bid',
   'auction_cancel',
   'auction_claim',
   'mail_claim',
