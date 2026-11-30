@@ -6595,3 +6595,67 @@ pnpm verify:invariants docs/phase-reports/alpha-03/auction-browse/database-invar
 
 - 功能提交：`af76f2b` `feat(alpha-03): let buyers bid below the buyout and settle auctions`
 - 文档提交：`docs(alpha-03): record the auction bidding slice`（随本轮文档）
+
+## 2026-11-30 开源 GameDev Skills 调研与项目级 Skills 体系设计
+
+### 目标
+
+回答“是否应引入开源 GameDev Skills、如何为 Web Legend 建立长期可维护的项目级
+Skills”，本轮只做研究与设计，不修改核心代码、协议、内容或架构。
+
+### 实际改动
+
+- 新增 `docs/skills-research/` 六份文档：README、8 项目评估报告、Skills 体系
+  设计、第三方兼容性与风险清单、9 个技能目录与职责、第一批集成计划。
+- 更新 `docs/PROJECT_STATUS.md` 会话入口与文档地图。
+- 未新增 `.claude/skills/`、未安装第三方插件、未新增依赖、未联网下载素材。
+
+### 调研方法
+
+- 用 GitHub API 获取 8 个仓库的 stars、License、最后推送、默认分支与提交；
+- 解包默认分支 tarball，逐项检查 `SKILL.md`、`agents/`、`commands/`、`hooks/`、
+  `scripts/`、`references/`、`requirements.txt`、`NOTICE` 与项目模板；
+- 固定检查提交：phaser `02d8931b626d`、phaser4-gamedev `28c938079895`、
+  awesome `93d39af18706`、claude-game-skills `01ef767c6b41`、
+  sprite-forge `25203d03900b`、pixel-art `81882d1aa8c3`、audit `3fa6a229297f`、
+  studio `abc0de79d6ce`；
+- 对照项目实际：Phaser 4.2.1、4 张 Tiled 地图、`content/assets/manifest.json`
+  `alpha0.2.2`、32×48 角色帧/4 方向、2:1 pseudo-isometric 投影、860 测试与
+  68/68 E2E 基线。
+
+### 关键结论
+
+1. 8 个项目中可直接安装的为 0；最接近的是 `awesome-gamedev-agent-skills` 的
+   纪律与 `claude-game-skills` 的质量条，但都不理解本项目的服务端权威、内容
+   发布与资产管线。
+2. `phaser4-gamedev` 与项目 Phaser 4.2.1 对齐，但无 LICENSE 文件、脚手架与
+   hooks 会重建/干扰项目，只能阅读参考。
+3. `Claude-Code-Game-Studios`（49 agents/78 skills/hooks）侵入性过强，整套
+   不采用，仅借工件模板。
+4. `agent-sprite-forge` 的付费 API/112MB/非确定性输出不适合作为默认生产线，
+   只借“母版审批 + 单动作 + 确定性后处理 + 来源记录”。
+5. 建议建立 9 个 `wl-*` 项目级 Skills，第一批只做体验评审、视觉 QA、美术
+   方向、资源管线 4 个，约 5 人日。
+
+### 命令与结果
+
+- `pnpm exec prettier --write 'docs/skills-research/*.md'`：通过。
+- `pnpm exec prettier --check 'docs/skills-research/*.md'`：全部符合格式。
+- 未跑全量 lint/typecheck/test：本轮只新增/更新 Markdown，无代码、依赖、内容
+  或数据库变更；实施第一批 Skills 时再按 `pnpm verify` 与相关 E2E 执行。
+
+### 未验证 / 风险
+
+- 未实测第三方 Skills 的触发准确率；报告中的触发判断基于 description、结构
+  与作者自述评测，必须在项目任务集上重测。
+- `phaser4-gamedev` 许可证仍待作者澄清；澄清前不复制文本。
+- 第三方生成素材的授权与成本未验证；默认不启用。
+- 第一批技能尚未创建，需用户确认范围后再实施。
+
+### 下一步
+
+1. 审阅 `docs/skills-research/`，确认 9 个技能目录与第一批 4 个的范围。
+2. 若批准，按 `05_FIRST_WAVE_INTEGRATION_PLAN.md` 落地批次 0–2，并以拍卖行
+   竞价切片做体验评审/视觉 QA 试点。
+3. 批次 3 评估触发与产物，再决定第二批（sprite animation、game feel、
+   Phaser runtime）。
