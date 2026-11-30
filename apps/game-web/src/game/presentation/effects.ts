@@ -2,8 +2,10 @@ import Phaser from 'phaser';
 
 import type { ImpactView } from '../worldBridge';
 import type { PresentationSettings } from './settings';
+import { VFX_KEYS, createVfxTextures } from './vfxTextures';
 
 const DISPLAY_FONT = '"Noto Serif SC", "Songti SC", "SimSun", Georgia, serif';
+const ADD = Phaser.BlendModes.ADD;
 
 /**
  * Combat-number skins. A theme (or a future skill/VFX pack) replaces this
@@ -15,18 +17,18 @@ export type DamageKind =
 type TextStyle = { color: string; size: number };
 
 export const DAMAGE_STYLES: Record<DamageKind, TextStyle> = {
-  damage: { color: '#ff7a6b', size: 16 },
-  critical: { color: '#ffb347', size: 20 },
-  periodic: { color: '#b48cf2', size: 16 },
-  absorb: { color: '#7fb7ff', size: 14 },
-  miss: { color: '#9a958a', size: 15 },
-  heal: { color: '#8fd08a', size: 17 },
-  shield: { color: '#7fb7ff', size: 15 },
+  damage: { color: '#ffd2c4', size: 18 },
+  critical: { color: '#ffb347', size: 24 },
+  periodic: { color: '#d2b0ff', size: 17 },
+  absorb: { color: '#9cc7ff', size: 15 },
+  miss: { color: '#b9b3a6', size: 16 },
+  heal: { color: '#9fe09a', size: 18 },
+  shield: { color: '#9cc7ff', size: 16 },
   notice: { color: '#e5c15a', size: 16 },
 };
 
 export const EFFECT_TONES = {
-  physical: { burst: 0xffe0a8, ring: 0xfff6e0, arc: 0xffe6b0 },
+  physical: { burst: 0xffe0a8, ring: 0xfff6e0, arc: 0xfff0c8 },
   critical: { burst: 0xffb347, ring: 0xfff6e0, arc: 0xffd27a },
   skill: { burst: 0xffd27a, ring: 0xfff6e0, arc: 0xffd27a },
 } as const;
@@ -34,13 +36,11 @@ export const EFFECT_TONES = {
 export type EffectVariant = keyof typeof EFFECT_TONES;
 
 export const EFFECT_TIMING = {
-  damageFloatMs: 850,
+  damageFloatMs: 780,
   damagePopMs: 90,
-  impactMs: 900,
+  impactMs: 620,
   slashMs: 260,
 } as const;
-
-const IMPACT_REACH = { normal: 20, critical: 26 } as const;
 
 /**
  * All local combat presentation lives behind this layer: damage numbers,
@@ -57,31 +57,34 @@ export class CombatEffects {
     settings: PresentationSettings,
   ) {
     this.burstsEnabled = settings.effects;
+    createVfxTextures(scene);
   }
 
   /** Damage numbers always render: they carry information, not decoration. */
   text(x: number, y: number, text: string, kind: DamageKind): void {
     const style = DAMAGE_STYLES[kind];
+    const critical = kind === 'critical';
     const label = this.scene.add
-      .text(x + Phaser.Math.Between(-7, 7), y, text, {
+      .text(x + Phaser.Math.Between(-6, 6), y, text, {
         fontFamily: DISPLAY_FONT,
         fontSize: `${String(style.size)}px`,
         color: style.color,
-        stroke: '#0b0d10',
-        strokeThickness: 4,
+        stroke: '#160d09',
+        strokeThickness: critical ? 6 : 5,
+        shadow: { offsetX: 0, offsetY: 2, color: 'rgba(0,0,0,0.7)', blur: 4, fill: true },
       })
       .setOrigin(0.5, 1)
       .setDepth(1_000_000)
-      .setScale(0.7);
+      .setScale(critical ? 0.55 : 0.7);
     this.scene.tweens.add({
       targets: label,
-      scale: 1,
+      scale: critical ? 1.2 : 1,
       duration: EFFECT_TIMING.damagePopMs,
       ease: 'Back.easeOut',
     });
     this.scene.tweens.add({
       targets: label,
-      y: y - 36,
+      y: y - (critical ? 44 : 34),
       alpha: 0,
       duration: EFFECT_TIMING.damageFloatMs,
       ease: 'Quad.easeOut',
@@ -91,50 +94,80 @@ export class CombatEffects {
     });
   }
 
-  /** Burst + ring at the hit point; `critical` widens and warms the tone. */
+  /** Burst + shockwave + sparks at the hit point. */
   impact(position: { x: number; y: number }, variant: EffectVariant): void {
     if (!this.burstsEnabled) {
       return;
     }
     const tone = EFFECT_TONES[variant];
     const critical = variant === 'critical';
-    const reach = critical ? IMPACT_REACH.critical : IMPACT_REACH.normal;
-    const flash = this.scene.add.graphics();
-    flash.fillStyle(tone.ring, 0.55);
-    flash.fillCircle(0, -16, 9);
-    const burst = this.scene.add.graphics();
-    burst.lineStyle(3, tone.burst, 0.95);
-    for (let index = 0; index < 8; index += 1) {
-      const angle = (Math.PI * 2 * index) / 8;
-      burst.lineBetween(
-        Math.cos(angle) * 7,
-        Math.sin(angle) * 7 - 16,
-        Math.cos(angle) * reach,
-        Math.sin(angle) * reach - 16,
-      );
-    }
-    const ring = this.scene.add.graphics();
-    ring.lineStyle(2, tone.ring, 0.8);
-    ring.strokeEllipse(0, -16, 30, 14);
+    const y = position.y - 18;
 
-    const container = this.scene.add
-      .container(position.x, position.y, [flash, ring, burst])
+    const core = this.scene.add
+      .image(position.x, y, VFX_KEYS.impact)
+      .setBlendMode(ADD)
+      .setTint(tone.burst)
+      .setScale(critical ? 0.7 : 0.42)
+      .setAlpha(0.88)
       .setDepth(position.y + 50_000);
+    this.scene.tweens.add({
+      targets: core,
+      scale: critical ? 1.25 : 0.92,
+      alpha: 0,
+      duration: EFFECT_TIMING.impactMs * 0.55,
+      ease: 'Quad.easeOut',
+      onComplete: () => {
+        core.destroy();
+      },
+    });
+
+    const ring = this.scene.add
+      .image(position.x, y + 6, VFX_KEYS.ring)
+      .setBlendMode(ADD)
+      .setTint(tone.ring)
+      .setScale(critical ? 0.5 : 0.32)
+      .setAlpha(0.7)
+      .setDepth(position.y + 49_000);
+    this.scene.tweens.add({
+      targets: ring,
+      scale: critical ? 1.35 : 1.05,
+      alpha: 0,
+      duration: EFFECT_TIMING.impactMs,
+      ease: 'Cubic.easeOut',
+      onComplete: () => {
+        ring.destroy();
+      },
+    });
+
+    const sparks = critical ? 9 : 5;
+    for (let index = 0; index < sparks; index += 1) {
+      const angle = Phaser.Math.FloatBetween(-Math.PI, Math.PI);
+      const distance = Phaser.Math.Between(critical ? 20 : 14, critical ? 38 : 26);
+      const spark = this.scene.add
+        .image(position.x, y, VFX_KEYS.spark)
+        .setBlendMode(ADD)
+        .setTint(tone.burst)
+        .setScale(Phaser.Math.FloatBetween(0.1, 0.18))
+        .setAngle(Phaser.Math.Between(0, 360))
+        .setDepth(position.y + 50_100);
+      this.scene.tweens.add({
+        targets: spark,
+        x: position.x + Math.cos(angle) * distance,
+        y: y + Math.sin(angle) * distance * 0.55 - 8,
+        scale: 0,
+        alpha: 0,
+        duration: Phaser.Math.Between(260, 420),
+        ease: 'Quad.easeOut',
+        onComplete: () => {
+          spark.destroy();
+        },
+      });
+    }
+
     this.impacts.push({
       x: position.x,
       y: position.y,
       expiresAt: this.scene.time.now + EFFECT_TIMING.impactMs,
-    });
-    this.scene.tweens.add({
-      targets: container,
-      scaleX: critical ? 1.8 : 1.5,
-      scaleY: critical ? 1.8 : 1.5,
-      alpha: 0,
-      duration: EFFECT_TIMING.impactMs,
-      ease: 'Quad.easeOut',
-      onComplete: () => {
-        container.destroy(true);
-      },
     });
   }
 
@@ -152,55 +185,111 @@ export class CombatEffects {
     }
     const tone = EFFECT_TONES[variant];
     const angle = Math.atan2(to.y - from.y, to.x - from.x);
-    const arc = this.scene.add.graphics().setDepth(from.y + 50_000);
-    arc.setPosition(from.x, from.y - 18);
-    arc.lineStyle(2, tone.arc, 0.6);
-    arc.beginPath();
-    arc.arc(0, 0, 24, angle - 0.95, angle + 0.95, false);
-    arc.strokePath();
-    arc.lineStyle(1, 0xffffff, 0.3);
-    arc.beginPath();
-    arc.arc(0, 0, 20, angle - 0.8, angle + 0.8, false);
-    arc.strokePath();
+    const originX = from.x + Math.cos(angle) * 12;
+    const originY = from.y - 24 + Math.sin(angle) * 8;
+
+    const arc = this.scene.add
+      .image(originX, originY, VFX_KEYS.slash)
+      .setBlendMode(ADD)
+      .setTint(tone.arc)
+      .setRotation(angle)
+      .setScale(0.75)
+      .setAlpha(0.95)
+      .setDepth(from.y + 50_000);
     this.scene.tweens.add({
       targets: arc,
+      scale: 1.35,
       alpha: 0,
-      scaleX: 1.18,
-      scaleY: 1.18,
       duration: EFFECT_TIMING.slashMs,
       ease: 'Quad.easeOut',
       onComplete: () => {
         arc.destroy();
       },
     });
+
+    // A brief offset copy suggests motion blur without a shader.
+    const trail = this.scene.add
+      .image(originX, originY, VFX_KEYS.slash)
+      .setBlendMode(ADD)
+      .setTint(tone.burst)
+      .setRotation(angle - 0.28)
+      .setScale(0.6)
+      .setAlpha(0.55)
+      .setDepth(from.y + 49_900);
+    this.scene.tweens.add({
+      targets: trail,
+      scale: 1.1,
+      alpha: 0,
+      duration: EFFECT_TIMING.slashMs + 90,
+      ease: 'Quad.easeOut',
+      onComplete: () => {
+        trail.destroy();
+      },
+    });
   }
 
-  /** Skill tracer: a link to the target, or a ring when cast on self. */
+  /** Skill tracer: a glowing orb that travels to the target, or a self ring. */
   skillLink(from: { x: number; y: number }, to: { x: number; y: number }): void {
     if (!this.burstsEnabled) {
       return;
     }
-    const effect = this.scene.add.graphics().setDepth(999_999);
     if (from.x === to.x && from.y === to.y) {
-      effect.lineStyle(2, 0x8fd08a, 0.9);
-      effect.strokeEllipse(to.x, to.y - 16, 46, 46);
-    } else {
-      effect.lineStyle(2, 0xffb347, 0.9);
-      effect.lineBetween(from.x, from.y - 18, to.x, to.y - 18);
-      effect.fillStyle(0xffb347, 0.9);
-      effect.fillCircle(to.x, to.y - 18, 4);
+      const ring = this.scene.add
+        .image(to.x, to.y - 20, VFX_KEYS.ring)
+        .setBlendMode(ADD)
+        .setTint(0x9fe0a8)
+        .setScale(0.4)
+        .setAlpha(0.9)
+        .setDepth(to.y + 50_000);
+      this.scene.tweens.add({
+        targets: ring,
+        scale: 1.4,
+        alpha: 0,
+        duration: 380,
+        onComplete: () => {
+          ring.destroy();
+        },
+      });
+      return;
     }
+    const orb = this.scene.add
+      .image(from.x, from.y - 22, VFX_KEYS.glow)
+      .setBlendMode(ADD)
+      .setTint(0xffc65a)
+      .setScale(0.35)
+      .setDepth(to.y + 50_000);
     this.scene.tweens.add({
-      targets: effect,
-      alpha: 0,
-      duration: 220,
+      targets: orb,
+      x: to.x,
+      y: to.y - 22,
+      duration: 180,
+      ease: 'Quad.easeIn',
       onComplete: () => {
-        effect.destroy();
+        orb.destroy();
       },
     });
   }
 
   death(position: { x: number; y: number }): void {
+    if (!this.burstsEnabled) {
+      return;
+    }
+    const puff = this.scene.add
+      .image(position.x, position.y - 12, VFX_KEYS.dust)
+      .setTint(0x8a7f6a)
+      .setScale(0.5)
+      .setAlpha(0.55)
+      .setDepth(position.y + 40_000);
+    this.scene.tweens.add({
+      targets: puff,
+      scale: 1.5,
+      alpha: 0,
+      duration: 520,
+      ease: 'Quad.easeOut',
+      onComplete: () => {
+        puff.destroy();
+      },
+    });
     this.impact({ x: position.x, y: position.y - 10 }, 'physical');
   }
 

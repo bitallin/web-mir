@@ -121,9 +121,10 @@ test('world name plates declutter: the player keeps its plate, the NPC yields', 
 }) => {
   const page = await registerWorld(browser);
 
-  // Tile (12, 9) stands one tile below the merchant at (12, 8); the
-  // pseudo-isometric projection puts the two plates on top of each other.
-  await moveTo(page, 12, 9);
+  // Tile (14, 10) shares the merchant's screen column and sits four rows
+  // down, so the two plates still touch after the hero sheet grew to 64x96
+  // (ADR-066). The declutter invariant is what matters, not the exact tile.
+  await moveTo(page, 14, 10);
   await expect
     .poll(
       async () => {

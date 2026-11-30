@@ -7088,3 +7088,66 @@ scope 里存在。
   MCP 客户端验证链路。
 - 项目 scope 的允许按服务器名记录，`.mcp.json` 后续改动会直接生效；该文件
   需按可执行代码对待。
+
+## 2026-11-30 体验切片 1：Blender→2D 资产管线与世界/HUD 基线
+
+### 目标
+
+把「工程完整但画面是原型」的第一印象推进到统一光照、可读角色、有场景密度
+的游戏画面，并建立可复现、可批量的正式美术生产链路；不改服务端规则与协议。
+
+### 实际改动
+
+- 新增 Blender 源脚本：`scripts/art/blender/render_hero.py`、
+  `render_monsters.py`、`render_terrain.py`、`render_props.py`；
+- 新增确定性构建：`content/assets/buildSprites.ts`、`buildTiles.ts`、
+  `buildProps.ts`、`pngDecode.ts`（无新依赖）；
+- 新资源：战士 64×96、森林狼 96×80、野地史莱姆 64×64；无缝程序化地表
+  64×32；树/灌木/岩石/断柱 128×192 道具；
+- manifest 升到 `alpha0.8.0`，新增 `hero_warrior_v2`、`monster_wild_slime`、
+  `tilesets.props`；`classSheets.warrior` 与 `monster_forest_wolf` 指向新图集；
+- 客户端：名字牌/血条按 `frameHeight` 计算；`decoHigh` 树改道具精灵；草地
+  边缘确定性散布植被；角色/怪物接触阴影；伤害数字与标签底衬；
+- 特效：`presentation/vfxTextures.ts` 程序化缓存纹理（新月挥砍、爆点、
+  冲击环、火花、施法光球、死亡尘雾），暴击加强震屏；
+- HUD 皮肤 v2：紧凑玩家卡（326×187）、金线石板面板、暗角、紧凑连接条；
+- 测试：更新 manifest 契约断言（新帧尺寸/职业覆盖/props tileset）；
+  `hud.spec` 名字牌用例移动到 (14,10) 以保持「重叠时 NPC 让位」的断言；
+- 文档：ADR-066、`ART_DIRECTION.md` v0.5、`PRESENTATION_ARCHITECTURE.md`
+  v0.2、`content/assets/PROVENANCE.md`、体验评估与本切片报告。
+
+### 命令与结果
+
+| 命令 | 结果 |
+| --- | --- |
+| `/opt/blender/blender -b -P scripts/art/blender/render_hero.py -- warrior` | 8 方向 × 16 帧，约 30 秒（Cycles GPU） |
+| `render_monsters.py -- wolf` / `-- slime` | 8 方向 × 12 / 10 帧 |
+| `render_terrain.py` | 6 种材质，1024×1024 @1x |
+| `render_props.py` | 4 个道具，384×576 @3x |
+| `pnpm assets:build` | 5 个图集/贴图，重复执行字节一致 |
+| `pnpm maps:compile` | 四张地图随 `alpha0.8.0` 重新生成 |
+| `pnpm lint` | 通过 |
+| `pnpm typecheck` | 通过 |
+| `pnpm test` | 871/874；2 个 manifest 断言已随新资源更新；1 个拍卖集成超时为已知 TD-QA-13，单跑 5/5 |
+| `pnpm exec playwright test tests/e2e/hud.spec.ts` | 4/4 |
+| `pnpm exec playwright test tests/e2e/combatSample.spec.ts` | 4/4 |
+| `pnpm build` | 通过（exit 0） |
+
+### 问题与处理
+
+1. 首次 Blender 相机方位角与游戏投影差 90°，八个方向整体旋转；用
+   `world_to_camera_view` 与渲染实测校正为相机位于 +X+Y、方向角按屏幕轴重排。
+2. 角色帧从 32×48 升到 64×96 后，名字牌/血条写死偏移导致压住角色；改为按
+   `frameHeight` 计算。
+3. 地表首次裁切保留了矩形角落，相邻图块重叠出现方格；改为菱形遮罩后无缝。
+4. 道具首次渲染被裁切且阴影为硬黑；重设相机取景，阴影改为构建期软椭圆并
+   按接触点锚定。
+5. 命中特效首版过大过白，遮住角色；缩小核心/冲击环并降低透明度。
+
+### 未验证 / 风险
+
+- 人类美术评审未完成；法师/道士仍是旧母版（TD-CLI-36 剩余）。
+- 建筑/墙体、地图边缘、音频未处理（TD-CLI-39/40/41）。
+- 图集纹理内存上升约 4 倍，低端设备未实测（TD-CLI-43）。
+- 全量 E2E 未重跑，仅跑 HUD 与战斗样板两组；其余用例未预期受影响，但需
+  在下次全量门禁确认。

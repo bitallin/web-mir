@@ -17,7 +17,7 @@ import type { ScreenPoint } from './projection';
 const DISPLAY_FONT = '"Noto Serif SC", "Songti SC", "SimSun", Georgia, serif';
 const HP_BAR_WIDTH = 44;
 const HP_BAR_HEIGHT = 4;
-const HP_BAR_OFFSET_Y = -60;
+const GRAPHICS_HP_BAR_OFFSET_Y = -60;
 /** World bosses read as a different class of threat at a glance. */
 const BOSS_SCALE = 1.45;
 const MIN_ONE_SHOT_MS = 160;
@@ -63,6 +63,7 @@ export class MonsterVisual {
   private readonly animations: CharacterAnimations | undefined;
   private readonly directions: readonly string[];
   private readonly labelOffsetY: number;
+  private readonly hpBarOffsetY: number;
   private initialized = false;
   private hp = 1;
   private maxHp = 1;
@@ -87,7 +88,8 @@ export class MonsterVisual {
     view: MonsterView,
     asset?: CharacterAsset,
   ) {
-    this.labelOffsetY = asset === undefined ? -62 : -54;
+    this.labelOffsetY = asset === undefined ? -62 : -(asset.character.frameHeight + 10);
+    this.hpBarOffsetY = asset === undefined ? GRAPHICS_HP_BAR_OFFSET_Y : -(asset.character.frameHeight + 4);
     this.nameText = scene.add
       .text(0, this.labelOffsetY, '', {
         fontFamily: DISPLAY_FONT,
@@ -95,6 +97,8 @@ export class MonsterVisual {
         color: '#e8e0cd',
         stroke: '#0b0d10',
         strokeThickness: 4,
+        backgroundColor: 'rgba(8,10,12,0.42)',
+        padding: { x: 3, y: 1 },
       })
       .setOrigin(0.5, 1);
     this.hpBar = scene.add.graphics();
@@ -118,8 +122,15 @@ export class MonsterVisual {
       this.drawBody(palette);
     }
 
+    const shadow = scene.add.graphics();
+    if (asset !== undefined) {
+      shadow.fillStyle(0x05070a, 0.3);
+      shadow.fillEllipse(0, -2, Math.max(28, asset.character.frameWidth * 0.55), 12);
+    }
+
     this.container = scene.add.container(0, 0, [
       this.aura,
+      shadow,
       this.body,
       ...(this.sprite === null ? [] : [this.sprite]),
       this.nameText,
@@ -364,14 +375,14 @@ export class MonsterVisual {
     const x = -HP_BAR_WIDTH / 2;
     const ratio = this.maxHp <= 0 ? 0 : Math.max(0, Math.min(1, this.hp / this.maxHp));
     graphics.fillStyle(0x0b0d10, 0.8);
-    graphics.fillRect(x - 1, HP_BAR_OFFSET_Y - 1, HP_BAR_WIDTH + 2, HP_BAR_HEIGHT + 2);
+    graphics.fillRect(x - 1, this.hpBarOffsetY - 1, HP_BAR_WIDTH + 2, HP_BAR_HEIGHT + 2);
     graphics.fillStyle(0x3a2320, 1);
-    graphics.fillRect(x, HP_BAR_OFFSET_Y, HP_BAR_WIDTH, HP_BAR_HEIGHT);
+    graphics.fillRect(x, this.hpBarOffsetY, HP_BAR_WIDTH, HP_BAR_HEIGHT);
     if (ratio > 0) {
       graphics.fillStyle(0xb8544a, 1);
       graphics.fillRect(
         x,
-        HP_BAR_OFFSET_Y,
+        this.hpBarOffsetY,
         Math.max(1, Math.round(HP_BAR_WIDTH * ratio)),
         HP_BAR_HEIGHT,
       );

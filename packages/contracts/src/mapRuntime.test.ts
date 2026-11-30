@@ -210,15 +210,43 @@ describe('asset manifest', () => {
 
     const wolf = manifest.characters.monster_forest_wolf;
     expect(wolf?.kind).toBe('hand-authored');
-    expect(wolf?.frameWidth).toBe(40);
+    expect(wolf?.frameWidth).toBe(96);
+    expect(wolf?.frameHeight).toBe(80);
     expect(wolf?.frames).toBe(12);
     expect(wolf?.animations?.attack?.frames).toEqual([6, 7, 8]);
     expect(wolf?.animations?.cast).toBeUndefined();
+
+    // Blender-rendered masters (ADR-066) keep the same row layout at the
+    // larger frame size, so scene animation code needs no branch.
+    const heroV2 = manifest.characters.hero_warrior_v2;
+    expect(heroV2?.kind).toBe('hand-authored');
+    expect(heroV2?.frameWidth).toBe(64);
+    expect(heroV2?.frameHeight).toBe(96);
+    expect(heroV2?.animations?.walk?.frames).toEqual([2, 3, 4, 5]);
+
+    const slime = manifest.characters.monster_wild_slime;
+    expect(slime?.frameWidth).toBe(64);
+    expect(slime?.frameHeight).toBe(64);
+    expect(slime?.frames).toBe(10);
+    expect(slime?.animations?.death?.frames).toEqual([9]);
+  });
+
+  it('exposes scene props as a manifest tileset', () => {
+    const manifest = assetManifestSchema.parse(rawAssetManifest);
+    const props = manifest.tilesets.props;
+    expect(props?.tileWidth).toBe(128);
+    expect(props?.tileHeight).toBe(192);
+    expect(props?.tiles.map((tile) => tile.name)).toEqual([
+      'tree_oak',
+      'bush',
+      'rock',
+      'ruin_pillar',
+    ]);
   });
 
   it('maps a class to an override sheet and rejects dangling references', () => {
     const manifest = assetManifestSchema.parse(rawAssetManifest);
-    expect(manifest.classSheets?.warrior).toBe('hero_warrior');
+    expect(manifest.classSheets?.warrior).toBe('hero_warrior_v2');
     expect(manifest.classSheets?.mage).toBe('hero_mage');
     expect(manifest.classSheets?.taoist).toBe('hero_taoist');
     const broken = {

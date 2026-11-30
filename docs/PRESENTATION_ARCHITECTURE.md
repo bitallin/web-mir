@@ -1,6 +1,6 @@
 # Web Legend 表现层架构
 
-> 版本：v0.1（2026-11-30，战斗样板 v1 之后）
+> 版本：v0.2（2026-11-30，Alpha 0.4 体验切片 1 之后）
 > 适用：角色/怪物图集、战斗特效、伤害数字、HUD 皮肤
 > 约束：服务端权威、协议与内容模型不变；本文只描述**表现层如何可替换**。
 
@@ -22,6 +22,7 @@
 content/assets/manifest.json          ← 资源事实（版本、帧、方向、片段）
         │
         ├─ presentation/assetRegistry  ← 纯函数：class 覆盖、怪物前缀、文件名→URL
+        ├─ presentation/vfxTextures    ← 缓存的程序化特效纹理（弧/爆点/环/火花）
         │        │
         │        └─ game/mapCatalog     ← 组装 MapBundle（角色/怪物/地形/图标）
         │
@@ -66,7 +67,16 @@ content/assets/manifest.json          ← 资源事实（版本、帧、方向�
 **新增一种完整动作怪**：放入 `monster_<templateId>.png` + manifest 角色条目，
 刷新即可；服务端模板 id 不需要变。
 
-### 3.3 回退矩阵
+### 3.3 场景道具（props）
+
+- manifest `tilesets.props` 描述 128×192 的道具帧（树/灌木/岩石/断柱）；
+- `decoHigh` 中名为 `tree` 的图块绘制为 `prop-0`，其余仍走 `terrain`；
+- 草地边缘按确定性哈希散布灌木/岩石：只影响视觉，不经服务端，也不改变
+  碰撞与刷怪；
+- 新增道具 = 渲染一张 384×576 源图 + 在 `buildProps.ts` 增加条目 + 在
+  manifest 增加 tile；场景仍不出现文件名。
+
+### 3.4 回退矩阵
 
 | 情况                         | 行为                                                  |
 | ---------------------------- | ----------------------------------------------------- |
@@ -78,6 +88,8 @@ content/assets/manifest.json          ← 资源事实（版本、帧、方向�
 ## 4. 特效：一个目录 + 一层播放器
 
 `apps/game-web/src/game/presentation/effects.ts`：
+（纹理由 `vfxTextures.ts` 在场景启动时用 Canvas 2D 一次性生成并缓存，
+命中不再逐次画 Graphics；可换 key、色调与时长而不改场景。）
 
 - `DAMAGE_STYLES`：每种数字（普通/暴击/持续/护盾/闪避/治疗/提示）的颜色与字号；
 - `EFFECT_TONES`：`physical`、`critical`、`skill` 三套爆点/弧线配色；

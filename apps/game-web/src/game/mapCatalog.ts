@@ -42,12 +42,23 @@ export type MapBundle = {
   characters: ReadonlyMap<string, CharacterAsset>;
   /** Templates with an approved animated sheet; others keep the graphics body. */
   monsters: ReadonlyMap<string, CharacterAsset>;
+  /** Scene dressing sprites (trees, rocks, ruins) drawn by name. */
+  propsTileset: AssetTileset;
+  propsImageUrl: string;
 };
 
 function requireTileset(): AssetTileset {
   const tileset = assetManifest.tilesets.terrain;
   if (tileset === undefined) {
     throw new Error('asset manifest has no terrain tileset');
+  }
+  return tileset;
+}
+
+function requirePropsTileset(): AssetTileset {
+  const tileset = assetManifest.tilesets.props;
+  if (tileset === undefined) {
+    throw new Error('asset manifest has no props tileset');
   }
   return tileset;
 }
@@ -114,6 +125,8 @@ export function mapBundleFor(mapId: string): MapBundle {
     fallbackCharacter: requireFallbackCharacter(),
     characters: classCharacters(),
     monsters: monsterCharacters(),
+    propsTileset: requirePropsTileset(),
+    propsImageUrl: requireImage(requirePropsTileset().image),
   };
 }
 

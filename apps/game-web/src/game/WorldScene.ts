@@ -104,7 +104,6 @@ function npcLabelRect(label: Phaser.GameObjects.Text): LabelRect {
 
 const PLAYER_HP_BAR_WIDTH = 40;
 const PLAYER_HP_BAR_HEIGHT = 4;
-const PLAYER_HP_BAR_OFFSET_Y = -44;
 
 class PlayerVisual {
   readonly container: Phaser.GameObjects.Container;
@@ -116,6 +115,9 @@ class PlayerVisual {
   private partyMember = false;
   private readonly character: CharacterAsset;
   private readonly animations: CharacterAnimations;
+  /** Labels sit just above the sheet's own frame, whatever its resolution. */
+  private readonly labelOffsetY: number;
+  private readonly hpBarOffsetY: number;
   private readonly baseTint: number | null = null;
   current: ScreenPoint = { x: 0, y: 0 };
   target: ScreenPoint = { x: 0, y: 0 };
@@ -148,7 +150,15 @@ class PlayerVisual {
     this.isSelf = isSelf;
     this.character = character;
     this.animations = character.character.animations ?? FALLBACK_ANIMATIONS;
+    this.labelOffsetY = -(character.character.frameHeight + 10);
+    this.hpBarOffsetY = -(character.character.frameHeight + 4);
     const color = PLAYER_COLORS[colorIndex % PLAYER_COLORS.length] ?? PLAYER_COLORS[0] ?? 0x9fc4e0;
+
+    const shadow = scene.add.graphics();
+    shadow.fillStyle(0x05070a, 0.32);
+    shadow.fillEllipse(0, -2, 36, 12);
+    shadow.fillStyle(0x05070a, 0.18);
+    shadow.fillEllipse(0, -2, 48, 16);
 
     this.sprite = scene.add.sprite(0, 0, character.key, '2:0').setOrigin(0.5, 1);
     // Only the shared placeholder is tinted; class sheets carry their own palette.
@@ -158,12 +168,14 @@ class PlayerVisual {
     }
 
     this.nameText = scene.add
-      .text(0, -58, displayName, {
+      .text(0, this.labelOffsetY, displayName, {
         fontFamily: DISPLAY_FONT,
         fontSize: '13px',
-        color: isSelf ? '#e5c15a' : '#e8e0cd',
+        color: isSelf ? '#f0d27a' : '#e8e0cd',
         stroke: '#0b0d10',
         strokeThickness: 4,
+        backgroundColor: 'rgba(8,10,12,0.42)',
+        padding: { x: 3, y: 1 },
       })
       .setOrigin(0.5, 1);
 
@@ -172,6 +184,7 @@ class PlayerVisual {
 
     this.container = scene.add.container(0, 0, [
       this.partyRing,
+      shadow,
       this.sprite,
       this.nameText,
       this.hpBar,
@@ -249,7 +262,12 @@ class PlayerVisual {
   labelRect(): LabelRect {
     const width = this.nameText.width;
     const height = this.nameText.height;
-    return { x: this.current.x - width / 2, y: this.current.y - 58 - height, width, height };
+    return {
+      x: this.current.x - width / 2,
+      y: this.current.y + this.labelOffsetY - height,
+      width,
+      height,
+    };
   }
 
   setLabelVisible(visible: boolean): void {
@@ -393,17 +411,17 @@ class PlayerVisual {
     this.hpBar.fillStyle(0x0b0d10, 0.8);
     this.hpBar.fillRect(
       x - 1,
-      PLAYER_HP_BAR_OFFSET_Y - 1,
+      this.hpBarOffsetY - 1,
       PLAYER_HP_BAR_WIDTH + 2,
       PLAYER_HP_BAR_HEIGHT + 2,
     );
     this.hpBar.fillStyle(0x3a2320, 1);
-    this.hpBar.fillRect(x, PLAYER_HP_BAR_OFFSET_Y, PLAYER_HP_BAR_WIDTH, PLAYER_HP_BAR_HEIGHT);
+    this.hpBar.fillRect(x, this.hpBarOffsetY, PLAYER_HP_BAR_WIDTH, PLAYER_HP_BAR_HEIGHT);
     if (ratio > 0) {
       this.hpBar.fillStyle(this.isSelf ? 0x7fa66a : 0xb8544a, 1);
       this.hpBar.fillRect(
         x,
-        PLAYER_HP_BAR_OFFSET_Y,
+        this.hpBarOffsetY,
         Math.max(1, Math.round(PLAYER_HP_BAR_WIDTH * ratio)),
         PLAYER_HP_BAR_HEIGHT,
       );
@@ -463,6 +481,7 @@ export class WorldScene extends Phaser.Scene implements WorldSceneHandle {
     for (const monster of this.bundle.monsters.values()) {
       this.load.image(monster.key, monster.imageUrl);
     }
+    this.load.image('props', this.bundle.propsImageUrl);
     const icons = assetManifest.itemIcons;
     this.load.spritesheet(ITEM_ICON_TEXTURE_KEY, ITEM_ICON_ATLAS_URL, {
       frameWidth: icons.size,
@@ -472,6 +491,7 @@ export class WorldScene extends Phaser.Scene implements WorldSceneHandle {
 
   create(): void {
     this.registerTilesetFrames();
+    this.registerPropFrames();
     this.registerCharacterFrames(this.bundle.fallbackCharacter);
     for (const character of this.bundle.characters.values()) {
       this.registerCharacterFrames(character);
@@ -838,15 +858,15 @@ export class WorldScene extends Phaser.Scene implements WorldSceneHandle {
           if (hpDamage > 0) {
             this.effects.text(
               position.x,
-              position.y - 34,
+              position.y - 72,
               `${event.critical ? '暴击 ' : ''}-${String(hpDamage)}`,
               event.periodic === true ? 'periodic' : event.critical ? 'critical' : 'damage',
             );
           }
           if (event.absorbed !== undefined && event.absorbed > 0) {
             this.effects.text(
-              position.x + 16,
-              position.y - 50,
+              position.x + 18,
+              position.y - 88,
               `护盾 -${String(event.absorbed)}`,
               'absorb',
             );
@@ -854,12 +874,13 @@ export class WorldScene extends Phaser.Scene implements WorldSceneHandle {
           this.effects.impact(position, event.critical === true ? 'critical' : 'physical');
         }
         if (this.presentation.screenShake) {
+          const critical = event.critical === true;
           if (event.targetType === 'player' && event.targetId === this.selfId) {
-            this.cameras.main.shake(90, 0.0025);
+            this.cameras.main.shake(critical ? 150 : 100, critical ? 0.005 : 0.0032);
           } else if (event.sourceId === this.selfId) {
             // A short recoil on the attacker's own landed hits adds weight
             // without moving the camera far enough to disturb aiming.
-            this.cameras.main.shake(60, 0.0016);
+            this.cameras.main.shake(critical ? 130 : 70, critical ? 0.0042 : 0.0022);
           }
         }
         break;
@@ -869,7 +890,7 @@ export class WorldScene extends Phaser.Scene implements WorldSceneHandle {
         if (position !== null) {
           this.effects.text(
             position.x,
-            position.y - 44,
+            position.y - 78,
             event.amount > 0 ? `护盾 +${String(event.amount)}` : '护盾消散',
             'shield',
           );
@@ -879,14 +900,14 @@ export class WorldScene extends Phaser.Scene implements WorldSceneHandle {
       case 'miss': {
         const position = this.entityPosition(event.targetId);
         if (position !== null) {
-          this.effects.text(position.x, position.y - 34, '闪避', 'miss');
+          this.effects.text(position.x, position.y - 72, '闪避', 'miss');
         }
         break;
       }
       case 'heal': {
         const position = this.entityPosition(event.targetId);
         if (position !== null) {
-          this.effects.text(position.x, position.y - 34, `+${String(event.amount)}`, 'heal');
+          this.effects.text(position.x, position.y - 72, `+${String(event.amount)}`, 'heal');
         }
         break;
       }
@@ -1373,6 +1394,27 @@ export class WorldScene extends Phaser.Scene implements WorldSceneHandle {
     }
   }
 
+  private registerPropFrames(): void {
+    const texture = this.textures.get('props');
+    const tileset = this.bundle.propsTileset;
+    for (let gid = 1; gid <= tileset.tileCount; gid += 1) {
+      const name = `prop-${String(gid - 1)}`;
+      if (texture.has(name)) {
+        continue;
+      }
+      const column = (gid - 1) % tileset.columns;
+      const row = Math.floor((gid - 1) / tileset.columns);
+      texture.add(
+        name,
+        0,
+        column * tileset.tileWidth,
+        row * tileset.tileHeight,
+        tileset.tileWidth,
+        tileset.tileHeight,
+      );
+    }
+  }
+
   private characterFor(classId: string): CharacterAsset {
     return this.bundle.characters.get(classId) ?? this.bundle.fallbackCharacter;
   }
@@ -1510,12 +1552,22 @@ export class WorldScene extends Phaser.Scene implements WorldSceneHandle {
         }
         const highGid = decoHigh[index] ?? 0;
         if (highGid > 0) {
-          this.add
-            .image(center.x, center.y, 'terrain', `tile-${String(highGid - 1)}`)
-            .setDepth(center.y + TILE_HEIGHT / 2 + 2);
+          const tile = tilesByGid.get(highGid);
+          if (tile?.name === 'tree') {
+            this.add
+              .image(center.x, center.y, 'props', 'prop-0')
+              .setOrigin(0.5, 1)
+              .setDepth(center.y + 6);
+          } else {
+            this.add
+              .image(center.x, center.y, 'terrain', `tile-${String(highGid - 1)}`)
+              .setDepth(center.y + TILE_HEIGHT / 2 + 2);
+          }
         }
       }
     }
+
+    this.drawDressing(manifest.kind === 'town');
 
     staticLayer.render();
   }
@@ -1547,6 +1599,56 @@ export class WorldScene extends Phaser.Scene implements WorldSceneHandle {
     wall.fillPoints(top, true);
     wall.lineStyle(1, 0x23272b, 1);
     wall.strokePoints(top, true);
+  }
+
+  /**
+   * Scatters low vegetation on grass edges so a walk through the wilds has
+   * small landmarks. Deterministic by tile, visual only: collision and spawns
+   * stay exactly as the server's compiled map declares them.
+   */
+  private drawDressing(town: boolean): void {
+    const { manifest, tilesByGid } = this.bundle;
+    const { ground, decoLow, decoHigh, collision } = manifest.layers;
+    const width = manifest.width;
+    const hash = (x: number, y: number): number => {
+      let value = Math.imul(x + 0x9e37, 0x85ebca6b) ^ Math.imul(y + 0x79b9, 0xc2b2ae35);
+      value ^= value >>> 13;
+      value = Math.imul(value, 0x27d4eb2f);
+      return (value ^ (value >>> 15)) >>> 0;
+    };
+    for (let y = 0; y < manifest.height; y += 1) {
+      for (let x = 0; x < width; x += 1) {
+        const index = y * width + x;
+        if ((collision[index] ?? 0) !== 0 || (decoHigh[index] ?? 0) !== 0) {
+          continue;
+        }
+        const groundTile = tilesByGid.get(ground[index] ?? 0);
+        if (groundTile?.name !== 'grass' && groundTile?.name !== 'grass_dark') {
+          continue;
+        }
+        const roll = hash(x, y) % 1000;
+        let frame: string | null = null;
+        // Bushes hug walls; rocks are rarer and land anywhere on the grass.
+        if (!town && roll < 14) {
+          const nearWall =
+            (collision[index - 1] ?? 0) === 1 ||
+            (collision[index + 1] ?? 0) === 1 ||
+            (collision[index - width] ?? 0) === 1 ||
+            (collision[index + width] ?? 0) === 1;
+          frame = nearWall ? 'prop-1' : 'prop-2';
+        } else if (!town && (decoLow[index] ?? 0) === 0 && roll > 995) {
+          frame = 'prop-3';
+        }
+        if (frame === null) {
+          continue;
+        }
+        const center = this.projection.tileCenter({ x, y });
+        this.add
+          .image(center.x, center.y, 'props', frame)
+          .setOrigin(0.5, 1)
+          .setDepth(center.y + 4);
+      }
+    }
   }
 
   private drawPortals(): void {

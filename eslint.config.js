@@ -58,6 +58,9 @@ export default tseslint.config(
       'infra/docker/data/**',
       // Runs inside a plain Node container attached to the compose network.
       'infra/scripts/prod-check.mjs',
+      // Standalone browser-capture tooling run with plain node, not part of
+      // the TypeScript project.
+      'scripts/visual-audit/**/*.mjs',
       'eslint.config.js',
     ],
   },
