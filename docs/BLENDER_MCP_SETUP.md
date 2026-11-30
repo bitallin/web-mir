@@ -40,7 +40,11 @@ scripts/blender-mcp/start-blender.sh > /tmp/blender-mcp.log 2>&1 &
 ```
 
 等 `127.0.0.1:9876` 可连接即就绪（软件渲染首次启动约 10–20 秒）。同一时间只能
-有一个实例占用该端口。
+有一个实例占用该端口。停止：
+
+```bash
+scripts/blender-mcp/stop-blender.sh
+```
 
 MCP 注册命令（已执行，local scope，写在 `~/.claude.json` 的项目条目里）：
 
