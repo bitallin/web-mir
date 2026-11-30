@@ -3,6 +3,37 @@
 > 生成阶段与构建阶段分离：Blender 脚本产出 `source/`，TypeScript 构建脚本
 > 产出 `generated/` 与 manifest 数据。所有资源均为项目原创，无第三方素材。
 
+## Alpha 0.5 视觉重构切片 2：世界美术（2026-11-30）
+
+地表、道具与建筑改为**确定性代码绘制**（ADR-070），构建产物仍是 PNG 图集；
+Blender 继续只负责角色与怪物。所有像素由 `content/assets/paint*.ts` 里的
+种子函数生成，无第三方素材。
+
+| 资源 | 生成 | 构建 | 运行时 |
+| --- | --- | --- | --- |
+| `starter_terrain.png` | `paintTerrain.ts`（66 张 64×32：草/土/石/水/四向路缘/水岸/贴花） | `buildWorldArt.ts` | 512×288，8 列 |
+| `props.png` | `paintProps.ts`（14 张 128×192：树/灌木/岩/桩/断柱/墙段/栅栏/火把/路牌） | 同上 | 768×576，6 列 |
+| `structures.png` | `paintStructures.ts`（6 张 192×256：民居×2/商店/哨塔/水井/城门） | 同上 | 576×512，3 列 |
+
+地图来源：
+
+- `content/maps/starter_wilds.tmj` 与 `starter_town.tmj` 的 tile 层由
+  `scripts/maps/composeWilds.ts` / `composeTown.ts` 生成（显式布局常量 +
+  确定性哈希/噪声）；对象层（出生点、传送门、NPC、刷怪点）为人工数据，生成器
+  原样保留。生成器幂等，重复执行结果一致。
+- 编译产物 `content/maps/compiled/*.json` 只由 `pnpm maps:compile` 生成。
+
+命令：
+
+```bash
+pnpm world:build     # 三张世界图集 + manifest tilesets
+pnpm maps:compose    # 重排荒野与主城 tile 层（保留对象层）
+pnpm maps:compile    # 生成运行时地图与校验和
+```
+
+修改记录：不手改 `generated/` 下的 PNG；改画笔后重跑 `pnpm world:build`，
+再 `pnpm maps:compile`（checksum 会随图集版本一起更新）。
+
 ## Alpha 0.5 视觉重构切片 1（2026-11-30）
 
 「Classic Mir · Modern Quality」方向纠偏（ADR-067）。战士母版 v3 重做，

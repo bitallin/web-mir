@@ -157,7 +157,14 @@ describe('chat and transfer messages', () => {
 describe('asset manifest', () => {
   it('validates the checked-in placeholder assets', () => {
     const manifest = assetManifestSchema.parse(rawAssetManifest);
-    expect(manifest.tilesets.terrain?.tileCount).toBe(8);
+    // Alpha 0.5 world art: 66 painted tiles in an 8-column atlas.
+    expect(manifest.tilesets.terrain?.tileCount).toBe(66);
+    expect(manifest.tilesets.terrain?.columns).toBe(8);
+    expect(manifest.tilesets.structures?.tileCount).toBe(6);
+    // Sprite tiles must resolve inside the manifest (schema superRefine).
+    expect(manifest.tilesets.terrain?.tiles.find((tile) => tile.name === 'tree')?.sprite).toBe(
+      'props:1',
+    );
     expect(manifest.characters.player_placeholder?.frames).toBe(2);
     expect(manifest.characters.player_placeholder?.directions).toEqual([
       'n',
@@ -253,9 +260,19 @@ describe('asset manifest', () => {
     expect(props?.tileHeight).toBe(192);
     expect(props?.tiles.map((tile) => tile.name)).toEqual([
       'tree_oak',
+      'tree_dark',
+      'tree_pine',
+      'tree_dead',
       'bush',
       'rock',
-      'ruin_pillar',
+      'stump',
+      'pillar',
+      'wall',
+      'fence',
+      'torch',
+      'signpost',
+      'tree_oak_2',
+      'tree_dark_2',
     ]);
   });
 

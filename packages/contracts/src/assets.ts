@@ -24,6 +24,15 @@ export const assetTileSchema = z
     name: z.string().min(1).max(32),
     /** Base and accent colour used for raised terrain such as walls. */
     colors: z.tuple([z.number().int().min(0).max(0xffffff), z.number().int().min(0).max(0xffffff)]),
+    /**
+     * Draw this tile as a sprite from another atlas instead of stamping the
+     * flat tile: `<tilesetId>:<gid>`, e.g. `props:1`. Used by trees, walls and
+     * other props that must sort against characters by their feet.
+     */
+    sprite: z
+      .string()
+      .regex(/^[a-z0-9_]+:[1-9]\d*$/, 'sprite must look like "props:1"')
+      .optional(),
   })
   .strict();
 
@@ -227,6 +236,33 @@ export const assetManifestSchema = z
           message: `class sheet "${characterId}" is not a manifest character`,
         });
       }
+    }
+    // A sprite reference must resolve inside the same manifest, so a renamed
+    // prop cannot silently become an invisible tile.
+    for (const [tilesetId, tileset] of Object.entries(manifest.tilesets)) {
+      tileset.tiles.forEach((tile, index) => {
+        if (tile.sprite === undefined) {
+          return;
+        }
+        const [targetId, rawGid] = tile.sprite.split(':');
+        const target = targetId === undefined ? undefined : manifest.tilesets[targetId];
+        const spriteGid = Number(rawGid);
+        if (target === undefined) {
+          ctx.addIssue({
+            code: 'custom',
+            path: ['tilesets', tilesetId, 'tiles', index, 'sprite'],
+            message: `sprite references unknown tileset "${String(targetId)}"`,
+          });
+          return;
+        }
+        if (!Number.isInteger(spriteGid) || spriteGid > target.tileCount) {
+          ctx.addIssue({
+            code: 'custom',
+            path: ['tilesets', tilesetId, 'tiles', index, 'sprite'],
+            message: `sprite tile ${String(rawGid)} is outside tileset "${String(targetId)}"`,
+          });
+        }
+      });
     }
   });
 

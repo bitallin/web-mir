@@ -375,8 +375,8 @@ describe.runIf(databaseUrl !== undefined)('world_map room', () => {
       protocolVersion: PROTOCOL_VERSION,
       commandId: randomUUID(),
       clientSequence: 3,
-      targetTileX: 21,
-      targetTileY: 5,
+      targetTileX: 28,
+      targetTileY: 22,
     });
     expect(sealed.code).toBe('UNREACHABLE');
 

@@ -27,6 +27,8 @@
     "db:migrate": "pnpm --filter @web-legend/persistence db:migrate",
     "db:seed": "pnpm --filter @web-legend/persistence db:seed && pnpm --filter @web-legend/control-api seed:admin",
     "maps:compile": "tsx packages/map-runtime/src/compileMaps.ts",
+    "maps:compose": "tsx scripts/maps/composeWilds.ts && tsx scripts/maps/composeTown.ts",
+    "world:build": "tsx content/assets/buildWorldArt.ts",
     "assets:generate": "tsx content/assets/generateCharacters.ts && tsx content/assets/generateHeroWarrior.ts && tsx content/assets/generateHeroMage.ts && tsx content/assets/generateHeroTaoist.ts && tsx content/assets/generateMonsters.ts && tsx content/assets/generateItemIcons.ts",
     "repair:maps": "pnpm --filter @web-legend/control-api repair:maps",
     "load:world": "pnpm --filter @web-legend/game-server load:world",

@@ -13,8 +13,8 @@
     "image": "starter_terrain.png",
     "tileWidth": 64,
     "tileHeight": 32,
-    "columns": 4,
-    "tileCount": 8
+    "columns": 8,
+    "tileCount": 66
   },
   "layers": {
     "ground": [
@@ -3175,6 +3175,6 @@
     "partyMin": 2,
     "partyMax": 3
   },
-  "assetManifestVersion": "alpha0.10.0",
-  "checksum": "2d2ca7a0e1bee2b70c74ff505613fe91cde1ebfcfe207ce296caa10edfb45e6d"
+  "assetManifestVersion": "alpha0.11.0",
+  "checksum": "f91efd98bf1ff451f10c981c25878a83bb5c2de04f7e7a551cb54572efe42205"
 }

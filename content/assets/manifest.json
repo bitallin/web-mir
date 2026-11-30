@@ -1,61 +1,627 @@
 {
-  "version": "alpha0.10.0",
+  "version": "alpha0.11.0",
   "tilesets": {
     "terrain": {
       "id": "terrain",
       "image": "starter_terrain.png",
       "tileWidth": 64,
       "tileHeight": 32,
-      "columns": 4,
-      "tileCount": 8,
+      "columns": 8,
+      "tileCount": 66,
       "tiles": [
         {
           "gid": 1,
           "kind": "ground",
           "name": "grass",
-          "colors": [3095342, 3424819]
+          "colors": [
+            5205305,
+            4283441
+          ]
         },
         {
           "gid": 2,
           "kind": "ground",
           "name": "grass_dark",
-          "colors": [3358767, 3687727]
+          "colors": [
+            3821616,
+            3097127
+          ]
         },
         {
           "gid": 3,
           "kind": "ground",
           "name": "dirt",
-          "colors": [4865837, 5589557]
+          "colors": [
+            8413764,
+            6244143
+          ]
         },
         {
           "gid": 4,
           "kind": "ground",
           "name": "stone",
-          "colors": [3883077, 4672853]
+          "colors": [
+            7172470,
+            5132887
+          ]
         },
         {
           "gid": 5,
           "kind": "ground",
           "name": "water",
-          "colors": [2572362, 2902613]
+          "colors": [
+            2576476,
+            1519931
+          ]
         },
         {
           "gid": 6,
           "kind": "ground",
           "name": "wall",
-          "colors": [4870488, 5791591]
+          "colors": [
+            5132887,
+            6119783
+          ],
+          "sprite": "props:9"
         },
         {
           "gid": 7,
           "kind": "deco",
           "name": "tree",
-          "colors": [2373151, 2965798]
+          "colors": [
+            3099938,
+            2242332
+          ],
+          "sprite": "props:1"
         },
         {
           "gid": 8,
           "kind": "deco",
           "name": "flowers",
-          "colors": [3949872, 8022586]
+          "colors": [
+            5205305,
+            11053119
+          ]
+        },
+        {
+          "gid": 9,
+          "kind": "ground",
+          "name": "grass_2",
+          "colors": [
+            5269818,
+            4283441
+          ]
+        },
+        {
+          "gid": 10,
+          "kind": "ground",
+          "name": "grass_3",
+          "colors": [
+            4875830,
+            4020016
+          ]
+        },
+        {
+          "gid": 11,
+          "kind": "ground",
+          "name": "grass_4",
+          "colors": [
+            5533757,
+            4546611
+          ]
+        },
+        {
+          "gid": 12,
+          "kind": "ground",
+          "name": "grass_dark_2",
+          "colors": [
+            3821616,
+            2833699
+          ]
+        },
+        {
+          "gid": 13,
+          "kind": "ground",
+          "name": "grass_dark_3",
+          "colors": [
+            3492140,
+            2635807
+          ]
+        },
+        {
+          "gid": 14,
+          "kind": "ground",
+          "name": "dirt_2",
+          "colors": [
+            8019776,
+            6047023
+          ]
+        },
+        {
+          "gid": 15,
+          "kind": "ground",
+          "name": "dirt_3",
+          "colors": [
+            8676935,
+            6507314
+          ]
+        },
+        {
+          "gid": 16,
+          "kind": "ground",
+          "name": "dirt_4",
+          "colors": [
+            7756348,
+            5849644
+          ]
+        },
+        {
+          "gid": 17,
+          "kind": "ground",
+          "name": "dirt_dark",
+          "colors": [
+            6047023,
+            4009247
+          ]
+        },
+        {
+          "gid": 18,
+          "kind": "ground",
+          "name": "dirt_dark_2",
+          "colors": [
+            5783849,
+            3746076
+          ]
+        },
+        {
+          "gid": 19,
+          "kind": "ground",
+          "name": "stone_2",
+          "colors": [
+            6975091,
+            5001300
+          ]
+        },
+        {
+          "gid": 20,
+          "kind": "ground",
+          "name": "stone_3",
+          "colors": [
+            6514540,
+            4606542
+          ]
+        },
+        {
+          "gid": 21,
+          "kind": "ground",
+          "name": "stone_dark",
+          "colors": [
+            5593438,
+            3882819
+          ]
+        },
+        {
+          "gid": 22,
+          "kind": "ground",
+          "name": "stone_dark_2",
+          "colors": [
+            5198680,
+            3553854
+          ]
+        },
+        {
+          "gid": 23,
+          "kind": "ground",
+          "name": "water_2",
+          "colors": [
+            2774368,
+            1519931
+          ]
+        },
+        {
+          "gid": 24,
+          "kind": "ground",
+          "name": "water_3",
+          "colors": [
+            2972262,
+            1718082
+          ]
+        },
+        {
+          "gid": 25,
+          "kind": "ground",
+          "name": "water_deep",
+          "colors": [
+            1915974,
+            1189683
+          ]
+        },
+        {
+          "gid": 26,
+          "kind": "ground",
+          "name": "water_deep_2",
+          "colors": [
+            2113868,
+            1321780
+          ]
+        },
+        {
+          "gid": 27,
+          "kind": "deco",
+          "name": "edge_dirt_ne",
+          "colors": [
+            8413764,
+            6244143
+          ]
+        },
+        {
+          "gid": 28,
+          "kind": "deco",
+          "name": "edge_dirt_nw",
+          "colors": [
+            8413764,
+            6244143
+          ]
+        },
+        {
+          "gid": 29,
+          "kind": "deco",
+          "name": "edge_dirt_se",
+          "colors": [
+            8413764,
+            6244143
+          ]
+        },
+        {
+          "gid": 30,
+          "kind": "deco",
+          "name": "edge_dirt_sw",
+          "colors": [
+            8413764,
+            6244143
+          ]
+        },
+        {
+          "gid": 31,
+          "kind": "deco",
+          "name": "edge_grass_ne",
+          "colors": [
+            5205305,
+            4283441
+          ]
+        },
+        {
+          "gid": 32,
+          "kind": "deco",
+          "name": "edge_grass_nw",
+          "colors": [
+            5205305,
+            4283441
+          ]
+        },
+        {
+          "gid": 33,
+          "kind": "deco",
+          "name": "edge_grass_se",
+          "colors": [
+            5205305,
+            4283441
+          ]
+        },
+        {
+          "gid": 34,
+          "kind": "deco",
+          "name": "edge_grass_sw",
+          "colors": [
+            5205305,
+            4283441
+          ]
+        },
+        {
+          "gid": 35,
+          "kind": "deco",
+          "name": "shore_ne",
+          "colors": [
+            9404504,
+            10469565
+          ]
+        },
+        {
+          "gid": 36,
+          "kind": "deco",
+          "name": "shore_nw",
+          "colors": [
+            9404504,
+            10469565
+          ]
+        },
+        {
+          "gid": 37,
+          "kind": "deco",
+          "name": "shore_se",
+          "colors": [
+            9404504,
+            10469565
+          ]
+        },
+        {
+          "gid": 38,
+          "kind": "deco",
+          "name": "shore_sw",
+          "colors": [
+            9404504,
+            10469565
+          ]
+        },
+        {
+          "gid": 39,
+          "kind": "deco",
+          "name": "tufts",
+          "colors": [
+            6259011,
+            4283441
+          ]
+        },
+        {
+          "gid": 40,
+          "kind": "deco",
+          "name": "tufts_dry",
+          "colors": [
+            8489554,
+            6252089
+          ]
+        },
+        {
+          "gid": 41,
+          "kind": "deco",
+          "name": "flowers_white",
+          "colors": [
+            15919560,
+            5205305
+          ]
+        },
+        {
+          "gid": 42,
+          "kind": "deco",
+          "name": "pebbles",
+          "colors": [
+            9146251,
+            4935499
+          ]
+        },
+        {
+          "gid": 43,
+          "kind": "deco",
+          "name": "pebbles_dark",
+          "colors": [
+            7304047,
+            3882819
+          ]
+        },
+        {
+          "gid": 44,
+          "kind": "deco",
+          "name": "cracks",
+          "colors": [
+            2764336,
+            7172470
+          ]
+        },
+        {
+          "gid": 45,
+          "kind": "deco",
+          "name": "leaves",
+          "colors": [
+            7033384,
+            5193506
+          ]
+        },
+        {
+          "gid": 46,
+          "kind": "deco",
+          "name": "leaves_dark",
+          "colors": [
+            5916194,
+            4141337
+          ]
+        },
+        {
+          "gid": 47,
+          "kind": "deco",
+          "name": "mushrooms",
+          "colors": [
+            11879738,
+            15260864
+          ]
+        },
+        {
+          "gid": 48,
+          "kind": "ground",
+          "name": "grass_dry",
+          "colors": [
+            7304772,
+            6252089
+          ]
+        },
+        {
+          "gid": 49,
+          "kind": "deco",
+          "name": "tree_dark",
+          "colors": [
+            2835488,
+            1978392
+          ],
+          "sprite": "props:2"
+        },
+        {
+          "gid": 50,
+          "kind": "deco",
+          "name": "tree_pine",
+          "colors": [
+            2572319,
+            1781270
+          ],
+          "sprite": "props:3"
+        },
+        {
+          "gid": 51,
+          "kind": "deco",
+          "name": "tree_dead",
+          "colors": [
+            4864552,
+            3089432
+          ],
+          "sprite": "props:4"
+        },
+        {
+          "gid": 52,
+          "kind": "deco",
+          "name": "bush",
+          "colors": [
+            3956524,
+            2901024
+          ],
+          "sprite": "props:5"
+        },
+        {
+          "gid": 53,
+          "kind": "deco",
+          "name": "rock",
+          "colors": [
+            8290951,
+            5132887
+          ],
+          "sprite": "props:6"
+        },
+        {
+          "gid": 54,
+          "kind": "deco",
+          "name": "stump",
+          "colors": [
+            5914664,
+            9071172
+          ],
+          "sprite": "props:7"
+        },
+        {
+          "gid": 55,
+          "kind": "deco",
+          "name": "pillar",
+          "colors": [
+            8290951,
+            5132887
+          ],
+          "sprite": "props:8"
+        },
+        {
+          "gid": 56,
+          "kind": "deco",
+          "name": "fence",
+          "colors": [
+            5914664,
+            4140316
+          ],
+          "sprite": "props:10"
+        },
+        {
+          "gid": 57,
+          "kind": "deco",
+          "name": "torch",
+          "colors": [
+            15771720,
+            5914664
+          ],
+          "sprite": "props:11"
+        },
+        {
+          "gid": 58,
+          "kind": "deco",
+          "name": "signpost",
+          "colors": [
+            8019002,
+            4863524
+          ],
+          "sprite": "props:12"
+        },
+        {
+          "gid": 59,
+          "kind": "deco",
+          "name": "tree_oak_2",
+          "colors": [
+            2110742,
+            989194
+          ],
+          "sprite": "props:13"
+        },
+        {
+          "gid": 60,
+          "kind": "deco",
+          "name": "tree_dark_2",
+          "colors": [
+            1714706,
+            791816
+          ],
+          "sprite": "props:14"
+        },
+        {
+          "gid": 61,
+          "kind": "deco",
+          "name": "house_red",
+          "colors": [
+            10243899,
+            1315342
+          ],
+          "sprite": "structures:1"
+        },
+        {
+          "gid": 62,
+          "kind": "deco",
+          "name": "house_blue",
+          "colors": [
+            5601938,
+            1315342
+          ],
+          "sprite": "structures:2"
+        },
+        {
+          "gid": 63,
+          "kind": "deco",
+          "name": "shop",
+          "colors": [
+            11027514,
+            1315342
+          ],
+          "sprite": "structures:3"
+        },
+        {
+          "gid": 64,
+          "kind": "deco",
+          "name": "tower",
+          "colors": [
+            8883345,
+            4672335
+          ],
+          "sprite": "structures:4"
+        },
+        {
+          "gid": 65,
+          "kind": "deco",
+          "name": "well",
+          "colors": [
+            8883345,
+            1452078
+          ],
+          "sprite": "structures:5"
+        },
+        {
+          "gid": 66,
+          "kind": "deco",
+          "name": "gate",
+          "colors": [
+            8883345,
+            1315342
+          ],
+          "sprite": "structures:6"
         }
       ]
     },
@@ -64,32 +630,198 @@
       "image": "props.png",
       "tileWidth": 128,
       "tileHeight": 192,
-      "columns": 2,
-      "tileCount": 4,
+      "columns": 6,
+      "tileCount": 14,
       "tiles": [
         {
           "gid": 1,
           "kind": "deco",
           "name": "tree_oak",
-          "colors": [2373151, 2965798]
+          "colors": [
+            3099680,
+            1450255
+          ]
         },
         {
           "gid": 2,
           "kind": "deco",
-          "name": "bush",
-          "colors": [2373151, 3949872]
+          "name": "tree_dark",
+          "colors": [
+            2242074,
+            1055243
+          ]
         },
         {
           "gid": 3,
           "kind": "deco",
-          "name": "rock",
-          "colors": [4870488, 5791591]
+          "name": "tree_pine",
+          "colors": [
+            2373915,
+            1054988
+          ]
         },
         {
           "gid": 4,
           "kind": "deco",
-          "name": "ruin_pillar",
-          "colors": [3883077, 4672853]
+          "name": "tree_dead",
+          "colors": [
+            6112300,
+            1316879
+          ]
+        },
+        {
+          "gid": 5,
+          "kind": "deco",
+          "name": "bush",
+          "colors": [
+            3099680,
+            1450255
+          ]
+        },
+        {
+          "gid": 6,
+          "kind": "deco",
+          "name": "rock",
+          "colors": [
+            7041141,
+            3817026
+          ]
+        },
+        {
+          "gid": 7,
+          "kind": "deco",
+          "name": "stump",
+          "colors": [
+            7296056,
+            3877404
+          ]
+        },
+        {
+          "gid": 8,
+          "kind": "deco",
+          "name": "pillar",
+          "colors": [
+            7041141,
+            3817026
+          ]
+        },
+        {
+          "gid": 9,
+          "kind": "deco",
+          "name": "wall",
+          "colors": [
+            7041141,
+            3817026
+          ]
+        },
+        {
+          "gid": 10,
+          "kind": "deco",
+          "name": "fence",
+          "colors": [
+            6112300,
+            3877404
+          ]
+        },
+        {
+          "gid": 11,
+          "kind": "deco",
+          "name": "torch",
+          "colors": [
+            15771720,
+            3948612
+          ]
+        },
+        {
+          "gid": 12,
+          "kind": "deco",
+          "name": "signpost",
+          "colors": [
+            8019002,
+            3811864
+          ]
+        },
+        {
+          "gid": 13,
+          "kind": "deco",
+          "name": "tree_oak_2",
+          "colors": [
+            2110742,
+            989194
+          ]
+        },
+        {
+          "gid": 14,
+          "kind": "deco",
+          "name": "tree_dark_2",
+          "colors": [
+            1714706,
+            791816
+          ]
+        }
+      ]
+    },
+    "structures": {
+      "id": "structures",
+      "image": "structures.png",
+      "tileWidth": 192,
+      "tileHeight": 256,
+      "columns": 3,
+      "tileCount": 6,
+      "tiles": [
+        {
+          "gid": 1,
+          "kind": "deco",
+          "name": "house_red",
+          "colors": [
+            10243899,
+            1315342
+          ]
+        },
+        {
+          "gid": 2,
+          "kind": "deco",
+          "name": "house_blue",
+          "colors": [
+            5601938,
+            1315342
+          ]
+        },
+        {
+          "gid": 3,
+          "kind": "deco",
+          "name": "shop",
+          "colors": [
+            11027514,
+            1315342
+          ]
+        },
+        {
+          "gid": 4,
+          "kind": "deco",
+          "name": "tower",
+          "colors": [
+            8883345,
+            4672335
+          ]
+        },
+        {
+          "gid": 5,
+          "kind": "deco",
+          "name": "well",
+          "colors": [
+            8883345,
+            1452078
+          ]
+        },
+        {
+          "gid": 6,
+          "kind": "deco",
+          "name": "gate",
+          "colors": [
+            8883345,
+            1315342
+          ]
         }
       ]
     }
@@ -100,37 +832,68 @@
       "image": "hero_warrior.png",
       "frameWidth": 32,
       "frameHeight": 48,
-      "directions": ["n", "e", "s", "w", "ne", "se", "sw", "nw"],
+      "directions": [
+        "n",
+        "e",
+        "s",
+        "w",
+        "ne",
+        "se",
+        "sw",
+        "nw"
+      ],
       "frames": 16,
       "kind": "hand-authored",
       "animations": {
         "idle": {
-          "frames": [0, 1],
+          "frames": [
+            0,
+            1
+          ],
           "frameMs": 620,
           "loop": true
         },
         "walk": {
-          "frames": [2, 3, 4, 5],
+          "frames": [
+            2,
+            3,
+            4,
+            5
+          ],
           "frameMs": 130,
           "loop": true
         },
         "attack": {
-          "frames": [6, 7, 8, 9],
+          "frames": [
+            6,
+            7,
+            8,
+            9
+          ],
           "frameMs": 85,
           "loop": false
         },
         "cast": {
-          "frames": [10, 11, 12],
+          "frames": [
+            10,
+            11,
+            12
+          ],
           "frameMs": 120,
           "loop": false
         },
         "hurt": {
-          "frames": [13],
+          "frames": [
+            13
+          ],
           "frameMs": 220,
           "loop": false
         },
         "death": {
-          "frames": [14, 15],
+          "frames": [
+            14,
+            15
+          ],
           "frameMs": 300,
           "loop": false
         }
@@ -141,37 +904,68 @@
       "image": "hero_warrior_v2.png",
       "frameWidth": 64,
       "frameHeight": 96,
-      "directions": ["n", "e", "s", "w", "ne", "se", "sw", "nw"],
+      "directions": [
+        "n",
+        "e",
+        "s",
+        "w",
+        "ne",
+        "se",
+        "sw",
+        "nw"
+      ],
       "frames": 16,
       "kind": "hand-authored",
       "animations": {
         "idle": {
-          "frames": [0, 1],
+          "frames": [
+            0,
+            1
+          ],
           "frameMs": 620,
           "loop": true
         },
         "walk": {
-          "frames": [2, 3, 4, 5],
+          "frames": [
+            2,
+            3,
+            4,
+            5
+          ],
           "frameMs": 130,
           "loop": true
         },
         "attack": {
-          "frames": [6, 7, 8, 9],
+          "frames": [
+            6,
+            7,
+            8,
+            9
+          ],
           "frameMs": 85,
           "loop": false
         },
         "cast": {
-          "frames": [10, 11, 12],
+          "frames": [
+            10,
+            11,
+            12
+          ],
           "frameMs": 120,
           "loop": false
         },
         "hurt": {
-          "frames": [13],
+          "frames": [
+            13
+          ],
           "frameMs": 220,
           "loop": false
         },
         "death": {
-          "frames": [14, 15],
+          "frames": [
+            14,
+            15
+          ],
           "frameMs": 300,
           "loop": false
         }
@@ -182,37 +976,82 @@
       "image": "hero_warrior_v3.png",
       "frameWidth": 64,
       "frameHeight": 96,
-      "directions": ["n", "e", "s", "w", "ne", "se", "sw", "nw"],
+      "directions": [
+        "n",
+        "e",
+        "s",
+        "w",
+        "ne",
+        "se",
+        "sw",
+        "nw"
+      ],
       "frames": 32,
       "kind": "hand-authored",
       "animations": {
         "idle": {
-          "frames": [0, 1, 2, 3],
+          "frames": [
+            0,
+            1,
+            2,
+            3
+          ],
           "frameMs": 190,
           "loop": true
         },
         "walk": {
-          "frames": [4, 5, 6, 7, 8, 9],
+          "frames": [
+            4,
+            5,
+            6,
+            7,
+            8,
+            9
+          ],
           "frameMs": 110,
           "loop": true
         },
         "attack": {
-          "frames": [10, 11, 12, 13, 14, 15],
+          "frames": [
+            10,
+            11,
+            12,
+            13,
+            14,
+            15
+          ],
           "frameMs": 90,
           "loop": false
         },
         "cast": {
-          "frames": [16, 17, 18, 19, 20, 21],
+          "frames": [
+            16,
+            17,
+            18,
+            19,
+            20,
+            21
+          ],
           "frameMs": 110,
           "loop": false
         },
         "hurt": {
-          "frames": [22, 23],
+          "frames": [
+            22,
+            23
+          ],
           "frameMs": 140,
           "loop": false
         },
         "death": {
-          "frames": [24, 25, 26, 27, 28, 29],
+          "frames": [
+            24,
+            25,
+            26,
+            27,
+            28,
+            29
+          ],
           "frameMs": 140,
           "loop": false
         }
@@ -223,37 +1062,82 @@
       "image": "hero_warrior_v3_azure.png",
       "frameWidth": 64,
       "frameHeight": 96,
-      "directions": ["n", "e", "s", "w", "ne", "se", "sw", "nw"],
+      "directions": [
+        "n",
+        "e",
+        "s",
+        "w",
+        "ne",
+        "se",
+        "sw",
+        "nw"
+      ],
       "frames": 32,
       "kind": "hand-authored",
       "animations": {
         "idle": {
-          "frames": [0, 1, 2, 3],
+          "frames": [
+            0,
+            1,
+            2,
+            3
+          ],
           "frameMs": 190,
           "loop": true
         },
         "walk": {
-          "frames": [4, 5, 6, 7, 8, 9],
+          "frames": [
+            4,
+            5,
+            6,
+            7,
+            8,
+            9
+          ],
           "frameMs": 110,
           "loop": true
         },
         "attack": {
-          "frames": [10, 11, 12, 13, 14, 15],
+          "frames": [
+            10,
+            11,
+            12,
+            13,
+            14,
+            15
+          ],
           "frameMs": 90,
           "loop": false
         },
         "cast": {
-          "frames": [16, 17, 18, 19, 20, 21],
+          "frames": [
+            16,
+            17,
+            18,
+            19,
+            20,
+            21
+          ],
           "frameMs": 110,
           "loop": false
         },
         "hurt": {
-          "frames": [22, 23],
+          "frames": [
+            22,
+            23
+          ],
           "frameMs": 140,
           "loop": false
         },
         "death": {
-          "frames": [24, 25, 26, 27, 28, 29],
+          "frames": [
+            24,
+            25,
+            26,
+            27,
+            28,
+            29
+          ],
           "frameMs": 140,
           "loop": false
         }
@@ -264,32 +1148,56 @@
       "image": "monster_wild_slime.png",
       "frameWidth": 64,
       "frameHeight": 64,
-      "directions": ["n", "e", "s", "w", "ne", "se", "sw", "nw"],
+      "directions": [
+        "n",
+        "e",
+        "s",
+        "w",
+        "ne",
+        "se",
+        "sw",
+        "nw"
+      ],
       "frames": 10,
       "kind": "hand-authored",
       "animations": {
         "idle": {
-          "frames": [0, 1],
+          "frames": [
+            0,
+            1
+          ],
           "frameMs": 520,
           "loop": true
         },
         "walk": {
-          "frames": [2, 3, 4, 5],
+          "frames": [
+            2,
+            3,
+            4,
+            5
+          ],
           "frameMs": 120,
           "loop": true
         },
         "attack": {
-          "frames": [6, 7],
+          "frames": [
+            6,
+            7
+          ],
           "frameMs": 130,
           "loop": false
         },
         "hurt": {
-          "frames": [8],
+          "frames": [
+            8
+          ],
           "frameMs": 200,
           "loop": false
         },
         "death": {
-          "frames": [9],
+          "frames": [
+            9
+          ],
           "frameMs": 300,
           "loop": false
         }
@@ -300,16 +1208,71 @@
       "image": "hero_mage_v2.png",
       "frameWidth": 64,
       "frameHeight": 96,
-      "directions": ["n", "e", "s", "w", "ne", "se", "sw", "nw"],
+      "directions": [
+        "n",
+        "e",
+        "s",
+        "w",
+        "ne",
+        "se",
+        "sw",
+        "nw"
+      ],
       "frames": 16,
       "kind": "hand-authored",
       "animations": {
-        "idle": { "frames": [0, 1], "frameMs": 620, "loop": true },
-        "walk": { "frames": [2, 3, 4, 5], "frameMs": 130, "loop": true },
-        "attack": { "frames": [6, 7, 8, 9], "frameMs": 85, "loop": false },
-        "cast": { "frames": [10, 11, 12], "frameMs": 120, "loop": false },
-        "hurt": { "frames": [13], "frameMs": 220, "loop": false },
-        "death": { "frames": [14, 15], "frameMs": 300, "loop": false }
+        "idle": {
+          "frames": [
+            0,
+            1
+          ],
+          "frameMs": 620,
+          "loop": true
+        },
+        "walk": {
+          "frames": [
+            2,
+            3,
+            4,
+            5
+          ],
+          "frameMs": 130,
+          "loop": true
+        },
+        "attack": {
+          "frames": [
+            6,
+            7,
+            8,
+            9
+          ],
+          "frameMs": 85,
+          "loop": false
+        },
+        "cast": {
+          "frames": [
+            10,
+            11,
+            12
+          ],
+          "frameMs": 120,
+          "loop": false
+        },
+        "hurt": {
+          "frames": [
+            13
+          ],
+          "frameMs": 220,
+          "loop": false
+        },
+        "death": {
+          "frames": [
+            14,
+            15
+          ],
+          "frameMs": 300,
+          "loop": false
+        }
       }
     },
     "hero_taoist_v2": {
@@ -317,16 +1280,71 @@
       "image": "hero_taoist_v2.png",
       "frameWidth": 64,
       "frameHeight": 96,
-      "directions": ["n", "e", "s", "w", "ne", "se", "sw", "nw"],
+      "directions": [
+        "n",
+        "e",
+        "s",
+        "w",
+        "ne",
+        "se",
+        "sw",
+        "nw"
+      ],
       "frames": 16,
       "kind": "hand-authored",
       "animations": {
-        "idle": { "frames": [0, 1], "frameMs": 620, "loop": true },
-        "walk": { "frames": [2, 3, 4, 5], "frameMs": 130, "loop": true },
-        "attack": { "frames": [6, 7, 8, 9], "frameMs": 85, "loop": false },
-        "cast": { "frames": [10, 11, 12], "frameMs": 120, "loop": false },
-        "hurt": { "frames": [13], "frameMs": 220, "loop": false },
-        "death": { "frames": [14, 15], "frameMs": 300, "loop": false }
+        "idle": {
+          "frames": [
+            0,
+            1
+          ],
+          "frameMs": 620,
+          "loop": true
+        },
+        "walk": {
+          "frames": [
+            2,
+            3,
+            4,
+            5
+          ],
+          "frameMs": 130,
+          "loop": true
+        },
+        "attack": {
+          "frames": [
+            6,
+            7,
+            8,
+            9
+          ],
+          "frameMs": 85,
+          "loop": false
+        },
+        "cast": {
+          "frames": [
+            10,
+            11,
+            12
+          ],
+          "frameMs": 120,
+          "loop": false
+        },
+        "hurt": {
+          "frames": [
+            13
+          ],
+          "frameMs": 220,
+          "loop": false
+        },
+        "death": {
+          "frames": [
+            14,
+            15
+          ],
+          "frameMs": 300,
+          "loop": false
+        }
       }
     },
     "monster_forest_wolf": {
@@ -334,32 +1352,58 @@
       "image": "monster_forest_wolf_v2.png",
       "frameWidth": 96,
       "frameHeight": 80,
-      "directions": ["n", "e", "s", "w", "ne", "se", "sw", "nw"],
+      "directions": [
+        "n",
+        "e",
+        "s",
+        "w",
+        "ne",
+        "se",
+        "sw",
+        "nw"
+      ],
       "frames": 12,
       "kind": "hand-authored",
       "animations": {
         "idle": {
-          "frames": [0, 1],
+          "frames": [
+            0,
+            1
+          ],
           "frameMs": 520,
           "loop": true
         },
         "walk": {
-          "frames": [2, 3, 4, 5],
+          "frames": [
+            2,
+            3,
+            4,
+            5
+          ],
           "frameMs": 120,
           "loop": true
         },
         "attack": {
-          "frames": [6, 7, 8],
+          "frames": [
+            6,
+            7,
+            8
+          ],
           "frameMs": 110,
           "loop": false
         },
         "hurt": {
-          "frames": [9],
+          "frames": [
+            9
+          ],
           "frameMs": 200,
           "loop": false
         },
         "death": {
-          "frames": [10, 11],
+          "frames": [
+            10,
+            11
+          ],
           "frameMs": 280,
           "loop": false
         }
@@ -370,7 +1414,16 @@
       "image": "player_placeholder.png",
       "frameWidth": 32,
       "frameHeight": 48,
-      "directions": ["n", "e", "s", "w", "ne", "se", "sw", "nw"],
+      "directions": [
+        "n",
+        "e",
+        "s",
+        "w",
+        "ne",
+        "se",
+        "sw",
+        "nw"
+      ],
       "frames": 2,
       "kind": "procedural-placeholder"
     },
@@ -379,37 +1432,62 @@
       "image": "class_warrior.png",
       "frameWidth": 32,
       "frameHeight": 48,
-      "directions": ["n", "e", "s", "w", "ne", "se", "sw", "nw"],
+      "directions": [
+        "n",
+        "e",
+        "s",
+        "w",
+        "ne",
+        "se",
+        "sw",
+        "nw"
+      ],
       "frames": 10,
       "kind": "procedural-placeholder",
       "animations": {
         "idle": {
-          "frames": [0],
+          "frames": [
+            0
+          ],
           "frameMs": 400,
           "loop": true
         },
         "walk": {
-          "frames": [1, 2],
+          "frames": [
+            1,
+            2
+          ],
           "frameMs": 150,
           "loop": true
         },
         "attack": {
-          "frames": [3, 4],
+          "frames": [
+            3,
+            4
+          ],
           "frameMs": 120,
           "loop": false
         },
         "cast": {
-          "frames": [5, 6],
+          "frames": [
+            5,
+            6
+          ],
           "frameMs": 150,
           "loop": false
         },
         "hurt": {
-          "frames": [7],
+          "frames": [
+            7
+          ],
           "frameMs": 200,
           "loop": false
         },
         "death": {
-          "frames": [8, 9],
+          "frames": [
+            8,
+            9
+          ],
           "frameMs": 240,
           "loop": false
         }
@@ -420,37 +1498,62 @@
       "image": "class_mage.png",
       "frameWidth": 32,
       "frameHeight": 48,
-      "directions": ["n", "e", "s", "w", "ne", "se", "sw", "nw"],
+      "directions": [
+        "n",
+        "e",
+        "s",
+        "w",
+        "ne",
+        "se",
+        "sw",
+        "nw"
+      ],
       "frames": 10,
       "kind": "procedural-placeholder",
       "animations": {
         "idle": {
-          "frames": [0],
+          "frames": [
+            0
+          ],
           "frameMs": 400,
           "loop": true
         },
         "walk": {
-          "frames": [1, 2],
+          "frames": [
+            1,
+            2
+          ],
           "frameMs": 150,
           "loop": true
         },
         "attack": {
-          "frames": [3, 4],
+          "frames": [
+            3,
+            4
+          ],
           "frameMs": 120,
           "loop": false
         },
         "cast": {
-          "frames": [5, 6],
+          "frames": [
+            5,
+            6
+          ],
           "frameMs": 150,
           "loop": false
         },
         "hurt": {
-          "frames": [7],
+          "frames": [
+            7
+          ],
           "frameMs": 200,
           "loop": false
         },
         "death": {
-          "frames": [8, 9],
+          "frames": [
+            8,
+            9
+          ],
           "frameMs": 240,
           "loop": false
         }
@@ -461,37 +1564,62 @@
       "image": "class_taoist.png",
       "frameWidth": 32,
       "frameHeight": 48,
-      "directions": ["n", "e", "s", "w", "ne", "se", "sw", "nw"],
+      "directions": [
+        "n",
+        "e",
+        "s",
+        "w",
+        "ne",
+        "se",
+        "sw",
+        "nw"
+      ],
       "frames": 10,
       "kind": "procedural-placeholder",
       "animations": {
         "idle": {
-          "frames": [0],
+          "frames": [
+            0
+          ],
           "frameMs": 400,
           "loop": true
         },
         "walk": {
-          "frames": [1, 2],
+          "frames": [
+            1,
+            2
+          ],
           "frameMs": 150,
           "loop": true
         },
         "attack": {
-          "frames": [3, 4],
+          "frames": [
+            3,
+            4
+          ],
           "frameMs": 120,
           "loop": false
         },
         "cast": {
-          "frames": [5, 6],
+          "frames": [
+            5,
+            6
+          ],
           "frameMs": 150,
           "loop": false
         },
         "hurt": {
-          "frames": [7],
+          "frames": [
+            7
+          ],
           "frameMs": 200,
           "loop": false
         },
         "death": {
-          "frames": [8, 9],
+          "frames": [
+            8,
+            9
+          ],
           "frameMs": 240,
           "loop": false
         }
@@ -502,37 +1630,68 @@
       "image": "hero_mage.png",
       "frameWidth": 32,
       "frameHeight": 48,
-      "directions": ["n", "e", "s", "w", "ne", "se", "sw", "nw"],
+      "directions": [
+        "n",
+        "e",
+        "s",
+        "w",
+        "ne",
+        "se",
+        "sw",
+        "nw"
+      ],
       "frames": 16,
       "kind": "hand-authored",
       "animations": {
         "idle": {
-          "frames": [0, 1],
+          "frames": [
+            0,
+            1
+          ],
           "frameMs": 620,
           "loop": true
         },
         "walk": {
-          "frames": [2, 3, 4, 5],
+          "frames": [
+            2,
+            3,
+            4,
+            5
+          ],
           "frameMs": 130,
           "loop": true
         },
         "attack": {
-          "frames": [6, 7, 8, 9],
+          "frames": [
+            6,
+            7,
+            8,
+            9
+          ],
           "frameMs": 85,
           "loop": false
         },
         "cast": {
-          "frames": [10, 11, 12],
+          "frames": [
+            10,
+            11,
+            12
+          ],
           "frameMs": 120,
           "loop": false
         },
         "hurt": {
-          "frames": [13],
+          "frames": [
+            13
+          ],
           "frameMs": 220,
           "loop": false
         },
         "death": {
-          "frames": [14, 15],
+          "frames": [
+            14,
+            15
+          ],
           "frameMs": 300,
           "loop": false
         }
@@ -543,37 +1702,68 @@
       "image": "hero_taoist.png",
       "frameWidth": 32,
       "frameHeight": 48,
-      "directions": ["n", "e", "s", "w", "ne", "se", "sw", "nw"],
+      "directions": [
+        "n",
+        "e",
+        "s",
+        "w",
+        "ne",
+        "se",
+        "sw",
+        "nw"
+      ],
       "frames": 16,
       "kind": "hand-authored",
       "animations": {
         "idle": {
-          "frames": [0, 1],
+          "frames": [
+            0,
+            1
+          ],
           "frameMs": 620,
           "loop": true
         },
         "walk": {
-          "frames": [2, 3, 4, 5],
+          "frames": [
+            2,
+            3,
+            4,
+            5
+          ],
           "frameMs": 130,
           "loop": true
         },
         "attack": {
-          "frames": [6, 7, 8, 9],
+          "frames": [
+            6,
+            7,
+            8,
+            9
+          ],
           "frameMs": 85,
           "loop": false
         },
         "cast": {
-          "frames": [10, 11, 12],
+          "frames": [
+            10,
+            11,
+            12
+          ],
           "frameMs": 120,
           "loop": false
         },
         "hurt": {
-          "frames": [13],
+          "frames": [
+            13
+          ],
           "frameMs": 220,
           "loop": false
         },
         "death": {
-          "frames": [14, 15],
+          "frames": [
+            14,
+            15
+          ],
           "frameMs": 300,
           "loop": false
         }

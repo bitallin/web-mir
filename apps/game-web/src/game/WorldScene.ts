@@ -54,7 +54,6 @@ import type {
 } from './worldBridge';
 
 const DISPLAY_FONT = '"Noto Serif SC", "Songti SC", "SimSun", Georgia, serif';
-const WALL_HEIGHT = 24;
 const MAX_FRAME_MS = 100;
 const SNAP_DISTANCE_UNITS = 900;
 const GROUND_DEPTH = -10_000;
@@ -86,10 +85,6 @@ type TelegraphVisual = {
 
 function lerp(from: number, to: number, factor: number): number {
   return from + (to - from) * factor;
-}
-
-function toVector2(points: readonly { x: number; y: number }[]): Phaser.Math.Vector2[] {
-  return points.map((point) => new Phaser.Math.Vector2(point.x, point.y));
 }
 
 /** NPC labels are static texts with origin (0.5, 1), not children of a container. */
@@ -482,6 +477,7 @@ export class WorldScene extends Phaser.Scene implements WorldSceneHandle {
       this.load.image(monster.key, monster.imageUrl);
     }
     this.load.image('props', this.bundle.propsImageUrl);
+    this.load.image('structures', this.bundle.structuresImageUrl);
     const icons = assetManifest.itemIcons;
     this.load.spritesheet(ITEM_ICON_TEXTURE_KEY, ITEM_ICON_ATLAS_URL, {
       frameWidth: icons.size,
@@ -492,6 +488,7 @@ export class WorldScene extends Phaser.Scene implements WorldSceneHandle {
   create(): void {
     this.registerTilesetFrames();
     this.registerPropFrames();
+    this.registerStructureFrames();
     this.registerCharacterFrames(this.bundle.fallbackCharacter);
     for (const character of this.bundle.characters.values()) {
       this.registerCharacterFrames(character);
@@ -1394,6 +1391,27 @@ export class WorldScene extends Phaser.Scene implements WorldSceneHandle {
     }
   }
 
+  private registerStructureFrames(): void {
+    const texture = this.textures.get('structures');
+    const tileset = this.bundle.structuresTileset;
+    for (let gid = 1; gid <= tileset.tileCount; gid += 1) {
+      const name = `structure-${String(gid - 1)}`;
+      if (texture.has(name)) {
+        continue;
+      }
+      const column = (gid - 1) % tileset.columns;
+      const row = Math.floor((gid - 1) / tileset.columns);
+      texture.add(
+        name,
+        0,
+        column * tileset.tileWidth,
+        row * tileset.tileHeight,
+        tileset.tileWidth,
+        tileset.tileHeight,
+      );
+    }
+  }
+
   private registerPropFrames(): void {
     const texture = this.textures.get('props');
     const tileset = this.bundle.propsTileset;
@@ -1512,7 +1530,7 @@ export class WorldScene extends Phaser.Scene implements WorldSceneHandle {
   private drawMap(): void {
     const { manifest, tilesByGid } = this.bundle;
     const width = manifest.width;
-    const { ground, decoLow, decoHigh, collision } = manifest.layers;
+    const { ground, decoLow, decoHigh } = manifest.layers;
 
     // Static ground and low decoration are stamped once into a single
     // render texture. Under software WebGL, one texture instead of ~1,200
@@ -1534,8 +1552,8 @@ export class WorldScene extends Phaser.Scene implements WorldSceneHandle {
           continue;
         }
         const center = this.projection.tileCenter({ x, y });
-        if (tile.name === 'wall' || (collision[index] === 1 && tile.name === 'tree')) {
-          this.drawWall(center, tile.colors);
+        if (tile.sprite !== undefined) {
+          this.placeSprite(tile.sprite, center);
         } else {
           staticLayer.stamp('terrain', `tile-${String(gid - 1)}`, center.x, center.y);
         }
@@ -1551,103 +1569,56 @@ export class WorldScene extends Phaser.Scene implements WorldSceneHandle {
           staticLayer.stamp('terrain', `tile-${String(lowGid - 1)}`, center.x, center.y);
         }
         const highGid = decoHigh[index] ?? 0;
-        if (highGid > 0) {
-          const tile = tilesByGid.get(highGid);
-          if (tile?.name === 'tree') {
-            this.add
-              .image(center.x, center.y, 'props', 'prop-0')
-              .setOrigin(0.5, 1)
-              .setDepth(center.y + 6);
-          } else {
-            this.add
-              .image(center.x, center.y, 'terrain', `tile-${String(highGid - 1)}`)
-              .setDepth(center.y + TILE_HEIGHT / 2 + 2);
-          }
+        if (highGid === 0) {
+          continue;
+        }
+        const tile = tilesByGid.get(highGid);
+        if (tile === undefined) {
+          continue;
+        }
+        if (tile.sprite !== undefined) {
+          this.placeSprite(tile.sprite, center);
+        } else {
+          this.add
+            .image(center.x, center.y, 'terrain', `tile-${String(highGid - 1)}`)
+            .setDepth(center.y + TILE_HEIGHT / 2 + 2);
         }
       }
     }
 
-    this.drawDressing(manifest.kind === 'town');
-
     staticLayer.render();
   }
 
-  private drawWall(center: ScreenPoint, colors: readonly [number, number]): void {
-    const wall = this.add.graphics();
-    wall.setPosition(center.x, center.y);
-    wall.setDepth(center.y + TILE_HEIGHT / 2 - 2);
-
-    const leftFace = [
-      { x: -TILE_WIDTH / 2, y: -WALL_HEIGHT },
-      { x: 0, y: TILE_HEIGHT / 2 - WALL_HEIGHT },
-      { x: 0, y: TILE_HEIGHT / 2 },
-      { x: -TILE_WIDTH / 2, y: 0 },
-    ];
-    const rightFace = [
-      { x: 0, y: TILE_HEIGHT / 2 - WALL_HEIGHT },
-      { x: TILE_WIDTH / 2, y: -WALL_HEIGHT },
-      { x: TILE_WIDTH / 2, y: 0 },
-      { x: 0, y: TILE_HEIGHT / 2 },
-    ];
-    const top = this.diamond(0, -WALL_HEIGHT);
-
-    wall.fillStyle(colors[1], 1);
-    wall.fillPoints(toVector2(leftFace), true);
-    wall.fillStyle(colors[0], 1);
-    wall.fillPoints(toVector2(rightFace), true);
-    wall.fillStyle(0x4a5158, 1);
-    wall.fillPoints(top, true);
-    wall.lineStyle(1, 0x23272b, 1);
-    wall.strokePoints(top, true);
-  }
-
   /**
-   * Scatters low vegetation on grass edges so a walk through the wilds has
-   * small landmarks. Deterministic by tile, visual only: collision and spawns
-   * stay exactly as the server's compiled map declares them.
+   * Draws a tile whose art lives in another atlas. The sprite stands on the
+   * tile's front edge so characters behind it are occluded and characters in
+   * front draw over it — the same feet-based sort the players use.
    */
-  private drawDressing(town: boolean): void {
-    const { manifest, tilesByGid } = this.bundle;
-    const { ground, decoLow, decoHigh, collision } = manifest.layers;
-    const width = manifest.width;
-    const hash = (x: number, y: number): number => {
-      let value = Math.imul(x + 0x9e37, 0x85ebca6b) ^ Math.imul(y + 0x79b9, 0xc2b2ae35);
-      value ^= value >>> 13;
-      value = Math.imul(value, 0x27d4eb2f);
-      return (value ^ (value >>> 15)) >>> 0;
-    };
-    for (let y = 0; y < manifest.height; y += 1) {
-      for (let x = 0; x < width; x += 1) {
-        const index = y * width + x;
-        if ((collision[index] ?? 0) !== 0 || (decoHigh[index] ?? 0) !== 0) {
-          continue;
-        }
-        const groundTile = tilesByGid.get(ground[index] ?? 0);
-        if (groundTile?.name !== 'grass' && groundTile?.name !== 'grass_dark') {
-          continue;
-        }
-        const roll = hash(x, y) % 1000;
-        let frame: string | null = null;
-        // Bushes hug walls; rocks are rarer and land anywhere on the grass.
-        if (!town && roll < 14) {
-          const nearWall =
-            (collision[index - 1] ?? 0) === 1 ||
-            (collision[index + 1] ?? 0) === 1 ||
-            (collision[index - width] ?? 0) === 1 ||
-            (collision[index + width] ?? 0) === 1;
-          frame = nearWall ? 'prop-1' : 'prop-2';
-        } else if (!town && (decoLow[index] ?? 0) === 0 && roll > 995) {
-          frame = 'prop-3';
-        }
-        if (frame === null) {
-          continue;
-        }
-        const center = this.projection.tileCenter({ x, y });
-        this.add
-          .image(center.x, center.y, 'props', frame)
-          .setOrigin(0.5, 1)
-          .setDepth(center.y + 4);
-      }
+  private placeSprite(sprite: string, center: ScreenPoint): void {
+    const [tilesetId, rawGid] = sprite.split(':');
+    const spriteGid = Number(rawGid);
+    if (!Number.isInteger(spriteGid) || spriteGid < 1) {
+      return;
+    }
+    if (tilesetId === 'props') {
+      this.add
+        .image(center.x, center.y + TILE_HEIGHT / 2, 'props', `prop-${String(spriteGid - 1)}`)
+        .setOrigin(0.5, 1)
+        .setDepth(center.y + TILE_HEIGHT / 2 - 1);
+      return;
+    }
+    if (tilesetId === 'structures') {
+      this.add
+        .image(center.x, center.y + TILE_HEIGHT / 2, 'structures', `structure-${String(spriteGid - 1)}`)
+        .setOrigin(0.5, 1)
+        .setDepth(center.y + TILE_HEIGHT / 2 - 1);
+      return;
+    }
+    if (tilesetId === 'terrain') {
+      this.add
+        .image(center.x, center.y + TILE_HEIGHT / 2, 'terrain', `tile-${String(spriteGid - 1)}`)
+        .setOrigin(0.5, 1)
+        .setDepth(center.y + TILE_HEIGHT / 2 - 1);
     }
   }
 
@@ -1708,15 +1679,6 @@ export class WorldScene extends Phaser.Scene implements WorldSceneHandle {
         .setDepth(center.y + 2);
       this.npcLabels.set(npc.id, label);
     }
-  }
-
-  private diamond(centerX: number, centerY: number): Phaser.Math.Vector2[] {
-    return toVector2([
-      { x: centerX, y: centerY - TILE_HEIGHT / 2 },
-      { x: centerX + TILE_WIDTH / 2, y: centerY },
-      { x: centerX, y: centerY + TILE_HEIGHT / 2 },
-      { x: centerX - TILE_WIDTH / 2, y: centerY },
-    ]);
   }
 
   private isTileWalkable(tile: TilePoint): boolean {

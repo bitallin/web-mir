@@ -9,6 +9,7 @@
     "playwright.config.ts",
     "tests/**/*.ts",
     "infra/scripts/**/*.ts",
+    "scripts/**/*.ts",
     "content/assets/**/*.ts"
   ]
 }

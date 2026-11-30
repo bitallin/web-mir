@@ -45,12 +45,23 @@ export type MapBundle = {
   /** Scene dressing sprites (trees, rocks, ruins) drawn by name. */
   propsTileset: AssetTileset;
   propsImageUrl: string;
+  /** Buildings; drawn larger than props and anchored on their footprint. */
+  structuresTileset: AssetTileset;
+  structuresImageUrl: string;
 };
 
 function requireTileset(): AssetTileset {
   const tileset = assetManifest.tilesets.terrain;
   if (tileset === undefined) {
     throw new Error('asset manifest has no terrain tileset');
+  }
+  return tileset;
+}
+
+function requireStructuresTileset(): AssetTileset {
+  const tileset = assetManifest.tilesets['structures'];
+  if (tileset === undefined) {
+    throw new Error('asset manifest has no structures tileset');
   }
   return tileset;
 }
@@ -127,6 +138,8 @@ export function mapBundleFor(mapId: string): MapBundle {
     monsters: monsterCharacters(),
     propsTileset: requirePropsTileset(),
     propsImageUrl: requireImage(requirePropsTileset().image),
+    structuresTileset: requireStructuresTileset(),
+    structuresImageUrl: requireImage(requireStructuresTileset().image),
   };
 }
 
