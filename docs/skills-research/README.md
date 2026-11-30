@@ -12,7 +12,7 @@
 | [01_OPEN_SOURCE_GAMEDEV_SKILLS_REVIEW.md](01_OPEN_SOURCE_GAMEDEV_SKILLS_REVIEW.md)     | 8 个项目的源码级评估、评分与采纳结论         |
 | [02_WEB_LEGEND_SKILLS_SYSTEM.md](02_WEB_LEGEND_SKILLS_SYSTEM.md)                       | Skills 体系设计、分层、契约、治理与评估方法  |
 | [03_THIRD_PARTY_COMPATIBILITY_AND_RISKS.md](03_THIRD_PARTY_COMPATIBILITY_AND_RISKS.md) | 许可证、脚本、网络、依赖、结构冲突与风险清单 |
-| [04_PROJECT_SKILLS_CATALOG.md](04_PROJECT_SKILLS_CATALOG.md)                           | 9 个首批候选 Skills 的目录、职责与验收标准   |
+| [04_PROJECT_SKILLS_CATALOG.md](04_PROJECT_SKILLS_CATALOG.md)                           | 9 个候选 Skills 的目录、职责与验收标准       |
 | [05_FIRST_WAVE_INTEGRATION_PLAN.md](05_FIRST_WAVE_INTEGRATION_PLAN.md)                 | 第一批集成计划、任务拆分、验证与回滚         |
 
 ## 结论摘要
