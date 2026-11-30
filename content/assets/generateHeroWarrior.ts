@@ -17,34 +17,24 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import {
-  blitFrame,
   groundShadow,
   lightTopEdges,
   outlineSilhouette,
   shadeBottomEdges,
-  shearTop,
   withAlpha,
 } from './pixelArt';
+import {
+  HERO_FRAME_HEIGHT,
+  HERO_FRAME_WIDTH,
+  heroSheet,
+  sheetFrame,
+  type HeroClip,
+  type HeroDirection,
+  type HeroView,
+} from './heroSheet';
 import { encodePng, Raster, rgb, type Rgba } from './raster';
 
-const FRAME_WIDTH = 32;
-const FRAME_HEIGHT = 48;
-const FRAME_COLUMNS = 16;
-const DIRECTIONS = ['n', 'e', 's', 'w', 'ne', 'se', 'sw', 'nw'] as const;
-
-type Direction = (typeof DIRECTIONS)[number];
-type Clip = 'idle' | 'walk' | 'attack' | 'cast' | 'hurt' | 'death';
-type View = 'front' | 'side' | 'back';
 type WeaponPose = 'rest' | 'raised' | 'strike' | 'follow' | 'guard';
-
-const CLIP_FRAMES: Record<Clip, number[]> = {
-  idle: [0, 1],
-  walk: [2, 3, 4, 5],
-  attack: [6, 7, 8, 9],
-  cast: [10, 11, 12],
-  hurt: [13],
-  death: [14, 15],
-};
 
 const P = {
   outline: rgb(0x17120f),
@@ -83,7 +73,7 @@ type Pose = {
   glow: boolean;
 };
 
-function poseFor(clip: Clip, frame: number): Pose {
+function poseFor(clip: HeroClip, frame: number): Pose {
   const base: Pose = {
     bodyY: 0,
     leanX: 0,
@@ -228,7 +218,13 @@ function drawBlade(
   );
 }
 
-function drawWeapon(raster: Raster, pose: Pose, view: View, handX: number, handY: number): void {
+function drawWeapon(
+  raster: Raster,
+  pose: Pose,
+  view: HeroView,
+  handX: number,
+  handY: number,
+): void {
   const shoulderX = view === 'side' ? 20 : 23;
   const shoulderY = 19 + pose.bodyY;
   raster.line(shoulderX, shoulderY, handX, handY, P.steel);
@@ -433,8 +429,8 @@ function drawDeath(raster: Raster, frame: number): void {
   raster.rect(14, 38, 8, 1, P.gold);
 }
 
-function drawBase(view: View, clip: Clip, frame: number): Raster {
-  const raster = new Raster(FRAME_WIDTH, FRAME_HEIGHT);
+function drawBase(view: HeroView, clip: HeroClip, frame: number): Raster {
+  const raster = new Raster(HERO_FRAME_WIDTH, HERO_FRAME_HEIGHT);
   if (clip === 'death') {
     drawDeath(raster, frame);
     lightTopEdges(raster, 1.14);
@@ -458,61 +454,12 @@ function drawBase(view: View, clip: Clip, frame: number): Raster {
   return raster;
 }
 
-function viewFor(direction: Direction): { view: View; shear: number; mirror: boolean } {
-  switch (direction) {
-    case 's':
-      return { view: 'front', shear: 0, mirror: false };
-    case 'se':
-      return { view: 'front', shear: 1, mirror: false };
-    case 'sw':
-      return { view: 'front', shear: 1, mirror: true };
-    case 'n':
-      return { view: 'back', shear: 0, mirror: false };
-    case 'ne':
-      return { view: 'back', shear: 1, mirror: false };
-    case 'nw':
-      return { view: 'back', shear: 1, mirror: true };
-    case 'e':
-      return { view: 'side', shear: 0, mirror: false };
-    case 'w':
-    default:
-      return { view: 'side', shear: 0, mirror: true };
-  }
-}
-
-function renderFrame(direction: Direction, clip: Clip, frame: number): Raster {
-  const { view, shear, mirror } = viewFor(direction);
-  const raster = drawBase(view, clip, frame);
-  if (shear !== 0) {
-    shearTop(raster, 24, shear);
-  }
-  if (!mirror) {
-    return raster;
-  }
-  const mirrored = new Raster(FRAME_WIDTH, FRAME_HEIGHT);
-  mirrored.mirrorFrom(raster);
-  return mirrored;
-}
-
-function clipForColumn(column: number): { clip: Clip; frame: number } {
-  for (const [clip, frames] of Object.entries(CLIP_FRAMES)) {
-    const index = frames.indexOf(column);
-    if (index >= 0) {
-      return { clip: clip as Clip, frame: index };
-    }
-  }
-  throw new Error(`no clip owns column ${String(column)}`);
+function renderFrame(direction: HeroDirection, clip: HeroClip, frame: number): Raster {
+  return sheetFrame(direction, clip, frame, drawBase);
 }
 
 function renderSheet(): Raster {
-  const sheet = new Raster(FRAME_WIDTH * FRAME_COLUMNS, FRAME_HEIGHT * DIRECTIONS.length);
-  DIRECTIONS.forEach((direction, row) => {
-    for (let column = 0; column < FRAME_COLUMNS; column += 1) {
-      const { clip, frame } = clipForColumn(column);
-      blitFrame(sheet, renderFrame(direction, clip, frame), row, column, FRAME_COLUMNS);
-    }
-  });
-  return sheet;
+  return heroSheet(drawBase);
 }
 
 const outputDirectory = join(dirname(fileURLToPath(import.meta.url)), 'generated');
@@ -521,4 +468,10 @@ const file = join(outputDirectory, 'hero_warrior.png');
 writeFileSync(file, encodePng(renderSheet()));
 process.stdout.write(`wrote ${file}\n`);
 
-export { renderFrame, FRAME_COLUMNS, FRAME_HEIGHT, FRAME_WIDTH, DIRECTIONS };
+export {
+  HERO_FRAME_COLUMNS,
+  HERO_FRAME_HEIGHT,
+  HERO_FRAME_WIDTH,
+  HERO_DIRECTIONS,
+} from './heroSheet';
+export { renderFrame as renderWarriorFrame };

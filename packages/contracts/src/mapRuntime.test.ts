@@ -198,6 +198,11 @@ describe('asset manifest', () => {
     expect(hero?.animations?.attack?.frames).toEqual([6, 7, 8, 9]);
     expect(hero?.animations?.death?.loop).toBe(false);
 
+    const mage = manifest.characters.hero_mage;
+    expect(mage?.kind).toBe('hand-authored');
+    expect(mage?.frames).toBe(16);
+    expect(mage?.animations?.cast?.frames).toEqual([10, 11, 12]);
+
     const wolf = manifest.characters.monster_forest_wolf;
     expect(wolf?.kind).toBe('hand-authored');
     expect(wolf?.frameWidth).toBe(40);
@@ -209,6 +214,7 @@ describe('asset manifest', () => {
   it('maps a class to an override sheet and rejects dangling references', () => {
     const manifest = assetManifestSchema.parse(rawAssetManifest);
     expect(manifest.classSheets?.warrior).toBe('hero_warrior');
+    expect(manifest.classSheets?.mage).toBe('hero_mage');
     const broken = {
       ...manifest,
       classSheets: { warrior: 'hero_missing' },

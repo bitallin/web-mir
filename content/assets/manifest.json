@@ -1,5 +1,5 @@
 {
-  "version": "alpha0.5.0",
+  "version": "alpha0.6.0",
   "tilesets": {
     "terrain": {
       "id": "terrain",
@@ -269,6 +269,47 @@
           "loop": false
         }
       }
+    },
+    "hero_mage": {
+      "id": "hero_mage",
+      "image": "hero_mage.png",
+      "frameWidth": 32,
+      "frameHeight": 48,
+      "directions": ["n", "e", "s", "w", "ne", "se", "sw", "nw"],
+      "frames": 16,
+      "kind": "hand-authored",
+      "animations": {
+        "idle": {
+          "frames": [0, 1],
+          "frameMs": 620,
+          "loop": true
+        },
+        "walk": {
+          "frames": [2, 3, 4, 5],
+          "frameMs": 130,
+          "loop": true
+        },
+        "attack": {
+          "frames": [6, 7, 8, 9],
+          "frameMs": 85,
+          "loop": false
+        },
+        "cast": {
+          "frames": [10, 11, 12],
+          "frameMs": 120,
+          "loop": false
+        },
+        "hurt": {
+          "frames": [13],
+          "frameMs": 220,
+          "loop": false
+        },
+        "death": {
+          "frames": [14, 15],
+          "frameMs": 300,
+          "loop": false
+        }
+      }
     }
   },
   "itemIcons": {
@@ -359,6 +400,7 @@
     }
   },
   "classSheets": {
-    "warrior": "hero_warrior"
+    "warrior": "hero_warrior",
+    "mage": "hero_mage"
   }
 }

@@ -18,7 +18,10 @@ function token(): string {
   return randomUUID().replace(/-/gu, '').slice(0, 6);
 }
 
-async function registerWorld(browser: Browser): Promise<Page> {
+async function registerWorld(
+  browser: Browser,
+  classId: 'warrior' | 'mage' = 'warrior',
+): Promise<Page> {
   const context = await browser.newContext();
   const page = await context.newPage();
   opened.push({ context, page });
@@ -32,7 +35,7 @@ async function registerWorld(browser: Browser): Promise<Page> {
   await page.getByTestId('auth-submit').click();
   await expect(page.getByTestId('account-name')).toHaveText(username, { timeout: 20_000 });
 
-  await page.getByTestId('class-warrior').click();
+  await page.getByTestId(`class-${classId}`).click();
   await page.getByTestId('character-name').fill(characterName);
   await page.getByTestId('character-create').click();
   await expect(
@@ -211,6 +214,25 @@ test('the hero and the wolf render matching eight-direction sheets', async ({ br
       { timeout: 10_000, intervals: [50, 100, 200] },
     )
     .toBe(true);
+});
+
+test('the mage wears its reviewed master without a client import', async ({ browser }) => {
+  const page = await registerWorld(browser, 'mage');
+  await expect
+    .poll(async () => (await appearance(page))?.textureKey, { timeout: 20_000 })
+    .toBe('character-mage');
+  await expect.poll(async () => (await appearance(page))?.clip, { timeout: 10_000 }).toBe('idle');
+
+  await hideHud(page);
+  await page.screenshot({ path: join(ARTIFACT_DIR, 'mage-hero-full.png') });
+
+  await page.evaluate(() => window.__webLegendDebug?.moveToTile(22, 10));
+  await expect
+    .poll(async () => (await appearance(page))?.clip, {
+      timeout: 10_000,
+      intervals: [50, 100, 200],
+    })
+    .toBe('walk');
 });
 
 test('a kill drops loot and the pickup is confirmed by the server', async ({ browser }) => {
