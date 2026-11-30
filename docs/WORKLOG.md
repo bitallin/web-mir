@@ -6549,6 +6549,8 @@ pnpm verify:invariants docs/phase-reports/alpha-03/auction-browse/database-invar
 - `PLAYWRIGHT_WORKERS=1 pnpm test:e2e tests/e2e/auction.spec.ts` → **2/2**，
   38.7 秒；证据 `auction/e2e-auction-bidding.png`、`e2e-auction-won-mail.png`、
   `e2e-auction-seller-mail.png`。
+- `PLAYWRIGHT_WORKERS=1 pnpm test:e2e` → 全量串行 **68/68**，16.5 分钟；
+  确认“打开邮箱触发结算”与既有邮件/拍卖/交易用例一致。
 - `LOAD_PLAYERS=50 LOAD_ATTACKERS=0 LOAD_DURATION_MS=120000 pnpm load:scenario`
   → 50/50、接受率 100%、tick p50 1.78ms / p95 **5.79ms** / p99 6.47ms、
   0 资产失败；证据 `auction-bidding/load-50p2a.json`。
@@ -6580,15 +6582,14 @@ pnpm verify:invariants docs/phase-reports/alpha-03/auction-browse/database-invar
 - 结算清扫为进程内定时器，多进程会重复扫描（行锁保证正确，TD-SRV-24）。
 - 结算寄信不检查 50 封上限（与 TD-CLI-33 的收件人容量取舍一致）。
 - 拍卖品质/等级筛选（TD-CLI-29 剩余）、费率/在售上限校准（TD-ECO-18）。
-- 8584 人工试玩、全量 E2E 串行回归与远端 CI 未做。
+- 8584 人工试玩与远端 CI 未做。
 
 ### 下一步计划
 
 1. 在 8584 试玩出价、被超过退回、「我的竞价」与到期邮箱结算。
 2. 按反馈在 TD-ECO-19（保留价/加价/防狙击/下架规则）、品质/等级筛选与
    拍卖费率校准之间选择。
-3. 跑一次全量 E2E 串行回归，确认邮件 spec 与新的“打开邮箱触发结算”一致。
-4. 保持全量测试、容量与 19 项资产不变量门禁。
+3. 保持全量测试、全量 E2E（68/68）、容量与 19 项资产不变量门禁。
 
 ### 提交
 
