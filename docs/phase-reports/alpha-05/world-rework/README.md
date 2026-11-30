@@ -67,5 +67,5 @@ node scripts/visual-audit/capture-art-rework.mjs docs/phase-reports/alpha-05/wor
 - 建筑只有正/右侧面，无可进入内部（TD-CLI-52）。
 - 生成器是 tile 层的唯一写入口；Tiled 手工微调会被下次 `maps:compose` 覆盖
   （TD-CLI-54）。
-- 全量 E2E 未重跑；本轮以单测/集成测试 + 真实浏览器截图作为证据。
+- E2E 子集 13/13（foundation / combat / classes / combatSample）；全量 E2E 未重跑。
 - 人类美术评审未进行：本切片供产品负责人评审，**评审前不批量扩展**。

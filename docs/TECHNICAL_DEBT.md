@@ -2333,4 +2333,5 @@ ADR-049、`packages/game-application/test/guildService.integration.test.ts`、
 - 契约新增可选字段 `sprite` 并做引用校验，旧 manifest 与其测试不受影响。
 - 服务端 `UNREACHABLE` 用例原先依赖旧地图的封闭房间；地图重排后在池塘中心
   保留一格不可达小岛作为稳定目标，测试坐标同步更新。
-- 本轮跑全量 `pnpm lint/typecheck/test/build`（876/876）；全量 E2E 未重跑。
+- 本轮跑全量 `pnpm lint/typecheck/test/build`（876/876）与 E2E 子集 13/13；
+  全量 E2E 未重跑。
