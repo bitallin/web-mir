@@ -23,20 +23,19 @@
   8 方向）与森林狼（`monster_forest_wolf`，40×40、12 列 × 8 方向）手工母版，
   确定性构建；攻击挥砍弧、命中爆点、受击白闪、伤害数字弹出、相机轻震与死亡
   爆点接入；manifest 升到 `alpha0.4.0`，四张地图重编译。**874 个单元/集成
-  测试**、战斗样板 E2E **2/2**、角色 E2E **6/6**、全量 E2E **71/71**、
+  测试**、战斗样板 E2E **3/3**、角色 E2E **6/6**、全量 E2E **72/72**、
   lint/typecheck/build 通过；
   修复怪物名字牌声明位置错误（名字牌重叠）。四/八方向结论：保留八方向。
   证据：`docs/phase-reports/alpha-03/COMBAT_VERTICAL_SLICE_REPORT.md`、
   `docs/phase-reports/alpha-03/combat-sample/`、
   `docs/phase-reports/alpha-03/combat-sample/PROVENANCE.md`。
-- **正在工作**：表现层已可插拔化——manifest 新增 `classSheets`，资源按文件名
-  自动解析，怪物按 `monster_<templateId>` 自动发现，战斗特效与数字样式集中到
-  `presentation/effects`，HUD 色值走 `:root` 变量；见
-  `docs/PRESENTATION_ARCHITECTURE.md`。人类美术评审未完成；战士/森林狼之外的
-  职业与怪物仍是占位或几何剪影。下一步：按同一管线扩展其余职业/怪物，并把
-  流程定稿为 `wl-sprite-animation`、`wl-game-feel-vfx`。拍卖行竞价试玩仍待
-  人工反馈。
-- **最近提交**：表现层可插拔 `de5dd65`、战斗样板 `09463e9`；八方向 `ed7151d`、首批 Skills
+- **正在工作**：表现层已可插拔化，并用法师母版验证：manifest `classSheets`
+  把 `mage` 指向 `hero_mage`，客户端无职业分支；英雄装配抽到 `heroSheet.ts`，
+  战士输出字节不变。战士、法师与森林狼已有正式母版；道士与其余怪物仍是占位
+  或几何剪影。全量 E2E 72/72、单测 874 通过。下一步：道士母版与第二种完整
+  动作怪物，然后把流程定稿为 `wl-sprite-animation`、`wl-game-feel-vfx`。
+  拍卖行竞价试玩仍待人工反馈。
+- **最近提交**：法师母版 `c8e781d`、表现层可插拔 `de5dd65`、战斗样板 `09463e9`；八方向 `ed7151d`、首批 Skills
   `baf661a`；功能基线仍含 S15-A `af76f2b`。技能调研 `945e2bf`、复核 `d7ce7f3`。
 - **未完成/阻塞**：5 人试玩与 30 天留存（Alpha 0.3 门禁，需真人数据）；远端
   CI 首次 verify/e2e（本环境无 gh）；竞价无保留价、加价幅度固定 1 金币、无

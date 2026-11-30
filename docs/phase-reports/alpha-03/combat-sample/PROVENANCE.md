@@ -14,7 +14,11 @@
 | 资产                  | 母版源码                                | 构建产物                                           |
 | --------------------- | --------------------------------------- | -------------------------------------------------- |
 | `hero_warrior`        | `content/assets/generateHeroWarrior.ts` | `content/assets/generated/hero_warrior.png`        |
+| `hero_mage`           | `content/assets/generateHeroMage.ts`    | `content/assets/generated/hero_mage.png`           |
 | `monster_forest_wolf` | `content/assets/generateMonsters.ts`    | `content/assets/generated/monster_forest_wolf.png` |
+
+英雄图集的 16 列片段表、八方向行与“正/背/侧 + 顶部错位 + 镜像”装配在
+`content/assets/heroSheet.ts`，两个职业共用，避免装配逻辑漂移。
 
 共享的描边、左上方受光、底部压暗与地影逻辑在 `content/assets/pixelArt.ts`。
 
@@ -29,6 +33,16 @@
   hurt `[13]`、death `[14-15]`。
 - 调色：钢灰 4 阶、金 2 阶、暗红 3 阶、皮革 2 阶、肤色 2 阶；统一左上受光。
 - 轮廓：自动描边 `#17120f`；地影 7×2、alpha 60。
+
+### hero_mage
+
+- 用途：法师运行时图集；manifest `classSheets.mage = hero_mage`，客户端无
+  职业分支。
+- 帧：32×48；16 列 × 8 方向行 = 512×384。
+- 片段：与战士相同（idle 2 / walk 4 / attack 4 / cast 3 / hurt 1 / death 2）。
+- 剪影：长袍（不露腿）、宽袖、尖帽、法杖 + 冷色法球；与战士的钢甲/剑形成
+  家族差异。
+- 调色：深蓝 3 阶 + 金边、白发、木杖、冷蓝法球。
 
 ### monster_forest_wolf
 
@@ -59,10 +73,11 @@ git diff --stat content/assets/generated
 
 ## 5. 变更记录
 
-| 版本 | 日期       | 变化                                                    |
-| ---- | ---------- | ------------------------------------------------------- |
-| v0.1 | 2026-11-30 | 初版：32×48 八方向战士、16 列片段、40×40 森林狼         |
-| v0.2 | 2026-11-30 | 收窄头盔/肩甲、露出腿部、强化侧面轮廓与挥砍弧、地影减淡 |
+| 版本 | 日期       | 变化                                                              |
+| ---- | ---------- | ----------------------------------------------------------------- |
+| v0.1 | 2026-11-30 | 初版：32×48 八方向战士、16 列片段、40×40 森林狼                   |
+| v0.2 | 2026-11-30 | 收窄头盔/肩甲、露出腿部、强化侧面轮廓与挥砍弧、地影减淡           |
+| v0.3 | 2026-11-30 | 新增法师英雄母版；英雄装配抽到 `heroSheet.ts`（战士输出字节不变） |
 
 ## 6. 已知限制
 
@@ -70,3 +85,4 @@ git diff --stat content/assets/generated
 - 死亡动作只有 2 帧，倒地姿态与朝向无关。
 - 斜向由正面/背面加顶部错位生成，不是独立绘制的斜向母版。
 - 未生成 `alpha_wolf`、Boss 与其余怪物的正式图集。
+- 道士仍是占位图集；三职业的正式母版尚未齐全。

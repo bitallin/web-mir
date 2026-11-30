@@ -6917,3 +6917,48 @@ Skills”，本轮只做研究与设计，不修改核心代码、协议、内�
 - 首次 `pnpm test` 与全量 E2E 并行时出现 1 条失败；串行复跑 874/874 通过，
   判断为并行资源竞争，不是代码失败。
 - 全量 E2E 71/71、`pnpm build` 通过。
+
+---
+
+## 2026-11-30 法师英雄母版：验证 manifest 可插拔
+
+### 目标
+
+在不改客户端职业分支的前提下，新增法师正式母版，验证 `classSheets` 与
+自动资源解析能在真实浏览器中生效。
+
+### 实际改动
+
+- 抽出 `content/assets/heroSheet.ts`：16 列片段表、八方向行、正/背/侧 + 顶部
+  错位 + 镜像装配；战士改用共享装配，输出 SHA-256 不变。
+- 新增 `content/assets/generateHeroMage.ts`：32×48、16 列 × 8 方向法师母版
+  （长袍、宽袖、尖帽、木杖 + 冷蓝法球；idle/walk/attack/cast/hurt/death）。
+- manifest `alpha0.5.0 → alpha0.6.0`：新增 `hero_mage`，
+  `classSheets.mage = hero_mage`；四张地图重编译。
+- `assets:generate` 纳入法师生成器。
+- 契约测试补充 `classSheets.mage`、`hero_mage` 帧表断言。
+- `combatSample.spec.ts` 增加“法师穿正式母版”用例（textureKey、idle、walk）。
+
+### 命令与结果
+
+| 命令                                   | 结果                             |
+| -------------------------------------- | -------------------------------- |
+| `pnpm assets:generate`                 | 含 `hero_mage.png`               |
+| `pnpm maps:compile`                    | 4 张地图，`alpha0.6.0`           |
+| `pnpm typecheck` / `pnpm lint`         | 通过                             |
+| `pnpm test`                            | 874 passed / 111 files（见备注） |
+| `pnpm test:e2e combatSample + classes` | 9/9 passed（1.1 分钟）           |
+| `pnpm test:e2e`（全量）                | 72/72 passed（9.0 分钟）         |
+
+### 问题与处理
+
+1. 全量单测中 `auction.integration.test.ts` 偶发等待 `auction.snapshot` 超时，
+   单跑 5/5 通过；与表现层无关，登记 TD-QA-13。
+2. 法师帽子初版过方、背面头发成白块；改为 1px 尖顶、收窄帽冠、头发下摆
+   收窄并加暗部。
+
+### 未验证 / 风险
+
+- 人类美术评审未完成；道士仍是占位图集。
+- 法师的 walk 摆动只在袍摆/身体 1px，正式动画帧数由 `wl-sprite-animation` 评估。
+- 全量 E2E 72/72 通过（9.0 分钟）。
