@@ -34,6 +34,8 @@ type SheetSpec = {
 
 const SHEETS: readonly SheetSpec[] = [
   { id: 'hero_warrior_v2', source: 'hero_warrior_v2', frameWidth: 64, frameHeight: 96, columns: 16, ink: [12, 15, 19] },
+  { id: 'hero_mage_v2', source: 'hero_mage_v2', frameWidth: 64, frameHeight: 96, columns: 16, ink: [10, 12, 18] },
+  { id: 'hero_taoist_v2', source: 'hero_taoist_v2', frameWidth: 64, frameHeight: 96, columns: 16, ink: [10, 16, 12] },
   { id: 'monster_forest_wolf_v2', source: 'monster_forest_wolf_v2', frameWidth: 96, frameHeight: 80, columns: 12, ink: [9, 9, 11] },
   { id: 'monster_wild_slime', source: 'monster_wild_slime', frameWidth: 64, frameHeight: 64, columns: 10, ink: [10, 22, 8] },
 ];

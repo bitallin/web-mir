@@ -8,6 +8,8 @@
 | 资源 | 源 | 工具/模型 | 构建 | 运行时图集 |
 | --- | --- | --- | --- | --- |
 | `hero_warrior_v2.png` | `source/hero_warrior_v2/` | Blender 4.5.17 LTS，Cycles GPU，本项目脚本建模与骨骼动画 | `buildSprites.ts`（2× 降采样 + 描边 + 16×8 打包） | 64×96，16 帧 × 8 方向 |
+| `hero_mage_v2.png` | `source/hero_mage_v2/` | 同上 | `buildSprites.ts` | 64×96，16 帧 × 8 方向 |
+| `hero_taoist_v2.png` | `source/hero_taoist_v2/` | 同上 | `buildSprites.ts` | 64×96，16 帧 × 8 方向 |
 | `monster_forest_wolf_v2.png` | `source/monster_forest_wolf_v2/` | 同上 | `buildSprites.ts` | 96×80，12 帧 × 8 方向 |
 | `monster_wild_slime.png` | `source/monster_wild_slime/` | 同上（缩放/挤压动画） | `buildSprites.ts` | 64×64，10 帧 × 8 方向 |
 | `starter_terrain.png` | `source/terrain/*.png` | Blender 程序化材质渲染的连续地面，2:1 相机 | `buildTiles.ts`（菱形裁切 + 2× 降采样 + 4×2 图集） | 64×32 × 8 |

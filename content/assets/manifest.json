@@ -213,6 +213,40 @@
         }
       }
     },
+    "hero_mage_v2": {
+      "id": "hero_mage_v2",
+      "image": "hero_mage_v2.png",
+      "frameWidth": 64,
+      "frameHeight": 96,
+      "directions": ["n", "e", "s", "w", "ne", "se", "sw", "nw"],
+      "frames": 16,
+      "kind": "hand-authored",
+      "animations": {
+        "idle": { "frames": [0, 1], "frameMs": 620, "loop": true },
+        "walk": { "frames": [2, 3, 4, 5], "frameMs": 130, "loop": true },
+        "attack": { "frames": [6, 7, 8, 9], "frameMs": 85, "loop": false },
+        "cast": { "frames": [10, 11, 12], "frameMs": 120, "loop": false },
+        "hurt": { "frames": [13], "frameMs": 220, "loop": false },
+        "death": { "frames": [14, 15], "frameMs": 300, "loop": false }
+      }
+    },
+    "hero_taoist_v2": {
+      "id": "hero_taoist_v2",
+      "image": "hero_taoist_v2.png",
+      "frameWidth": 64,
+      "frameHeight": 96,
+      "directions": ["n", "e", "s", "w", "ne", "se", "sw", "nw"],
+      "frames": 16,
+      "kind": "hand-authored",
+      "animations": {
+        "idle": { "frames": [0, 1], "frameMs": 620, "loop": true },
+        "walk": { "frames": [2, 3, 4, 5], "frameMs": 130, "loop": true },
+        "attack": { "frames": [6, 7, 8, 9], "frameMs": 85, "loop": false },
+        "cast": { "frames": [10, 11, 12], "frameMs": 120, "loop": false },
+        "hurt": { "frames": [13], "frameMs": 220, "loop": false },
+        "death": { "frames": [14, 15], "frameMs": 300, "loop": false }
+      }
+    },
     "monster_forest_wolf": {
       "id": "monster_forest_wolf",
       "image": "monster_forest_wolf_v2.png",
@@ -553,7 +587,7 @@
   },
   "classSheets": {
     "warrior": "hero_warrior_v2",
-    "mage": "hero_mage",
-    "taoist": "hero_taoist"
+    "mage": "hero_mage_v2",
+    "taoist": "hero_taoist_v2"
   }
 }

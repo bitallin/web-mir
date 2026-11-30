@@ -224,6 +224,13 @@ describe('asset manifest', () => {
     expect(heroV2?.frameHeight).toBe(96);
     expect(heroV2?.animations?.walk?.frames).toEqual([2, 3, 4, 5]);
 
+    for (const id of ['hero_mage_v2', 'hero_taoist_v2'] as const) {
+      const sheet = manifest.characters[id];
+      expect(sheet?.frameWidth).toBe(64);
+      expect(sheet?.frameHeight).toBe(96);
+      expect(sheet?.animations?.cast?.frames).toEqual([10, 11, 12]);
+    }
+
     const slime = manifest.characters.monster_wild_slime;
     expect(slime?.frameWidth).toBe(64);
     expect(slime?.frameHeight).toBe(64);
@@ -247,8 +254,8 @@ describe('asset manifest', () => {
   it('maps a class to an override sheet and rejects dangling references', () => {
     const manifest = assetManifestSchema.parse(rawAssetManifest);
     expect(manifest.classSheets?.warrior).toBe('hero_warrior_v2');
-    expect(manifest.classSheets?.mage).toBe('hero_mage');
-    expect(manifest.classSheets?.taoist).toBe('hero_taoist');
+    expect(manifest.classSheets?.mage).toBe('hero_mage_v2');
+    expect(manifest.classSheets?.taoist).toBe('hero_taoist_v2');
     const broken = {
       ...manifest,
       classSheets: { warrior: 'hero_missing' },

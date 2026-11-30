@@ -7152,4 +7152,12 @@ scope 里存在。
 - 全量 E2E 未重跑，仅跑 HUD 与战斗样板两组；其余用例未预期受影响，但需
   在下次全量门禁确认。
 
-提交：`61b3a2e`。
+### 追加：三职业统一
+
+- 同一 `render_hero.py` 产出法师/道士 64×96 图集；法师补尖帽金带、斗篷、
+  发光眼与长杖光球，道士补内衬、眼与更清晰的长剑；
+- manifest 新增 `hero_mage_v2`、`hero_taoist_v2`，`classSheets` 指向新母版；
+- 证据：`docs/phase-reports/alpha-04/classes/{warrior,mage,taoist}-1280.png`；
+- 契约测试补充两套图集的尺寸/施法片段断言，23/23 通过。
+
+提交：`61b3a2e`（管线与体验基线）；三职业统一见随后提交。
