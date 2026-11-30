@@ -3,6 +3,37 @@
 > 生成阶段与构建阶段分离：Blender 脚本产出 `source/`，TypeScript 构建脚本
 > 产出 `generated/` 与 manifest 数据。所有资源均为项目原创，无第三方素材。
 
+## Alpha 0.5 视觉重构切片 1（2026-11-30）
+
+「Classic Mir · Modern Quality」方向纠偏（ADR-067）。战士母版 v3 重做，
+装备拆为独立图层，构建阶段加入分带/勾边。
+
+| 资源 | 源 | 工具/模型 | 构建 | 运行时图集 |
+| --- | --- | --- | --- | --- |
+| `hero_warrior_v3.png`（合成） | `source/hero_warrior_v3/<layer>/` | Blender 4.5.17 LTS，Cycles GPU，脚本建模 + 分段刚性骨骼 | `buildSpritesV3.ts`（3× 降采样 + 饱和度 ×1.28 + 6 级明度分带 + 1px 墨线 + 16×8 打包） | 64×96，16 帧 × 8 方向 |
+| `hero_warrior_v3_cape.png` | 同上 | 同上 | 同上（单层图集） | 64×96，16×8 |
+| `hero_warrior_v3_body.png` | 同上 | 同上 | 同上 | 64×96，16×8 |
+| `hero_warrior_v3_armor.png` | 同上 | 同上 | 同上 | 64×96，16×8 |
+| `hero_warrior_v3_helm.png` | 同上 | 同上 | 同上 | 64×96，16×8 |
+| `hero_warrior_v3_weapon.png` | 同上 | 同上 | 同上 | 64×96，16×8 |
+| `hero_warrior_v3_azure.*` | `source/hero_warrior_v3_azure/` | 同上（第二套外观：钢蓝甲 + 银边 + 军刀） | 同上 | 同上 |
+
+脚本与命令：
+
+```bash
+BLENDER_GPU_INDEX=3 /opt/blender/blender -b -P scripts/art/blender/render_hero_v3.py -- crimson
+BLENDER_GPU_INDEX=3 /opt/blender/blender -b -P scripts/art/blender/render_hero_v3.py -- azure
+pnpm exec tsx content/assets/buildSpritesV3.ts
+```
+
+模型说明：
+
+- 躯干/四肢为按关节推进的胶囊网格（`tube` 扫掠），每段刚性绑定到对应骨骼；
+- 护甲为球冠裁切 + 实体化得到的板件，平直着色以保留硬边；
+- 图层：`cape/body/armor/helm/weapon`，渲染时逐层隐藏无关物体；
+- 相机与光位沿用 ADR-066：正交 2:1、仰角 30°、方位 45°，左上主光；
+- 渲染尺寸 192×288（3× 降采样到 64×96）。
+
 ## Alpha 0.4 体验切片（2026-11-30）
 
 | 资源 | 源 | 工具/模型 | 构建 | 运行时图集 |

@@ -218,11 +218,13 @@ describe('asset manifest', () => {
 
     // Blender-rendered masters (ADR-066) keep the same row layout at the
     // larger frame size, so scene animation code needs no branch.
-    const heroV2 = manifest.characters.hero_warrior_v2;
-    expect(heroV2?.kind).toBe('hand-authored');
-    expect(heroV2?.frameWidth).toBe(64);
-    expect(heroV2?.frameHeight).toBe(96);
-    expect(heroV2?.animations?.walk?.frames).toEqual([2, 3, 4, 5]);
+    const heroV3 = manifest.characters.hero_warrior_v3;
+    expect(heroV3?.kind).toBe('hand-authored');
+    expect(heroV3?.frameWidth).toBe(64);
+    expect(heroV3?.frameHeight).toBe(96);
+    expect(heroV3?.animations?.walk?.frames).toEqual([2, 3, 4, 5]);
+    // The second reviewed look reuses the same row/clip layout (ADR-067).
+    expect(manifest.characters.hero_warrior_v3_azure?.animations?.attack?.frames).toEqual([6, 7, 8, 9]);
 
     for (const id of ['hero_mage_v2', 'hero_taoist_v2'] as const) {
       const sheet = manifest.characters[id];
@@ -253,7 +255,7 @@ describe('asset manifest', () => {
 
   it('maps a class to an override sheet and rejects dangling references', () => {
     const manifest = assetManifestSchema.parse(rawAssetManifest);
-    expect(manifest.classSheets?.warrior).toBe('hero_warrior_v2');
+    expect(manifest.classSheets?.warrior).toBe('hero_warrior_v3');
     expect(manifest.classSheets?.mage).toBe('hero_mage_v2');
     expect(manifest.classSheets?.taoist).toBe('hero_taoist_v2');
     const broken = {

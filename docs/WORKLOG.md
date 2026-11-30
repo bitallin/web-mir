@@ -7163,3 +7163,82 @@ scope 里存在。
 - 契约测试补充两套图集的尺寸/施法片段断言，23/23 通过。
 
 提交：`61b3a2e`（管线与体验基线）、`7667a94`（三职业统一）。
+
+---
+
+## 2026-11-30 美术方向纠偏：Classic Mir · Modern Quality（战士母版 v3）
+
+### 目标
+
+产品负责人判定当前画面仍是「低多边形 3D 原型」，要求以经典传奇的视觉基因为
+准绳重做角色表现，并让装备真正改变外观。先交付一个可评审的高品质战士样板。
+
+### 诊断
+
+复查 `render_hero.py` 与图集后确认根因不是「细节不够」，而是三件事叠加：
+
+1. 角色由立方体/球/圆柱堆叠（头盔是圆盘 + 天线，肩甲是横向椭球）；
+2. 着色是写实 PBR，平滑法线把 3D 感带进 2D 图集；
+3. 一件装备一张整图，装备只改属性，扩展必然组合爆炸。
+
+### 改动
+
+- 新增 ADR-067（方向与技术路线、分层精灵）、ADR-068（公开外观摘要，Proposed）
+- `docs/ART_DIRECTION.md` 升 v1.0：新增「方向纠偏」硬性约束与分层/技术帧表
+- 新增 `scripts/art/blender/render_hero_v3.py`
+  - 躯干/四肢改为按关节推进的胶囊网格，逐段刚性绑定；
+  - 护甲改为球冠裁切 + 实体化的平直着色板件（cuirass/pauldron/fauld/greave…）；
+  - 角色拆为 `cape/body/armor/helm/weapon` 五层，逐层渲染；
+  - 两套外观 `crimson`（红甲金边 + 巨剑）/ `azure`（钢蓝银边 + 军刀）；
+  - 修复 `DIRECTION_ANGLE` 中 north 与 west 互换的缺陷（此前朝上/朝左会
+    渲染成侧视）；启用 `use_persistent_data` + `hide_viewport`，把 640 帧的
+    渲染从 >40 分钟降到约 5 分钟。
+- 新增 `content/assets/buildSpritesV3.ts`：3× 降采样、饱和度 ×1.28、6 级明度
+  分带、顶部高光爆点、1px 墨线；输出每层图集 + 合成图集。
+- manifest：新增 `hero_warrior_v3` / `hero_warrior_v3_azure`，
+  `classSheets.warrior` 指向 v3，版本 `alpha0.9.0`，四张地图重编译。
+- 更新 `packages/contracts/src/mapRuntime.test.ts` 的图集断言。
+
+### 命令与结果
+
+| 命令 | 结果 |
+| --- | --- |
+| `/opt/blender/blender -b -P scripts/art/blender/render_hero_v3.py -- {crimson,azure}` | 2/2 完成，每层 128 帧 |
+| `pnpm exec tsx content/assets/buildSpritesV3.ts` | 12 张图集，1024×768 |
+| `pnpm maps:compile` | 4 张地图重编译 |
+| `pnpm lint` | 通过 |
+| `pnpm typecheck` | 通过 |
+| `pnpm build` | 通过 |
+| `pnpm exec vitest run packages/contracts apps/game-web/src/game` | 205/205 |
+| `node scripts/visual-audit/capture-art-rework.mjs` | crimson/azure 各 5 张实拍 |
+
+### 证据
+
+`docs/phase-reports/alpha-05/art-rework/`：1280×720 与 1600×1000 的城镇、野外、
+纯画布与战斗截图，两套外观各一组。
+
+### 问题与处理
+
+1. 首版胶囊 + 球冠比例失控（胸甲半径 0.30m → 角色成球），重设为人形比例后
+   剪影成立；护甲改为平直着色才有硬边。
+2. 手臂/小腿露出皮肤色块；把躯干与四肢底层改为布甲材质，腿改为深色护腿。
+3. `n` 与 `w` 的旋转角互换，导致朝上/朝左时渲染成侧视；按投影推导修正为
+   `w=225, n=315`，并用浏览器实测 `selfAppearance()` 校验 facing→row 一致。
+4. 渲染 640 帧原需 >40 分钟（每帧 5 次全场景同步）；改为按层切换可见性并
+   隐藏出 depsgraph 后降到约 5 分钟。
+
+### 未验证 / 风险
+
+- **人类美术评审未完成**；样板是否达到「一眼传奇」仍需产品负责人判断。
+- 运行时仍是单张合成图集；分层叠加与按方向排序尚未实现。
+- 装备驱动外观需要公开外观摘要（ADR-068 Proposed），涉及协议与内容 schema，
+  本轮未实现；azure 的实拍是通过临时切换 `classSheets` 取得的。
+- 法师/道士/怪物/地图仍为 v2 基础体块母版，未按新方向复核。
+- 全量 `pnpm test`（含真实 PostgreSQL）与全量 E2E 未重跑，仅跑了契约与
+  前端表现层单测。
+
+### 下一步
+
+1. 产品负责人评审战士 v3 与两套外观；
+2. 通过后实现分层运行时合成 + ADR-068 的公开外观摘要（换装对其他玩家可见）；
+3. 用同一规范重做法师/道士，再重做怪物与地图地表。

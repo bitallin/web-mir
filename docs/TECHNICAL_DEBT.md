@@ -2261,3 +2261,27 @@ ADR-049、`packages/game-application/test/guildService.integration.test.ts`、
 - 全量 E2E 72/73：`combat.spec.ts`「两人打同一只野怪」在 2 worker 下第二次
   命中未在 10s 内出现（HP 停在 50），单跑 40s 通过；与既有共享刷点/负载抖动
   同类，未发现表现层因果。
+
+## 0.6 Alpha 0.5 视觉重构切片 1 复核（2026-11-30）
+
+证据见 `docs/phase-reports/alpha-05/art-rework/`、ADR-067、ADR-068。
+
+### 新增/变更债务
+
+| 编号 | 状态 | 证据与影响 |
+| --- | --- | --- |
+| TD-CLI-13 | 收窄 | 战士已有正式分层母版 v3（两套外观）；法师/道士/怪物/地表仍为 v2 基础体块，正式美术整体仍开放 |
+| TD-CLI-44 | 新增（P2） | 分层图集已产出（`generated/hero_warrior_v3_<layer>.png`），但运行时仍只加载合成图集，分层叠加与按方向绘制顺序未实现；装备外观因此还无法在场景中切换 |
+| TD-CLI-45 | 新增（P2） | 装备驱动外观需要公开外观摘要（ADR-068 Proposed），涉及协议字段与内容 schema；未实现前「别人看到的你」不随装备变化 |
+| TD-CLI-43 | 加剧 | 每个职业由 1 张图集变为 5 张（两套外观共 12 张 1024×768），纹理内存进一步上升，低端设备仍未实测 |
+| TD-CLI-46 | 新增（P3） | 战士 v3 的侧向（e/w）剪影偏薄、护甲板件细节仍偏「团块」，属于人类美术评审待定项 |
+
+### 说明
+
+- 未新增 P0/P1；服务端、协议、数据库与战斗规则均未改动。
+- manifest 新增 `hero_warrior_v3`、`hero_warrior_v3_azure`，`classSheets.warrior`
+  指向 v3，版本升到 `alpha0.9.0`，四张编译地图已重新生成。
+- 修复 `render_hero_v3.py` 中 `n`/`w` 旋转角互换（此前朝上/朝左渲染成侧视）；
+  v2 母版由旧脚本产出，本次未重渲染，若沿用需同样复核。
+- 本轮仅跑 `pnpm lint/typecheck/build` 与契约+前端表现层单测（205/205）；
+  全量 `pnpm test` 与全量 E2E 未重跑，门禁结论待下一次全量确认。
