@@ -2258,3 +2258,6 @@ ADR-049、`packages/game-application/test/guildService.integration.test.ts`、
   编译地图已重新生成。
 - 全量 `pnpm test` 中 `auction.integration.test.ts` 再次出现 TD-QA-13 的偶发
   超时；单跑 5/5 通过，与本次表现层改动无关。
+- 全量 E2E 72/73：`combat.spec.ts`「两人打同一只野怪」在 2 worker 下第二次
+  命中未在 10s 内出现（HP 停在 50），单跑 40s 通过；与既有共享刷点/负载抖动
+  同类，未发现表现层因果。

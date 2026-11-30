@@ -79,7 +79,8 @@
 | `pnpm typecheck` | 通过 |
 | `pnpm test` | 871/874；2 个 manifest 断言已随新资源更新，1 个拍卖集成超时为已知 TD-QA-13（单跑 5/5） |
 | `pnpm build` | 通过 |
-| `hud.spec` / `combatSample.spec` | 4/4、4/4 |
+| `hud.spec` / `combatSample.spec` / `classes.spec` | 4/4、4/4、6/6 |
+| `pnpm test:e2e` 全量（2 worker） | 72/73；`combat.spec` 单跑通过（共享刷点/负载抖动） |
 | `pnpm maps:compile` | 四张编译地图随 `alpha0.8.0` 更新并提交 |
 | 资源构建重复执行 | 新图集字节一致 |
 | `hud.spec` 尺寸约束 | 玩家卡 326×186.7，满足 ≤380×≤200 且不进入画面中心 |

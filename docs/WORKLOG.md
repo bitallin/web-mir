@@ -7131,6 +7131,8 @@ scope 里存在。
 | `pnpm test` | 871/874；2 个 manifest 断言已随新资源更新；1 个拍卖集成超时为已知 TD-QA-13，单跑 5/5 |
 | `pnpm exec playwright test tests/e2e/hud.spec.ts` | 4/4 |
 | `pnpm exec playwright test tests/e2e/combatSample.spec.ts` | 4/4 |
+| `pnpm exec playwright test tests/e2e/classes.spec.ts` | 6/6 |
+| `pnpm test:e2e`（全量，2 worker，9.3 分钟） | 72/73；`combat.spec.ts` 单跑通过 |
 | `pnpm build` | 通过（exit 0） |
 
 ### 问题与处理
