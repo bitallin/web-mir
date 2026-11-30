@@ -33,6 +33,7 @@ import { buildPredictionWaypoints } from './movementPrediction';
 import {
   FALLBACK_ANIMATIONS,
   animationFor,
+  directionRowFor,
   frameIndexFor,
   oneShotMs,
   resolveClip,
@@ -261,7 +262,7 @@ class PlayerVisual {
 
   setMotion(moving: boolean, facing: number): void {
     this.moving = moving;
-    this.facing = ((facing % 4) + 4) % 4;
+    this.facing = ((facing % 8) + 8) % 8;
   }
 
   update(deltaMs: number): void {
@@ -292,7 +293,8 @@ class PlayerVisual {
     }
     const animation = animationFor(this.animations, clip);
     const frame = animation === undefined ? 0 : frameIndexFor(animation, this.clipElapsed);
-    this.sprite.setFrame(`${String(this.facing)}:${String(frame)}`);
+    const row = directionRowFor(this.facing, this.character.character.directions);
+    this.sprite.setFrame(`${String(row)}:${String(frame)}`);
   }
 
   playAttack(kind: 'attack' | 'cast' = 'attack'): void {
@@ -338,6 +340,8 @@ class PlayerVisual {
       textureKey: this.character.key,
       clip: this.clip,
       frame: this.sprite.frame.name,
+      facing: this.facing,
+      row: directionRowFor(this.facing, this.character.character.directions),
       history: [...this.clipHistory],
     };
   }

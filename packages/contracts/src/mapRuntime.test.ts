@@ -159,6 +159,16 @@ describe('asset manifest', () => {
     const manifest = assetManifestSchema.parse(rawAssetManifest);
     expect(manifest.tilesets.terrain?.tileCount).toBe(8);
     expect(manifest.characters.player_placeholder?.frames).toBe(2);
+    expect(manifest.characters.player_placeholder?.directions).toEqual([
+      'n',
+      'e',
+      's',
+      'w',
+      'ne',
+      'se',
+      'sw',
+      'nw',
+    ]);
     expect(Object.keys(manifest.maps).sort()).toEqual([
       'ashen_altar',
       'ruined_fields',
@@ -172,6 +182,7 @@ describe('asset manifest', () => {
     for (const classId of ['warrior', 'mage', 'taoist']) {
       const character = manifest.characters[classId];
       expect(character?.image).toBe(`class_${classId}.png`);
+      expect(character?.directions).toHaveLength(8);
       expect(character?.animations?.walk?.frames).toEqual([1, 2]);
       expect(character?.animations?.death?.frames).toEqual([8, 9]);
       expect(character?.animations?.death?.loop).toBe(false);

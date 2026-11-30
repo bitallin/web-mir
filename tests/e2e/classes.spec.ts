@@ -5,6 +5,13 @@ import { join } from 'node:path';
 import { expect, test, type Browser, type BrowserContext, type Page } from '@playwright/test';
 
 const ARTIFACT_DIR = join(process.cwd(), 'docs', 'phase-reports', 'alpha-02', 'classes');
+const EIGHT_DIR_ARTIFACT_DIR = join(
+  process.cwd(),
+  'docs',
+  'phase-reports',
+  'alpha-03',
+  'eight-direction',
+);
 const PASSWORD = 'alpha-two-classes';
 // Far from the slimes other wilds specs attack, so parallel workers cannot
 // steal this one's aggro.
@@ -82,9 +89,14 @@ async function transferToWilds(page: Page): Promise<void> {
   });
 }
 
-async function appearance(
-  page: Page,
-): Promise<{ textureKey: string; clip: string; history: string[] } | null> {
+async function appearance(page: Page): Promise<{
+  textureKey: string;
+  clip: string;
+  frame: string;
+  facing: number;
+  row: number;
+  history: string[];
+} | null> {
   return page.evaluate(() => window.__webLegendDebug?.selfAppearance() ?? null);
 }
 
@@ -135,6 +147,34 @@ for (const classId of ['warrior', 'mage', 'taoist'] as const) {
     await expect.poll(async () => (await appearance(page))?.clip, { timeout: 20_000 }).toBe('idle');
   });
 }
+
+test('walks diagonally with the matching eight-direction atlas row', async ({ browser }) => {
+  mkdirSync(EIGHT_DIR_ARTIFACT_DIR, { recursive: true });
+  const { page } = await registerWorld(browser, 'Diag', 'warrior');
+
+  // Spawn is (17,10); moving to (21,14) requires south-east diagonal steps.
+  await moveTo(page, 21, 14);
+  await expect
+    .poll(async () => (await appearance(page))?.facing ?? 2, {
+      timeout: 15_000,
+      intervals: [50, 100, 200],
+    })
+    .toBeGreaterThanOrEqual(4);
+
+  const sample = await appearance(page);
+  expect(sample).not.toBeNull();
+  const facing = sample?.facing ?? 0;
+  const row = sample?.row ?? -1;
+  const frame = sample?.frame ?? '';
+  expect(facing).toBeGreaterThanOrEqual(4);
+  expect(row).toBe(facing);
+  expect(frame.split(':')[0]).toBe(String(row));
+
+  await page.screenshot({ path: join(EIGHT_DIR_ARTIFACT_DIR, 'diagonal-full.png') });
+  await page
+    .locator('.canvas-layer')
+    .screenshot({ path: join(EIGHT_DIR_ARTIFACT_DIR, 'diagonal-canvas.png') });
+});
 
 test('a warrior swings the basic attack clip at a slime', async ({ browser }) => {
   mkdirSync(ARTIFACT_DIR, { recursive: true });

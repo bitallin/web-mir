@@ -148,6 +148,7 @@ export type {
 } from './realtime';
 
 export {
+  CHARACTER_DIRECTIONS,
   assetCharacterSchema,
   assetManifestSchema,
   assetMapEntrySchema,
@@ -156,6 +157,7 @@ export {
   characterAnimationSchema,
   characterAnimationsSchema,
   characterClipSchema,
+  characterDirectionSchema,
 } from './assets';
 export type {
   AssetCharacter,
@@ -165,6 +167,7 @@ export type {
   CharacterAnimation,
   CharacterAnimations,
   CharacterClip,
+  CharacterDirection,
 } from './assets';
 
 export {

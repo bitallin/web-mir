@@ -4,8 +4,8 @@
  * These are deliberately simple procedural placeholders, not production art:
  * each class gets a distinct silhouette and palette so players can tell them
  * apart, plus idle/walk/attack/cast/hurt/death frames. The frame layout is
- * fixed by the asset manifest: one row per direction (n, e, s, w) and one
- * column per frame index.
+ * fixed by the asset manifest: one row per eight-way direction
+ * (n, e, s, w, ne, se, sw, nw) and one column per frame index.
  *
  * Run with `pnpm assets:generate`. Output is deterministic, so a clean tree
  * reproduces the committed PNGs byte for byte.
@@ -19,11 +19,35 @@ import { encodePng, Raster, rgb, type Rgba } from './raster';
 const FRAME_WIDTH = 32;
 const FRAME_HEIGHT = 48;
 const FRAME_COLUMNS = 10;
-const DIRECTIONS = ['n', 'e', 's', 'w'] as const;
+/**
+ * Atlas row order. Keep in sync with `CHARACTER_DIRECTIONS` in
+ * `packages/contracts/src/assets.ts`; the first four keep the historical
+ * facing numbers (0-3) and diagonals follow (4-7).
+ */
+const DIRECTIONS = ['n', 'e', 's', 'w', 'ne', 'se', 'sw', 'nw'] as const;
 
 type Direction = (typeof DIRECTIONS)[number];
+type SideDirection = 'e' | 'ne' | 'se';
 type ClassId = 'warrior' | 'mage' | 'taoist';
 type Clip = 'idle' | 'walk' | 'attack' | 'cast' | 'hurt' | 'death';
+
+function isSide(direction: Direction): direction is SideDirection {
+  return direction === 'e' || direction === 'ne' || direction === 'se';
+}
+
+/** West-facing rows reuse the east-facing drawing, mirrored. */
+function mirroredSource(direction: Direction): SideDirection | null {
+  switch (direction) {
+    case 'w':
+      return 'e';
+    case 'nw':
+      return 'ne';
+    case 'sw':
+      return 'se';
+    default:
+      return null;
+  }
+}
 
 const CLIP_FRAMES: Record<Clip, number[]> = {
   idle: [0],
@@ -94,6 +118,22 @@ const PALETTES: Record<ClassId, Palette> = {
   },
 };
 
+/** Neutral sheet used by unknown classes; the client tints it per player. */
+const PLACEHOLDER_PALETTE: Palette = {
+  skin: rgb(0xd8d8d8),
+  skinShade: rgb(0xb8b8b8),
+  hair: rgb(0x909090),
+  accent: rgb(0xc0c0c0),
+  trim: rgb(0xe0e0e0),
+  body: rgb(0xc8c8c8),
+  bodyShade: rgb(0xa8a8a8),
+  legs: rgb(0x989898),
+  boots: rgb(0x808080),
+  weapon: rgb(0xd0d0d0),
+  weaponAccent: rgb(0xe8e8e8),
+  glow: rgb(0xffffff),
+};
+
 type Pose = {
   clip: Clip;
   /** Vertical body offset: positive values crouch, negative values rise. */
@@ -142,7 +182,7 @@ function poseFor(clip: Clip, frame: number): Pose {
 
 function drawLegs(raster: Raster, palette: Palette, direction: Direction, pose: Pose): void {
   const lifted = pose.step;
-  if (direction === 'e' || direction === 'w') {
+  if (isSide(direction)) {
     const frontX = 15 + pose.stride;
     const backX = 13 - pose.stride;
     raster.rect(frontX, 33, 4, 13, palette.legs);
@@ -174,22 +214,25 @@ function drawWeapon(
   direction: Direction,
   pose: Pose,
 ): void {
-  const front = direction === 'e' || direction === 's';
+  const front = isSide(direction) || direction === 's';
   const handX = front ? 23 : 8;
+  // Diagonals tilt the weapon up/down so the row reads differently from the
+  // cardinal side view even with placeholder geometry.
+  const diagonal = direction === 'ne' ? -1 : direction === 'se' ? 1 : 0;
   if (classId === 'warrior') {
     if (pose.swing) {
-      raster.line(handX, 22, handX + (front ? 7 : -7), 12, palette.weapon);
-      raster.line(handX, 23, handX + (front ? 7 : -7), 13, palette.weaponAccent);
+      raster.line(handX, 22, handX + (front ? 7 : -7), 12 + diagonal, palette.weapon);
+      raster.line(handX, 23, handX + (front ? 7 : -7), 13 + diagonal, palette.weaponAccent);
       return;
     }
-    const tipY = pose.arms === 1 ? 4 : 26;
+    const tipY = (pose.arms === 1 ? 4 : 26) + diagonal;
     const tipX = handX + (front ? 2 : -2);
     raster.line(handX, 24, tipX, tipY, palette.weapon);
     raster.line(handX, 26, handX, 30, palette.weaponAccent);
     return;
   }
   // Mage and taoist carry a staff with a glowing head.
-  const topY = pose.arms === 1 ? 2 : pose.clip === 'cast' ? 10 : 6;
+  const topY = (pose.arms === 1 ? 2 : pose.clip === 'cast' ? 10 : 6) + diagonal;
   const topX = handX + (front ? 1 : -1);
   raster.line(handX, 30, topX, topY + 3, palette.weapon);
   raster.ellipse(topX, topY - 1, 2, 2, palette.weaponAccent);
@@ -205,13 +248,14 @@ function drawHead(
   direction: Direction,
   pose: Pose,
 ): void {
-  const y = 8 + pose.bob;
-  const lean = direction === 'e' ? 1 : direction === 'w' ? -1 : 0;
+  const diagonalY = direction === 'ne' ? -1 : direction === 'se' ? 1 : 0;
+  const y = 8 + pose.bob + diagonalY;
+  const lean = isSide(direction) ? 1 : direction === 'w' ? -1 : 0;
 
   if (direction === 'n') {
     raster.rect(12, y, 9, 11, palette.hair);
     raster.rect(13, y + 8, 7, 3, palette.skinShade);
-  } else if (direction === 'e' || direction === 'w') {
+  } else if (isSide(direction)) {
     raster.rect(13 + lean, y, 8, 11, palette.skin);
     raster.rect(12 + lean, y, 4, 10, palette.hair);
     raster.rect(13 + lean, y + 9, 7, 2, palette.skinShade);
@@ -259,7 +303,7 @@ function drawArms(
   const robe = classId !== 'warrior';
   const sleeve: Rgba = robe ? palette.body : palette.accent;
 
-  if (direction === 'e' || direction === 'w') {
+  if (isSide(direction)) {
     const frontX = 20;
     if (pose.arms === 2) {
       raster.rect(frontX, y + 2, 5, 3, sleeve);
@@ -308,7 +352,7 @@ function drawTorso(
   pose: Pose,
 ): void {
   const y = 18 + pose.bob;
-  if (direction === 'e' || direction === 'w') {
+  if (isSide(direction)) {
     raster.rect(12, y, 8, 15, palette.body);
     raster.rect(12, y, 3, 15, palette.bodyShade);
     raster.rect(12, y + 4, 8, 2, palette.trim);
@@ -354,8 +398,14 @@ function drawDeath(raster: Raster, palette: Palette, classId: ClassId, frame: nu
   raster.rect(12, 38, 8, 2, palette.trim);
 }
 
-function drawCharacter(classId: ClassId, direction: Direction, clip: Clip, frame: number): Raster {
-  const palette = PALETTES[classId];
+function drawCharacter(
+  classId: ClassId,
+  direction: Direction,
+  clip: Clip,
+  frame: number,
+  paletteOverride?: Palette,
+): Raster {
+  const palette = paletteOverride ?? PALETTES[classId];
   const pose = poseFor(clip, frame);
   const raster = new Raster(FRAME_WIDTH, FRAME_HEIGHT);
 
@@ -384,26 +434,53 @@ function clipForFrame(frame: number): Clip {
   throw new Error(`no clip owns frame ${String(frame)}`);
 }
 
+function drawDirectional(
+  classId: ClassId,
+  direction: Direction,
+  clip: Clip,
+  frame: number,
+  paletteOverride?: Palette,
+): Raster {
+  const source = mirroredSource(direction);
+  if (source !== null) {
+    return mirrored(drawCharacter(classId, source, clip, frame, paletteOverride));
+  }
+  return drawCharacter(classId, direction, clip, frame, paletteOverride);
+}
+
+function copyFrame(sheet: Raster, source: Raster, row: number, column: number, columns: number) {
+  for (let y = 0; y < FRAME_HEIGHT; y += 1) {
+    for (let x = 0; x < FRAME_WIDTH; x += 1) {
+      const from = (y * FRAME_WIDTH + x) * 4;
+      const to = ((row * FRAME_HEIGHT + y) * FRAME_WIDTH * columns + column * FRAME_WIDTH + x) * 4;
+      sheet.data[to] = source.data[from] ?? 0;
+      sheet.data[to + 1] = source.data[from + 1] ?? 0;
+      sheet.data[to + 2] = source.data[from + 2] ?? 0;
+      sheet.data[to + 3] = source.data[from + 3] ?? 0;
+    }
+  }
+}
+
 function renderSheet(classId: ClassId): Raster {
   const sheet = new Raster(FRAME_WIDTH * FRAME_COLUMNS, FRAME_HEIGHT * DIRECTIONS.length);
   DIRECTIONS.forEach((direction, row) => {
     for (let frame = 0; frame < FRAME_COLUMNS; frame += 1) {
       const clip = clipForFrame(frame);
-      const source =
-        direction === 'w'
-          ? mirrored(drawCharacter(classId, 'e', clip, frame))
-          : drawCharacter(classId, direction, clip, frame);
-      for (let y = 0; y < FRAME_HEIGHT; y += 1) {
-        for (let x = 0; x < FRAME_WIDTH; x += 1) {
-          const from = (y * FRAME_WIDTH + x) * 4;
-          const to =
-            ((row * FRAME_HEIGHT + y) * FRAME_WIDTH * FRAME_COLUMNS + frame * FRAME_WIDTH + x) * 4;
-          sheet.data[to] = source.data[from] ?? 0;
-          sheet.data[to + 1] = source.data[from + 1] ?? 0;
-          sheet.data[to + 2] = source.data[from + 2] ?? 0;
-          sheet.data[to + 3] = source.data[from + 3] ?? 0;
-        }
-      }
+      copyFrame(sheet, drawDirectional(classId, direction, clip, frame), row, frame, FRAME_COLUMNS);
+    }
+  });
+  return sheet;
+}
+
+/** Two-column fallback sheet for unknown classes; tinted by the client. */
+function renderPlaceholderSheet(): Raster {
+  const columns = 2;
+  const sheet = new Raster(FRAME_WIDTH * columns, FRAME_HEIGHT * DIRECTIONS.length);
+  DIRECTIONS.forEach((direction, row) => {
+    for (let frame = 0; frame < columns; frame += 1) {
+      const clip: Clip = frame === 0 ? 'idle' : 'walk';
+      const source = drawDirectional('warrior', direction, clip, frame, PLACEHOLDER_PALETTE);
+      copyFrame(sheet, source, row, frame, columns);
     }
   });
   return sheet;
@@ -423,3 +500,7 @@ for (const classId of ['warrior', 'mage', 'taoist'] as const) {
   writeFileSync(file, encodePng(renderSheet(classId)));
   process.stdout.write(`wrote ${file}\n`);
 }
+
+const placeholderFile = join(outputDirectory, 'player_placeholder.png');
+writeFileSync(placeholderFile, encodePng(renderPlaceholderSheet()));
+process.stdout.write(`wrote ${placeholderFile}\n`);

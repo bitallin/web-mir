@@ -2328,6 +2328,8 @@ class WorldSession {
           textureKey: 'unknown',
           clip: 'idle',
           frame: '',
+          facing: 2,
+          row: 2,
           history: [],
         },
       selfId: () => this.options.character.id,

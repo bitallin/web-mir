@@ -20,6 +20,10 @@ export type PlayerAppearance = {
   textureKey: string;
   clip: CharacterClip;
   frame: string;
+  /** Logical facing (0-7) currently rendered for this player. */
+  facing: number;
+  /** Atlas row resolved from the manifest's direction order. */
+  row: number;
   /** Recent clip transitions, so a test need not catch a short one-shot. */
   history: CharacterClip[];
 };

@@ -24,6 +24,8 @@ declare global {
         textureKey: string;
         clip: string;
         frame: string;
+        facing: number;
+        row: number;
         history: string[];
       };
       selfId: () => string;
@@ -33,6 +35,8 @@ declare global {
         textureKey: string;
         clip: string;
         frame: string;
+        facing: number;
+        row: number;
         history: string[];
       } | null;
       activeTelegraphs: () => {

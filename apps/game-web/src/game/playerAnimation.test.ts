@@ -2,7 +2,13 @@ import { describe, expect, it } from 'vitest';
 
 import type { CharacterAnimations } from '@web-legend/contracts';
 
-import { animationFor, frameIndexFor, oneShotMs, resolveClip } from './playerAnimation';
+import {
+  animationFor,
+  directionRowFor,
+  frameIndexFor,
+  oneShotMs,
+  resolveClip,
+} from './playerAnimation';
 
 const animations: CharacterAnimations = {
   idle: { frames: [0], frameMs: 400, loop: true },
@@ -68,5 +74,25 @@ describe('player animation clips', () => {
     expect(oneShotMs(animations, 'attack')).toBe(240);
     expect(oneShotMs(animations, 'cast')).toBe(0);
     expect(animationFor(animations, 'cast')).toBeUndefined();
+  });
+});
+
+describe('character direction rows', () => {
+  const directions = ['n', 'e', 's', 'w', 'ne', 'se', 'sw', 'nw'] as const;
+
+  it('maps all eight facings to their declared rows', () => {
+    for (let facing = 0; facing < directions.length; facing += 1) {
+      expect(directionRowFor(facing, directions)).toBe(facing);
+    }
+  });
+
+  it('resolves by direction name when the manifest reorders rows', () => {
+    const reordered = ['s', 'n', 'e', 'w', 'ne', 'se', 'sw', 'nw'] as const;
+    expect(directionRowFor(2, reordered)).toBe(0);
+    expect(directionRowFor(0, reordered)).toBe(1);
+  });
+
+  it('falls back to the first row when a direction is missing', () => {
+    expect(directionRowFor(4, ['n', 'e', 's', 'w'])).toBe(0);
   });
 });

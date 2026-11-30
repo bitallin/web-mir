@@ -1,6 +1,18 @@
 import { z } from 'zod';
 
 /**
+ * Character atlas rows in declaration order. The first four values keep their
+ * pre-eight-direction order so `FACING` numbers still address the same
+ * directions; diagonals are appended. The presentation layer resolves a row by
+ * direction name, not by treating the facing number as a row index.
+ */
+export const CHARACTER_DIRECTIONS = ['n', 'e', 's', 'w', 'ne', 'se', 'sw', 'nw'] as const;
+
+export const characterDirectionSchema = z.enum(CHARACTER_DIRECTIONS);
+
+export type CharacterDirection = z.infer<typeof characterDirectionSchema>;
+
+/**
  * Asset manifest shared by the content compiler and the browser. It describes
  * placeholder technical art until the phase-8 art pass replaces the PNG files;
  * the structure stays the same when real tilesets arrive.
@@ -86,7 +98,7 @@ export const assetCharacterSchema = z
     image: z.string().min(1).max(200),
     frameWidth: z.number().int().min(8).max(256),
     frameHeight: z.number().int().min(8).max(256),
-    directions: z.array(z.enum(['n', 'e', 's', 'w'])).length(4),
+    directions: z.array(characterDirectionSchema).length(CHARACTER_DIRECTIONS.length),
     frames: z.number().int().min(1).max(16),
     kind: z.literal('procedural-placeholder'),
     /** Optional clip table; sheets without one fall back to a 2-frame walk. */

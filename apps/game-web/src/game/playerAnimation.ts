@@ -1,4 +1,9 @@
-import type { CharacterAnimation, CharacterAnimations, CharacterClip } from '@web-legend/contracts';
+import {
+  CHARACTER_DIRECTIONS,
+  type CharacterAnimation,
+  type CharacterAnimations,
+  type CharacterClip,
+} from '@web-legend/contracts';
 
 /** Two-frame walk used by sheets that predate the clip table. */
 export const FALLBACK_ANIMATIONS: CharacterAnimations = {
@@ -34,6 +39,21 @@ export function animationFor(
   clip: CharacterClip,
 ): CharacterAnimation | undefined {
   return animations?.[clip];
+}
+
+/**
+ * Resolves the atlas row for a logical facing. The manifest owns the row order,
+ * so a future re-layout only changes data; facing numbers keep their persisted
+ * meaning (0=north, 1=east, 2=south, 3=west, 4-7 diagonals).
+ */
+export function directionRowFor(facing: number, directions: readonly string[]): number {
+  const count = CHARACTER_DIRECTIONS.length;
+  const normalized = Number.isFinite(facing)
+    ? ((Math.trunc(facing) % count) + count) % count
+    : 2;
+  const name = CHARACTER_DIRECTIONS[normalized] ?? 's';
+  const row = directions.indexOf(name);
+  return row >= 0 ? row : 0;
 }
 
 /** Looping clips wrap; one-shot clips hold their last frame. */
