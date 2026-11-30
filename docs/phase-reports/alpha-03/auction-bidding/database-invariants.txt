@@ -1,0 +1,71 @@
+# database invariants, 2026-11-30T06:01:30Z
+Pager usage is off.
+counts
+{ "accounts" : 5448, "characters" : 5283, "items" : 5555, "drops" : 1986, "wallets" : 811, "ledger" : 15729, "releases" : 57, "outbox" : 52, "audits" : 309, "realms" : 9 }
+containers
+{ "equipment" : 84, "inventory" : 5471 }
+wallet-ledger-mismatch
+0
+negative-wallets
+0
+honor-ledger-mismatch
+0
+negative-honor
+0
+dup-equip-slot
+0
+dup-inv-slot
+0
+ground-without-drop
+0
+claimed-but-ground
+0
+expired-open-ground
+0
+stale-expired-open-ground
+0
+auction-items-without-listing
+0
+active-listings-without-auction-item
+0
+sold-listings-with-auction-item
+0
+expired-leases
+3
+active-content
+[{"code":"classic-01","version":"2026.11.29.3"}, {"code":"other-0f0485d8","version":"test-other-0f0485d8"}, {"code":"other-4ea3550f","version":"test-other-4ea3550f"}, {"code":"other-a1bb3459","version":"test-other-a1bb3459"}, {"code":"other-bdec7a0e","version":"test-other-bdec7a0e"}, {"code":"other-cb1ffcc4","version":"test-other-cb1ffcc4"}, {"code":"other-d6efe204","version":"test-other-d6efe204"}, {"code":"other-d83f8d1c","version":"test-other-d83f8d1c"}, {"code":"other-f6d2b1b9","version":"test-other-f6d2b1b9"}]
+outbox-status
+[{"status":"applied","n":52}]
+mail-items-without-attachment
+0
+attachments-without-mail-item
+0
+claimed-mail-with-attachments
+0
+active-bids-on-ended-listings
+0
+listings-with-multiple-active-bids
+0
+won-bids-without-sale
+0
+stale-active-listings
+0
+assert wallet_ledger_mismatch=0
+assert negative_wallets=0
+assert honor_ledger_mismatch=0
+assert negative_honor=0
+assert dup_equip_slot=0
+assert dup_inv_slot=0
+assert ground_without_drop=0
+assert claimed_but_ground=0
+assert stale_expired_open_ground=0
+assert auction_item_without_listing=0
+assert active_listing_without_auction_item=0
+assert sold_listing_with_auction_item=0
+assert mail_item_without_attachment=0
+assert attachment_without_mail_item=0
+assert claimed_mail_with_attachments=0
+assert active_bids_on_ended_listings=0
+assert listings_with_multiple_active_bids=0
+assert won_bids_without_sale=0
+assert stale_active_listings=0

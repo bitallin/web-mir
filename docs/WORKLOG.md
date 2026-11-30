@@ -6508,3 +6508,89 @@ pnpm verify:invariants docs/phase-reports/alpha-03/auction-browse/database-invar
 
 - 功能提交：`feat(alpha-03): let buyers search and page the auction house`
 - 文档提交：`docs(alpha-03): record the auction browse slice`
+
+## 2026-11-30 Alpha 0.3 S15-A：拍卖行竞价与到期自动结算
+
+### 目标
+
+把拍卖行从“固定价摊位”补成限时市场：买家可以在一口价以下出价，金币当场
+托管；被超过、一口价买走或卖家下架时恰好退回一次；到期后最高出价者收到
+物品邮件、卖家收到税后金币邮件。同时关掉 TD-ECO-17 剩余项——到期列表不再
+依赖“卖家恰好打开邮箱”才归还。
+
+### 实际改动
+
+1. 契约：`auction.bid`、`AUCTION_BID_*` 4 个拒绝码、资产种类 `auction_bid`、
+   列表可选 `bidAmount`/`highestBidderId`（只回显给出价者）、快照可选
+   `biddings`、共享 `auctionMinimumBid()`。
+2. 持久化：迁移 `0023` 新建 `auction_bids`；部分唯一索引
+   `(listing_id) WHERE status='active'`、金额/状态 CHECK 与两个查询索引。
+3. 事务（`AssetService`）：
+   - `bidAuctionListing`：按 UUID 顺序锁三方再锁列表，幂等认领后校验；
+     扣款写 `auction_bid`，原出价转 `outbid` 并退款
+     （`auction_bid_refund`，幂等键为原出价行 id）。
+   - 一口价/下架：在钱包写入后退回最高出价；有出价时“取回”被拒绝。
+   - `settleAuctionListing`：无出价寄回卖家；有出价则物品改归赢家并寄附件
+     邮件、卖家收税后金币邮件、列表 `sold`、出价 `won`；不写钱包与账本。
+4. 应用：新增 `AuctionSettlementService.settleDue`（按区服/卖家/出价者过滤，
+   有界批量），浏览（≤10）、打开邮箱与后台清扫（≤50）三个触发点共用。
+5. 服务端：`auction.bid` 命令、退款私有提示 + 资产快照 + 面板刷新、卖家面板
+   刷新；`server.ts` 每 60 秒清扫一次，`shutdown` 清理定时器。
+6. 客户端：购买页签当前价/一口价与出价控件、领先态；「我的竞价」页签；
+   提示文案说明退回与邮箱结算。
+7. 不变量：`database-invariants.sql/.sh` 新增 4 项——已结束列表上无有效出价、
+   无多重有效出价、`won` 必有成交、无滞留超过 10 分钟的到期列表。
+
+### 命令与结果
+
+- `pnpm --filter @web-legend/game-application --filter @web-legend/game-server typecheck`
+  → 通过；`pnpm lint`、`pnpm format`、`pnpm build` → 通过。
+- `pnpm test` → **860/860 通过**（新增 9：契约 3、应用集成 5、真实 Room 1）。
+- `PLAYWRIGHT_WORKERS=1 pnpm test:e2e tests/e2e/auction.spec.ts` → **2/2**，
+  38.7 秒；证据 `auction/e2e-auction-bidding.png`、`e2e-auction-won-mail.png`、
+  `e2e-auction-seller-mail.png`。
+- `LOAD_PLAYERS=50 LOAD_ATTACKERS=0 LOAD_DURATION_MS=120000 pnpm load:scenario`
+  → 50/50、接受率 100%、tick p50 1.78ms / p95 **5.79ms** / p99 6.47ms、
+  0 资产失败；证据 `auction-bidding/load-50p2a.json`。
+- `pnpm verify:invariants` → **19/19 为 0**（含新增 4 项）；证据
+  `auction-bidding/database-invariants.txt`。
+- 开发库迁移 `0023` 已应用；84–87 于 06:00 以 `setsid nohup pnpm dev` 重启到
+  本切片代码（进程组 17012），内容 `2026.11.29.3` 不变。
+
+### 遇到的问题及解决方法
+
+1. **重试被“你已经领先”抢先拒绝**：初版在幂等认领之前就校验“是否已是最高
+   出价”，网络重试返回 `AUCTION_BID_ALREADY_HIGHEST` 而不是 `deduplicated`，
+   还可能让客户端误以为出价失败。所有业务拒绝移到认领之后；沉淀 EL-068。
+2. **买断后的金币显示停在退款中间值**：一口价事务里先退款、后扣买家金币，
+   退款快照读到的是事务中间余额（45+5=50）；退款交付又把会话快照覆盖成这个
+   旧值，买家看到 50 而不是 30。改为在所有钱包写入完成后退款并加载快照；
+   E2E 复跑通过。沉淀 EL-069。
+3. **赢家领取邮件失败（MAIL_NOT_FOUND）**：结算只把物品移入 `mail` 容器，
+   没改归属，领取事务的“物品属于领取者”检查拒绝。改为同时把
+   `character_id` 改为赢家；与 `attachment_without_mail_item` 不变量一致。
+4. **共享测试库的分页总数漂移**：浏览现在会结算到期列表，两次浏览之间全库
+   总数可能少一行，原“两页总数相等”断言在并行测试下偶发失败。改为断言本
+   测试种下的 25 行仍活跃，不再假设全库静止（与 TD-QA-10 同类）。
+
+### 尚未解决
+
+- 无保留价、加价幅度固定 1 金币、无防狙击延时、卖家可带出价下架
+  （TD-ECO-19，待市场/试玩数据）。
+- 结算清扫为进程内定时器，多进程会重复扫描（行锁保证正确，TD-SRV-24）。
+- 结算寄信不检查 50 封上限（与 TD-CLI-33 的收件人容量取舍一致）。
+- 拍卖品质/等级筛选（TD-CLI-29 剩余）、费率/在售上限校准（TD-ECO-18）。
+- 8584 人工试玩、全量 E2E 串行回归与远端 CI 未做。
+
+### 下一步计划
+
+1. 在 8584 试玩出价、被超过退回、「我的竞价」与到期邮箱结算。
+2. 按反馈在 TD-ECO-19（保留价/加价/防狙击/下架规则）、品质/等级筛选与
+   拍卖费率校准之间选择。
+3. 跑一次全量 E2E 串行回归，确认邮件 spec 与新的“打开邮箱触发结算”一致。
+4. 保持全量测试、容量与 19 项资产不变量门禁。
+
+### 提交
+
+- 功能提交：`af76f2b` `feat(alpha-03): let buyers bid below the buyout and settle auctions`
+- 文档提交：`docs(alpha-03): record the auction bidding slice`（随本轮文档）
