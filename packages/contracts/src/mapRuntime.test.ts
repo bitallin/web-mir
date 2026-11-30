@@ -189,6 +189,23 @@ describe('asset manifest', () => {
     }
   });
 
+  it('keeps the hand-authored slice sheets on the eight-direction grid', () => {
+    const manifest = assetManifestSchema.parse(rawAssetManifest);
+    const hero = manifest.characters.hero_warrior;
+    expect(hero?.kind).toBe('hand-authored');
+    expect(hero?.frames).toBe(16);
+    expect(hero?.directions).toHaveLength(8);
+    expect(hero?.animations?.attack?.frames).toEqual([6, 7, 8, 9]);
+    expect(hero?.animations?.death?.loop).toBe(false);
+
+    const wolf = manifest.characters.monster_forest_wolf;
+    expect(wolf?.kind).toBe('hand-authored');
+    expect(wolf?.frameWidth).toBe(40);
+    expect(wolf?.frames).toBe(12);
+    expect(wolf?.animations?.attack?.frames).toEqual([6, 7, 8]);
+    expect(wolf?.animations?.cast).toBeUndefined();
+  });
+
   it('rejects a clip that points past the sheet width', () => {
     const manifest = assetManifestSchema.parse(rawAssetManifest);
     const warrior = manifest.characters.warrior;

@@ -19,6 +19,7 @@ declare global {
       startAutoAttack: () => boolean;
       castSkill: (skillId: string, targetId: string) => boolean;
       monsterScreenPoint: (monsterId: string) => { x: number; y: number } | null;
+      monsterWorldPoint: (monsterId: string) => { x: number; y: number } | null;
       playerScreenPoint: (playerId: string) => { x: number; y: number } | null;
       selfAppearance: () => {
         textureKey: string;
@@ -39,6 +40,19 @@ declare global {
         row: number;
         history: string[];
       } | null;
+      monsterAppearance: (monsterId: string) => {
+        textureKey: string;
+        clip: string;
+        frame: string;
+        facing: number;
+        row: number;
+        history: string[];
+      } | null;
+      activeImpacts: () => {
+        x: number;
+        y: number;
+        remainingMs: number;
+      }[];
       activeTelegraphs: () => {
         monsterId: string;
         x: number;

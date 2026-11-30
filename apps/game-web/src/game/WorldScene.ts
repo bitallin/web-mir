@@ -40,6 +40,8 @@ import {
   type OneShot,
 } from './playerAnimation';
 import type {
+  ImpactView,
+  MonsterAppearance,
   PlayerAppearance,
   ReachMarkerView,
   SceneSnapshot,
@@ -112,6 +114,7 @@ class PlayerVisual {
   private partyMember = false;
   private readonly character: CharacterAsset;
   private readonly animations: CharacterAnimations;
+  private readonly baseTint: number | null = null;
   current: ScreenPoint = { x: 0, y: 0 };
   target: ScreenPoint = { x: 0, y: 0 };
   private initialized = false;
@@ -149,6 +152,7 @@ class PlayerVisual {
     // Only the shared placeholder is tinted; class sheets carry their own palette.
     if (character.character.animations === undefined) {
       this.sprite.setTint(color);
+      this.baseTint = color;
     }
 
     this.nameText = scene.add
@@ -310,11 +314,28 @@ class PlayerVisual {
 
   playHit(): void {
     this.startOneShot('hurt');
+    this.flash();
     this.container.scene.tweens.add({
       targets: this.container,
-      alpha: 0.45,
+      alpha: 0.6,
       duration: 70,
       yoyo: true,
+    });
+  }
+
+  /** Phaser 4 uses an explicit tint mode instead of `setTintFill`. */
+  private flash(): void {
+    const sprite = this.sprite;
+    sprite.setTint(0xffffff).setTintMode(Phaser.TintModes.FILL);
+    this.container.scene.time.delayedCall(90, () => {
+      if (!sprite.active) {
+        return;
+      }
+      if (this.baseTint === null) {
+        sprite.clearTint();
+        return;
+      }
+      sprite.setTint(this.baseTint).setTintMode(Phaser.TintModes.MULTIPLY);
     });
   }
 
@@ -403,6 +424,8 @@ export class WorldScene extends Phaser.Scene implements WorldSceneHandle {
   /** Last screen positions of removed drops, so the claim flight still has a start. */
   private readonly recentLootPositions = new Map<string, { x: number; y: number; at: number }>();
   private readonly telegraphs = new Map<string, TelegraphVisual>();
+  /** Live local hit bursts, read back by visual QA. */
+  private readonly impacts: { x: number; y: number; expiresAt: number }[] = [];
   private readonly npcLabels = new Map<string, Phaser.GameObjects.Text>();
   private questMarkersState: ReachMarkerView[] = [];
   private questMarkerObjects: Phaser.GameObjects.Container[] = [];
@@ -435,6 +458,9 @@ export class WorldScene extends Phaser.Scene implements WorldSceneHandle {
     for (const character of [this.bundle.fallbackCharacter, ...this.bundle.characters.values()]) {
       this.load.image(character.key, character.imageUrl);
     }
+    for (const monster of this.bundle.monsters.values()) {
+      this.load.image(monster.key, monster.imageUrl);
+    }
     const icons = assetManifest.itemIcons;
     this.load.spritesheet(ITEM_ICON_TEXTURE_KEY, ITEM_ICON_ATLAS_URL, {
       frameWidth: icons.size,
@@ -447,6 +473,9 @@ export class WorldScene extends Phaser.Scene implements WorldSceneHandle {
     this.registerCharacterFrames(this.bundle.fallbackCharacter);
     for (const character of this.bundle.characters.values()) {
       this.registerCharacterFrames(character);
+    }
+    for (const monster of this.bundle.monsters.values()) {
+      this.registerCharacterFrames(monster);
     }
 
     const camera = this.cameras.main;
@@ -519,6 +548,7 @@ export class WorldScene extends Phaser.Scene implements WorldSceneHandle {
     for (const monster of this.monsterVisuals.values()) {
       monster.update(delta);
     }
+    this.updateImpacts();
     this.updateTargetRing();
 
     if (focus !== null) {
@@ -591,7 +621,12 @@ export class WorldScene extends Phaser.Scene implements WorldSceneHandle {
       seenMonsters.add(monster.monsterId);
       let visual = this.monsterVisuals.get(monster.monsterId);
       if (visual === undefined) {
-        visual = new MonsterVisual(this, monster.templateId, monster);
+        visual = new MonsterVisual(
+          this,
+          monster.templateId,
+          monster,
+          this.bundle.monsters.get(monster.templateId),
+        );
         this.monsterVisuals.set(monster.monsterId, visual);
       }
       visual.applyView(monster);
@@ -731,6 +766,11 @@ export class WorldScene extends Phaser.Scene implements WorldSceneHandle {
     };
   }
 
+  monsterWorldPoint(monsterId: string): { x: number; y: number } | null {
+    const visual = this.monsterVisuals.get(monsterId);
+    return visual === undefined ? null : { x: visual.current.x, y: visual.current.y };
+  }
+
   monsterScreenPoint(monsterId: string): ScreenPoint | null {
     const visual = this.monsterVisuals.get(monsterId);
     if (visual === undefined) {
@@ -775,6 +815,7 @@ export class WorldScene extends Phaser.Scene implements WorldSceneHandle {
     switch (event.kind) {
       case 'attack': {
         this.visualFor(event.sourceId)?.playAttack(event.skillId === undefined ? 'attack' : 'cast');
+        this.showAttackSwing(event.sourceId, event.targetId, event.skillId !== undefined);
         if (event.skillId !== undefined) {
           this.showSkillEffect(event.sourceId, event.targetId);
         }
@@ -805,8 +846,15 @@ export class WorldScene extends Phaser.Scene implements WorldSceneHandle {
             );
           }
         }
+        if (position !== null) {
+          this.showImpact(position, event.critical === true);
+        }
         if (event.targetType === 'player' && event.targetId === this.selfId) {
           this.cameras.main.shake(90, 0.0025);
+        } else if (event.sourceId === this.selfId) {
+          // A short recoil on the attacker's own landed hits adds weight
+          // without moving the camera far enough to disturb aiming.
+          this.cameras.main.shake(60, 0.0016);
         }
         break;
       }
@@ -842,8 +890,12 @@ export class WorldScene extends Phaser.Scene implements WorldSceneHandle {
         break;
       }
       case 'death': {
+        const deathPosition = this.entityPosition(event.entityId);
         this.visualFor(event.entityId)?.playDeath();
         this.cancelTelegraph(event.entityId);
+        if (deathPosition !== null) {
+          this.showImpact({ x: deathPosition.x, y: deathPosition.y - 10 }, false);
+        }
         break;
       }
       case 'spawn': {
@@ -919,6 +971,28 @@ export class WorldScene extends Phaser.Scene implements WorldSceneHandle {
     telegraph.timer.remove(false);
     telegraph.container.destroy(true);
     this.telegraphs.delete(sourceId);
+  }
+
+  /** Test-only readback so E2E can prove a hit burst was rendered. */
+  activeImpacts(): ImpactView[] {
+    const now = this.time.now;
+    return this.impacts
+      .filter((impact) => impact.expiresAt > now)
+      .map((impact) => ({
+        x: impact.x,
+        y: impact.y,
+        remainingMs: impact.expiresAt - now,
+      }));
+  }
+
+  private updateImpacts(): void {
+    const now = this.time.now;
+    for (let index = this.impacts.length - 1; index >= 0; index -= 1) {
+      const impact = this.impacts[index];
+      if (impact === undefined || impact.expiresAt <= now) {
+        this.impacts.splice(index, 1);
+      }
+    }
   }
 
   /** Test-only readback so E2E can prove the warning is rendered. */
@@ -1085,8 +1159,9 @@ export class WorldScene extends Phaser.Scene implements WorldSceneHandle {
   }
 
   private floatText(x: number, y: number, text: string, color: string, size: number): void {
+    const jitter = Phaser.Math.Between(-7, 7);
     const label = this.add
-      .text(x, y, text, {
+      .text(x + jitter, y, text, {
         fontFamily: DISPLAY_FONT,
         fontSize: `${String(size)}px`,
         color,
@@ -1094,7 +1169,14 @@ export class WorldScene extends Phaser.Scene implements WorldSceneHandle {
         strokeThickness: 4,
       })
       .setOrigin(0.5, 1)
-      .setDepth(1_000_000);
+      .setDepth(1_000_000)
+      .setScale(0.7);
+    this.tweens.add({
+      targets: label,
+      scale: 1,
+      duration: 90,
+      ease: 'Back.easeOut',
+    });
     this.tweens.add({
       targets: label,
       y: y - 36,
@@ -1103,6 +1185,81 @@ export class WorldScene extends Phaser.Scene implements WorldSceneHandle {
       ease: 'Quad.easeOut',
       onComplete: () => {
         label.destroy();
+      },
+    });
+  }
+
+  /**
+   * One crisp impact burst on top of the per-entity hit flash. Purely local:
+   * the damage number next to it still comes from the server event.
+   */
+  private showImpact(position: ScreenPoint, critical: boolean): void {
+    const color = critical ? 0xffb347 : 0xffe0a8;
+    const reach = critical ? 26 : 20;
+    const flash = this.add.graphics();
+    flash.fillStyle(0xfff6e0, 0.55);
+    flash.fillCircle(0, -16, 9);
+    const burst = this.add.graphics();
+    burst.lineStyle(3, color, 0.95);
+    for (let index = 0; index < 8; index += 1) {
+      const angle = (Math.PI * 2 * index) / 8;
+      burst.lineBetween(
+        Math.cos(angle) * 7,
+        Math.sin(angle) * 7 - 16,
+        Math.cos(angle) * reach,
+        Math.sin(angle) * reach - 16,
+      );
+    }
+    const ring = this.add.graphics();
+    ring.lineStyle(2, 0xfff6e0, 0.8);
+    ring.strokeEllipse(0, -16, 30, 14);
+    const container = this.add
+      .container(position.x, position.y, [flash, ring, burst])
+      .setDepth(position.y + 50_000);
+    this.impacts.push({ x: position.x, y: position.y, expiresAt: this.time.now + 900 });
+    this.tweens.add({
+      targets: container,
+      scaleX: critical ? 1.8 : 1.5,
+      scaleY: critical ? 1.8 : 1.5,
+      alpha: 0,
+      duration: 900,
+      ease: 'Quad.easeOut',
+      onComplete: () => {
+        container.destroy(true);
+      },
+    });
+  }
+
+  /** A crescent arc in the attack direction; the server owns whether it lands. */
+  private showAttackSwing(sourceId: string, targetId: string, skill: boolean): void {
+    const from = this.entityPosition(sourceId);
+    const to = this.entityPosition(targetId);
+    if (from === null || to === null) {
+      return;
+    }
+    if (from.x === to.x && from.y === to.y) {
+      return;
+    }
+    const angle = Math.atan2(to.y - from.y, to.x - from.x);
+    const arc = this.add.graphics().setDepth(from.y + 50_000);
+    arc.setPosition(from.x, from.y - 18);
+    arc.lineStyle(2, skill ? 0xffd27a : 0xffe6b0, 0.6);
+    arc.beginPath();
+    arc.arc(0, 0, 24, angle - 0.95, angle + 0.95, false);
+    arc.strokePath();
+    arc.lineStyle(1, 0xffffff, 0.3);
+    arc.beginPath();
+    arc.arc(0, 0, 20, angle - 0.8, angle + 0.8, false);
+    arc.strokePath();
+    this.tweens.add({
+      targets: arc,
+      alpha: 0,
+      scaleX: 1.18,
+      scaleY: 1.18,
+      duration: 260,
+      ease: 'Quad.easeOut',
+      onComplete: () => {
+        arc.destroy();
       },
     });
   }
@@ -1367,6 +1524,10 @@ export class WorldScene extends Phaser.Scene implements WorldSceneHandle {
 
   playerAppearance(playerId: string): PlayerAppearance | null {
     return this.visuals.get(playerId)?.appearance() ?? null;
+  }
+
+  monsterAppearance(monsterId: string): MonsterAppearance | null {
+    return this.monsterVisuals.get(monsterId)?.appearance() ?? null;
   }
 
   private registerCharacterFrames(asset: CharacterAsset): void {

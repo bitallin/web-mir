@@ -1,8 +1,17 @@
-import type Phaser from 'phaser';
-import type { MonsterStateKind } from '@web-legend/contracts';
+import Phaser from 'phaser';
+import type { CharacterAnimations, CharacterClip, MonsterStateKind } from '@web-legend/contracts';
 
 import type { MonsterView } from '../net/worldClient';
 import type { LabelRect } from './labelLayout';
+import {
+  animationFor,
+  directionRowFor,
+  frameIndexFor,
+  oneShotMs,
+  resolveClip,
+} from './playerAnimation';
+import type { CharacterAsset } from './mapCatalog';
+import type { MonsterAppearance } from './worldBridge';
 import type { ScreenPoint } from './projection';
 
 const DISPLAY_FONT = '"Noto Serif SC", "Songti SC", "SimSun", Georgia, serif';
@@ -11,6 +20,7 @@ const HP_BAR_HEIGHT = 4;
 const HP_BAR_OFFSET_Y = -60;
 /** World bosses read as a different class of threat at a glance. */
 const BOSS_SCALE = 1.45;
+const MIN_ONE_SHOT_MS = 160;
 
 type MonsterPalette = {
   body: number;
@@ -36,6 +46,11 @@ function lerp(from: number, to: number, factor: number): number {
   return from + (to - from) * factor;
 }
 
+/**
+ * Monsters with an approved animated sheet (`forest_wolf` today) play clips
+ * from the asset manifest; every other template keeps the drawn silhouette.
+ * The server still owns state, facing, position and death.
+ */
 export class MonsterVisual {
   readonly container: Phaser.GameObjects.Container;
   current: ScreenPoint = { x: 0, y: 0 };
@@ -44,6 +59,10 @@ export class MonsterVisual {
   private readonly hpBar: Phaser.GameObjects.Graphics;
   private readonly body: Phaser.GameObjects.Graphics;
   private readonly aura: Phaser.GameObjects.Graphics;
+  private readonly sprite: Phaser.GameObjects.Sprite | null;
+  private readonly animations: CharacterAnimations | undefined;
+  private readonly directions: readonly string[];
+  private readonly labelOffsetY: number;
   private initialized = false;
   private hp = 1;
   private maxHp = 1;
@@ -53,14 +72,24 @@ export class MonsterVisual {
   private boss = false;
   private enraged = false;
   private readonly baseScale: number;
+  private facing = 2;
+  private moving = false;
+  private elapsed = 0;
+  private clip: CharacterClip = 'idle';
+  private oneShot: { clip: CharacterClip; endMs: number } | null = null;
+  private flashTimer: Phaser.Time.TimerEvent | null = null;
+  /** Recent clip transitions, so an E2E need not catch a short one-shot. */
+  private readonly clipHistory: CharacterClip[] = [];
 
   constructor(
     private readonly scene: Phaser.Scene,
     private readonly templateId: string,
     view: MonsterView,
+    asset?: CharacterAsset,
   ) {
+    this.labelOffsetY = asset === undefined ? -62 : -54;
     this.nameText = scene.add
-      .text(0, -62, '', {
+      .text(0, this.labelOffsetY, '', {
         fontFamily: DISPLAY_FONT,
         fontSize: '12px',
         color: '#e8e0cd',
@@ -77,10 +106,25 @@ export class MonsterVisual {
     this.aura.fillCircle(0, -22, 46);
     this.aura.setVisible(false);
 
-    const palette = PALETTES[templateId] ?? FALLBACK_PALETTE;
-    this.drawBody(palette);
+    if (asset !== undefined) {
+      this.sprite = scene.add.sprite(0, 0, asset.key, '2:0').setOrigin(0.5, 1);
+      this.animations = asset.character.animations;
+      this.directions = asset.character.directions;
+    } else {
+      this.sprite = null;
+      this.animations = undefined;
+      this.directions = ['n', 'e', 's', 'w', 'ne', 'se', 'sw', 'nw'];
+      const palette = PALETTES[templateId] ?? FALLBACK_PALETTE;
+      this.drawBody(palette);
+    }
 
-    this.container = scene.add.container(0, 0, [this.aura, this.body, this.nameText, this.hpBar]);
+    this.container = scene.add.container(0, 0, [
+      this.aura,
+      this.body,
+      ...(this.sprite === null ? [] : [this.sprite]),
+      this.nameText,
+      this.hpBar,
+    ]);
     this.boss = view.boss;
     this.baseScale = view.boss ? BOSS_SCALE : 1;
     this.container.setScale(this.baseScale);
@@ -101,7 +145,9 @@ export class MonsterVisual {
     const height = this.nameText.height * this.baseScale;
     return {
       x: this.current.x - width / 2,
-      y: this.current.y - 62 * this.baseScale - height,
+      // labelOffsetY is negative (above the feet); adding it keeps the
+      // declared rect on the rendered plate so decluttering sees collisions.
+      y: this.current.y + this.labelOffsetY * this.baseScale - height,
       width,
       height,
     };
@@ -134,6 +180,8 @@ export class MonsterVisual {
       this.aura.setVisible(view.enraged);
       this.nameText.setColor(view.enraged ? '#ff8f5a' : this.boss ? '#f0c66b' : '#e8e0cd');
     }
+    this.facing = ((view.facing % 8) + 8) % 8;
+    this.moving = view.moving && view.state !== 'dead';
     this.setHp(view.hp, view.maxHp);
     this.setState(view.state);
   }
@@ -156,9 +204,47 @@ export class MonsterVisual {
     };
     this.container.setPosition(this.current.x, this.current.y);
     this.container.setDepth(this.current.y);
+
+    if (this.sprite === null) {
+      return;
+    }
+    this.elapsed += deltaMs;
+    const clip = resolveClip(
+      { alive: this.state !== 'dead', moving: this.moving, oneShot: this.oneShot },
+      this.elapsed,
+    );
+    if (clip !== this.clip) {
+      this.clip = clip;
+      this.clipHistory.push(clip);
+      if (this.clipHistory.length > 64) {
+        this.clipHistory.shift();
+      }
+    }
+    const animation = animationFor(this.animations, clip);
+    const frame = animation === undefined ? 0 : frameIndexFor(animation, this.elapsed);
+    const row = directionRowFor(this.facing, this.directions);
+    this.sprite.setFrame(`${String(row)}:${String(frame)}`);
+  }
+
+  appearance(): MonsterAppearance | null {
+    if (this.sprite === null) {
+      return null;
+    }
+    return {
+      textureKey: this.sprite.texture.key,
+      clip: this.clip,
+      frame: this.sprite.frame.name,
+      facing: this.facing,
+      row: directionRowFor(this.facing, this.directions),
+      history: [...this.clipHistory],
+    };
   }
 
   playAttack(_kind: 'attack' | 'cast' = 'attack'): void {
+    if (this.sprite !== null) {
+      this.startOneShot('attack');
+      return;
+    }
     this.scene.tweens.add({
       targets: this.container,
       scaleX: this.baseScale * 1.12,
@@ -169,6 +255,17 @@ export class MonsterVisual {
   }
 
   playHit(): void {
+    if (this.sprite !== null) {
+      this.startOneShot('hurt');
+      this.flash(this.sprite);
+      this.scene.tweens.add({
+        targets: this.sprite,
+        x: { from: -2, to: 0 },
+        duration: 90,
+        ease: 'Quad.easeOut',
+      });
+      return;
+    }
     this.scene.tweens.add({
       targets: this.container,
       scaleX: this.baseScale * 1.08,
@@ -181,9 +278,20 @@ export class MonsterVisual {
 
   playDeath(): void {
     this.state = 'dead';
-    this.container.setAlpha(0.32);
+    this.oneShot = null;
     this.hpBar.setVisible(false);
     this.aura.setVisible(false);
+    if (this.flashTimer !== null) {
+      this.flashTimer.remove(false);
+      this.flashTimer = null;
+    }
+    this.sprite?.clearTint();
+    // The corpse fades once the death clip has held its last frame.
+    this.scene.time.delayedCall(900, () => {
+      if (this.container.active) {
+        this.container.setAlpha(0.35);
+      }
+    });
   }
 
   playSpawn(): void {
@@ -200,7 +308,31 @@ export class MonsterVisual {
   }
 
   destroy(): void {
+    if (this.flashTimer !== null) {
+      this.flashTimer.remove(false);
+      this.flashTimer = null;
+    }
     this.container.destroy(true);
+  }
+
+  private startOneShot(clip: CharacterClip): void {
+    if (this.state === 'dead') {
+      return;
+    }
+    const duration = Math.max(oneShotMs(this.animations, clip), MIN_ONE_SHOT_MS);
+    this.oneShot = { clip, endMs: this.elapsed + duration };
+  }
+
+  /** Phaser 4 replaced `setTintFill` with an explicit tint mode. */
+  private flash(sprite: Phaser.GameObjects.Sprite): void {
+    sprite.setTint(0xffffff).setTintMode(Phaser.TintModes.FILL);
+    if (this.flashTimer !== null) {
+      this.flashTimer.remove(false);
+    }
+    this.flashTimer = this.scene.time.delayedCall(70, () => {
+      this.flashTimer = null;
+      sprite.clearTint();
+    });
   }
 
   private setHp(hp: number, maxHp: number): void {

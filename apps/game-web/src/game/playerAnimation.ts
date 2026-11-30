@@ -48,9 +48,7 @@ export function animationFor(
  */
 export function directionRowFor(facing: number, directions: readonly string[]): number {
   const count = CHARACTER_DIRECTIONS.length;
-  const normalized = Number.isFinite(facing)
-    ? ((Math.trunc(facing) % count) + count) % count
-    : 2;
+  const normalized = Number.isFinite(facing) ? ((Math.trunc(facing) % count) + count) % count : 2;
   const name = CHARACTER_DIRECTIONS[normalized] ?? 's';
   const row = directions.indexOf(name);
   return row >= 0 ? row : 0;

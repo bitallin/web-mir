@@ -15,6 +15,8 @@ import type {
 } from '@web-legend/contracts';
 
 import type {
+  ImpactView,
+  MonsterAppearance,
   PlayerAppearance,
   ReachMarkerView,
   TelegraphView,
@@ -51,6 +53,7 @@ declare global {
       autoPotionEnabled: () => boolean;
       castSkill: (skillId: string, targetId: string) => boolean;
       monsterScreenPoint: (monsterId: string) => { x: number; y: number } | null;
+      monsterWorldPoint: (monsterId: string) => { x: number; y: number } | null;
       playerScreenPoint: (playerId: string) => { x: number; y: number } | null;
       /** Which class sheet and clip the local player is rendering. */
       selfAppearance: () => PlayerAppearance;
@@ -60,7 +63,10 @@ declare global {
       /** Last authoritative snapshot position for the local player. */
       selfServerPosition: () => { x: number; y: number } | null;
       playerAppearance: (playerId: string) => PlayerAppearance | null;
+      /** Which sheet/clip a monster is rendering; null for graphics bodies. */
+      monsterAppearance: (monsterId: string) => MonsterAppearance | null;
       activeTelegraphs: () => TelegraphView[];
+      activeImpacts: () => ImpactView[];
       /** Arrival markers currently drawn by the scene (TD-CLI-24). */
       questMarkers: () => ReachMarkerView[];
       questMarkerScreenPoint: (questId: string) => { x: number; y: number } | null;

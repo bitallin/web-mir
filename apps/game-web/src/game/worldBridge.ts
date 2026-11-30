@@ -28,6 +28,23 @@ export type PlayerAppearance = {
   history: CharacterClip[];
 };
 
+/** What the E2E diagnostics read back from a rendered monster. */
+export type MonsterAppearance = {
+  textureKey: string;
+  clip: CharacterClip;
+  frame: string;
+  facing: number;
+  row: number;
+  history: CharacterClip[];
+};
+
+/** A local impact burst currently drawn (hit feedback evidence). */
+export type ImpactView = {
+  x: number;
+  y: number;
+  remainingMs: number;
+};
+
 /** A monster attack warning currently drawn on the ground. */
 export type TelegraphView = {
   monsterId: string;
@@ -66,9 +83,12 @@ export type WorldSceneHandle = {
   playLootClaim: (claimed: LootClaimed) => void;
   screenPointForTile: (tile: TilePoint) => ScreenPoint;
   monsterScreenPoint: (monsterId: string) => ScreenPoint | null;
+  monsterWorldPoint: (monsterId: string) => { x: number; y: number } | null;
   playerScreenPoint: (playerId: string) => ScreenPoint | null;
   playerAppearance: (playerId: string) => PlayerAppearance | null;
+  monsterAppearance: (monsterId: string) => MonsterAppearance | null;
   activeTelegraphs: () => TelegraphView[];
+  activeImpacts: () => ImpactView[];
   npcScreenPoint: (npcId: string) => ScreenPoint | null;
   lootScreenPoint: (dropId: string) => ScreenPoint | null;
   lootIconFrame: (dropId: string) => number | null;
@@ -193,6 +213,10 @@ export class WorldBridge {
     return this.scene?.monsterScreenPoint(monsterId) ?? null;
   }
 
+  monsterWorldPoint(monsterId: string): { x: number; y: number } | null {
+    return this.scene?.monsterWorldPoint(monsterId) ?? null;
+  }
+
   playerScreenPoint(playerId: string): ScreenPoint | null {
     return this.scene?.playerScreenPoint(playerId) ?? null;
   }
@@ -201,8 +225,16 @@ export class WorldBridge {
     return this.scene?.playerAppearance(playerId) ?? null;
   }
 
+  monsterAppearance(monsterId: string): MonsterAppearance | null {
+    return this.scene?.monsterAppearance(monsterId) ?? null;
+  }
+
   activeTelegraphs(): TelegraphView[] {
     return this.scene?.activeTelegraphs() ?? [];
+  }
+
+  activeImpacts(): ImpactView[] {
+    return this.scene?.activeImpacts() ?? [];
   }
 
   lootScreenPoint(dropId: string): ScreenPoint | null {

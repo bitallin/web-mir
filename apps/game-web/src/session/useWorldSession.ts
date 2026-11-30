@@ -2322,6 +2322,7 @@ class WorldSession {
       autoPotionEnabled: () => this.autoPotionEnabled,
       castSkill: (skillId, targetId) => this.castSkill(skillId, targetId),
       monsterScreenPoint: (monsterId) => this.bridge.monsterScreenPoint(monsterId),
+      monsterWorldPoint: (monsterId) => this.bridge.monsterWorldPoint(monsterId),
       playerScreenPoint: (playerId) => this.bridge.playerScreenPoint(playerId),
       selfAppearance: () =>
         this.bridge.playerAppearance(this.options.character.id) ?? {
@@ -2336,7 +2337,9 @@ class WorldSession {
       selfUnitPosition: () => this.bridge.selfUnitPosition(),
       selfServerPosition: () => this.bridge.selfServerPosition(),
       playerAppearance: (playerId) => this.bridge.playerAppearance(playerId),
+      monsterAppearance: (monsterId) => this.bridge.monsterAppearance(monsterId),
       activeTelegraphs: () => this.bridge.activeTelegraphs(),
+      activeImpacts: () => this.bridge.activeImpacts(),
       npcScreenPoint: (npcId) => this.bridge.npcScreenPoint(npcId),
       questMarkers: () => this.bridge.questMarkers(),
       questMarkerScreenPoint: (questId) => this.bridge.questMarkerScreenPoint(questId),

@@ -203,6 +203,6 @@
     "partyMin": 2,
     "partyMax": 3
   },
-  "assetManifestVersion": "alpha0.3.0",
-  "checksum": "884b4e86d6a371b847c52f538d9d14378d5fa4ab96dc45079f5b016d63fd8b30"
+  "assetManifestVersion": "alpha0.4.0",
+  "checksum": "9410aa40c0dab2f3fceafdd1e0bf45af1233ad1680889212e362f5f81f87b2c1"
 }

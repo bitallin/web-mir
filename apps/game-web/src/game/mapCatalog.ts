@@ -25,6 +25,17 @@ const CLASS_IMAGE_URLS: Readonly<Record<string, string>> = {
   mage: new URL('../../../../content/assets/generated/class_mage.png', import.meta.url).href,
   taoist: new URL('../../../../content/assets/generated/class_taoist.png', import.meta.url).href,
 };
+/** The combat-slice warrior master replaces the warrior placeholder sheet. */
+const HERO_WARRIOR_IMAGE_URL = new URL(
+  '../../../../content/assets/generated/hero_warrior.png',
+  import.meta.url,
+).href;
+const MONSTER_IMAGE_URLS: Readonly<Record<string, string>> = {
+  forest_wolf: new URL(
+    '../../../../content/assets/generated/monster_forest_wolf.png',
+    import.meta.url,
+  ).href,
+};
 export const ITEM_ICON_ATLAS_URL = new URL(
   '../../../../content/assets/generated/item_icons.png',
   import.meta.url,
@@ -46,6 +57,8 @@ export type MapBundle = {
   /** Shared fallback sheet, also used when a class sheet is missing. */
   fallbackCharacter: CharacterAsset;
   characters: ReadonlyMap<string, CharacterAsset>;
+  /** Templates with an approved animated sheet; others keep the graphics body. */
+  monsters: ReadonlyMap<string, CharacterAsset>;
 };
 
 function requireTileset(): AssetTileset {
@@ -73,6 +86,26 @@ function classCharacters(): ReadonlyMap<string, CharacterAsset> {
     }
     characters.set(id, { key: `character-${id}`, character, imageUrl: url });
   }
+  const hero = assetManifest.characters.hero_warrior;
+  if (hero !== undefined) {
+    characters.set('warrior', {
+      key: 'character-warrior',
+      character: hero,
+      imageUrl: HERO_WARRIOR_IMAGE_URL,
+    });
+  }
+  return characters;
+}
+
+function monsterCharacters(): ReadonlyMap<string, CharacterAsset> {
+  const characters = new Map<string, CharacterAsset>();
+  for (const [templateId, url] of Object.entries(MONSTER_IMAGE_URLS)) {
+    const character = assetManifest.characters[`monster_${templateId}`];
+    if (character === undefined) {
+      continue;
+    }
+    characters.set(templateId, { key: `monster-${templateId}`, character, imageUrl: url });
+  }
   return characters;
 }
 
@@ -91,6 +124,7 @@ export function mapBundleFor(mapId: string): MapBundle {
     terrainImageUrl: TERRAIN_IMAGE_URL,
     fallbackCharacter: requireFallbackCharacter(),
     characters: classCharacters(),
+    monsters: monsterCharacters(),
   };
 }
 

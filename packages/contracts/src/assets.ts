@@ -100,7 +100,12 @@ export const assetCharacterSchema = z
     frameHeight: z.number().int().min(8).max(256),
     directions: z.array(characterDirectionSchema).length(CHARACTER_DIRECTIONS.length),
     frames: z.number().int().min(1).max(16),
-    kind: z.literal('procedural-placeholder'),
+    /**
+     * `procedural-placeholder` is grey-box art for tests; `hand-authored` is a
+     * reviewed master that still ships through the deterministic build. Neither
+     * claims to be final production art.
+     */
+    kind: z.enum(['procedural-placeholder', 'hand-authored']),
     /** Optional clip table; sheets without one fall back to a 2-frame walk. */
     animations: characterAnimationsSchema.optional(),
   })
