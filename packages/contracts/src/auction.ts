@@ -10,14 +10,66 @@ import { itemViewSchema } from './economy';
 
 /** Defensive upper bound; every listing is also checked against the wallet. */
 export const AUCTION_MAX_PRICE = 1_000_000;
-/** Active listings returned by one browse. */
+/** Upper bound the snapshot schema accepts for one browse page. */
 export const AUCTION_BROWSE_LIMIT = 50;
+/** Listings per browse page; the panel pages through the realm market. */
+export const AUCTION_PAGE_SIZE = 20;
+/** Deepest page a browse may ask for. */
+export const AUCTION_MAX_PAGE = 100;
+/** Item-name search length, after trimming. */
+export const AUCTION_SEARCH_MAX_LENGTH = 32;
 /** Own listings returned by one snapshot, newest first. */
 export const AUCTION_HISTORY_LIMIT = 30;
 /** Hard wire bound; content may choose a smaller per-character limit. */
 export const AUCTION_MAX_LISTINGS = 20;
 /** Client-side hint for the town NPC; the server uses the content rule. */
 export const AUCTION_DEFAULT_RANGE_TILES = 3;
+
+/** Item kinds double as browse categories, so content drives the filter. */
+export const AUCTION_BROWSE_CATEGORIES = [
+  'all',
+  'weapon',
+  'armor',
+  'consumable',
+  'material',
+] as const;
+export const auctionBrowseCategorySchema = z.enum(AUCTION_BROWSE_CATEGORIES);
+export type AuctionBrowseCategory = z.infer<typeof auctionBrowseCategorySchema>;
+
+export const AUCTION_BROWSE_SORTS = ['newest', 'price_asc', 'price_desc'] as const;
+export const auctionBrowseSortSchema = z.enum(AUCTION_BROWSE_SORTS);
+export type AuctionBrowseSort = z.infer<typeof auctionBrowseSortSchema>;
+
+/**
+ * What the buyer asked the market to show. Every field is optional so an old
+ * client (or a plugin that only opens the panel) keeps the newest-first page.
+ */
+export const auctionBrowseFilterSchema = z
+  .object({
+    search: z.string().trim().min(1).max(AUCTION_SEARCH_MAX_LENGTH).optional(),
+    category: auctionBrowseCategorySchema.optional(),
+    sort: auctionBrowseSortSchema.optional(),
+    page: z.number().int().min(1).max(AUCTION_MAX_PAGE).optional(),
+  })
+  .strict();
+export type AuctionBrowseFilter = z.infer<typeof auctionBrowseFilterSchema>;
+
+/**
+ * How the server actually answered a browse. The panel renders its controls
+ * from this echo, so paging stays correct after a server-side clamp.
+ */
+export const auctionBrowseEchoSchema = z
+  .object({
+    search: z.string().max(AUCTION_SEARCH_MAX_LENGTH).optional(),
+    category: auctionBrowseCategorySchema,
+    sort: auctionBrowseSortSchema,
+    page: z.number().int().min(1).max(AUCTION_MAX_PAGE),
+    pageSize: z.number().int().min(1).max(AUCTION_BROWSE_LIMIT),
+    total: z.number().int().nonnegative(),
+    hasMore: z.boolean(),
+  })
+  .strict();
+export type AuctionBrowseEcho = z.infer<typeof auctionBrowseEchoSchema>;
 
 export const AUCTION_STATUSES = ['active', 'sold', 'cancelled', 'expired'] as const;
 export const auctionStatusSchema = z.enum(AUCTION_STATUSES);
@@ -80,6 +132,8 @@ export const auctionSnapshotSchema = z
   .object({
     enabled: z.boolean(),
     rule: auctionRuleViewSchema.optional(),
+    /** Echo of the browse the server answered; absent on pre-S14A replies. */
+    browse: auctionBrowseEchoSchema.optional(),
     listings: z.array(auctionListingViewSchema).max(AUCTION_BROWSE_LIMIT),
     mine: z.array(auctionListingViewSchema).max(AUCTION_HISTORY_LIMIT),
     serverTime: z.number().nonnegative(),
@@ -98,6 +152,7 @@ const auctionCommandBase = {
 export const auctionBrowseCommandSchema = z
   .object({
     ...auctionCommandBase,
+    ...auctionBrowseFilterSchema.shape,
   })
   .strict();
 

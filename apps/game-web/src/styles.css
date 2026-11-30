@@ -2944,6 +2944,92 @@ body {
   font-size: 11px;
 }
 
+/* Browse filters (S14-A): search, category chips, sort and paging share the
+   dock; they never cover the world centre. */
+.auction-search {
+  display: flex;
+  gap: 6px;
+  padding: 8px 14px 0;
+  flex: 0 0 auto;
+}
+
+.auction-search input {
+  flex: 1 1 auto;
+  min-width: 0;
+  padding: 3px 6px;
+  border: 1px solid var(--gold-dim);
+  background: #11161b;
+  color: var(--text);
+  font-size: 12px;
+}
+
+.auction-search button,
+.auction-filters button,
+.auction-pager button {
+  padding: 3px 8px;
+  border: 1px solid var(--gold-dim);
+  background: transparent;
+  color: var(--text);
+  font-size: 11px;
+  cursor: pointer;
+}
+
+.auction-search button:hover,
+.auction-filters button:hover:not(:disabled),
+.auction-pager button:hover:not(:disabled) {
+  background: rgba(201, 162, 39, 0.12);
+}
+
+.auction-filters button[aria-pressed='true'] {
+  background: rgba(201, 162, 39, 0.22);
+  color: var(--gold-bright, #f0d47a);
+}
+
+.auction-filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  padding: 6px 14px 0;
+  flex: 0 0 auto;
+}
+
+.auction-sort-row {
+  justify-content: space-between;
+  color: var(--muted);
+  font-size: 11px;
+}
+
+.auction-sort-row label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.auction-sort-row select {
+  padding: 2px 4px;
+  border: 1px solid var(--gold-dim);
+  background: #11161b;
+  color: var(--text);
+  font-size: 11px;
+}
+
+.auction-pager {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 14px;
+  color: var(--muted);
+  font-size: 11px;
+  flex: 0 0 auto;
+}
+
+.auction-pager button:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
 /* Alpha 0.2 → 0.3 quest slice. The tracker stays inside the status plate so it
    never covers the player or the centre of the world; the full panel shares
    the right dock with the merchant and the bag. */

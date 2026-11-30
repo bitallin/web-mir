@@ -2402,6 +2402,9 @@ export function GameScreen({ character, onExit }: GameScreenProps) {
           onClose={() => {
             setAuctionOpen(false);
           }}
+          onBrowse={(filter) => {
+            browseAuction(nearbyAuctioneer.id, filter);
+          }}
           onSell={(itemId, price) => {
             sellAuctionItem(nearbyAuctioneer.id, itemId, price);
           }}

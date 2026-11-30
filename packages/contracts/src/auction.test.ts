@@ -75,6 +75,58 @@ describe('auction contract', () => {
     );
   });
 
+  it('accepts browse filters and rejects out-of-range paging or unknown categories', () => {
+    expect(
+      auctionBrowseCommandSchema.safeParse({
+        ...commandBase,
+        search: '金创药',
+        category: 'consumable',
+        sort: 'price_asc',
+        page: 2,
+      }).success,
+    ).toBe(true);
+    expect(
+      auctionBrowseCommandSchema.safeParse({ ...commandBase, category: 'potion' }).success,
+    ).toBe(false);
+    expect(auctionBrowseCommandSchema.safeParse({ ...commandBase, sort: 'cheapest' }).success).toBe(
+      false,
+    );
+    expect(auctionBrowseCommandSchema.safeParse({ ...commandBase, page: 0 }).success).toBe(false);
+    expect(auctionBrowseCommandSchema.safeParse({ ...commandBase, page: 101 }).success).toBe(false);
+    expect(auctionBrowseCommandSchema.safeParse({ ...commandBase, search: '   ' }).success).toBe(
+      false,
+    );
+  });
+
+  it('accepts a browse echo and rejects extra echo fields', () => {
+    const echo = {
+      search: '金创药',
+      category: 'consumable',
+      sort: 'price_asc',
+      page: 2,
+      pageSize: 20,
+      total: 41,
+      hasMore: true,
+    };
+    const snapshot = auctionSnapshotSchema.safeParse({
+      enabled: true,
+      browse: echo,
+      listings: [],
+      mine: [],
+      serverTime: 1,
+    });
+    expect(snapshot.success).toBe(true);
+    expect(
+      auctionSnapshotSchema.safeParse({
+        enabled: true,
+        browse: { ...echo, extra: true },
+        listings: [],
+        mine: [],
+        serverTime: 1,
+      }).success,
+    ).toBe(false);
+  });
+
   it('parses a private snapshot with active and sold rows', () => {
     const listing = {
       listingId: UUID_C,

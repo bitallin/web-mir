@@ -2,6 +2,7 @@ import type { Client } from '@colyseus/core';
 import type { StateView } from '@colyseus/schema';
 import type {
   AssetCommandKind,
+  AuctionBrowseFilter,
   CombatEvent,
   CommandAck,
   InventorySnapshot,
@@ -94,6 +95,11 @@ export type SessionRecord = {
   recentRanking: Map<string, true>;
   /** Auction browse request ids already answered by this session (ADR-061). */
   recentAuction: Map<string, true>;
+  /**
+   * Last browse filter the player submitted (S14-A). Refreshes after a sale,
+   * purchase or claim reuse it so the panel does not jump back to page one.
+   */
+  auctionQuery: AuctionBrowseFilter;
   /** Mailbox command ids already applied by this session (ADR-062). */
   recentMail: Map<string, true>;
   hp: number;

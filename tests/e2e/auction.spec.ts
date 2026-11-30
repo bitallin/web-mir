@@ -131,7 +131,51 @@ test('a seller lists a stack and another player buys it at the town auction', as
   await expect(listing).toHaveCount(1, { timeout: 15_000 });
   await expect(listing).toHaveAttribute('data-template-id', 'small_hp_potion');
   await expect(listing).toHaveAttribute('data-price', '20');
+  await expect(buyer.page.getByTestId('auction-total')).toContainText('件在售');
+  await expect(buyer.page.getByTestId('auction-page')).toContainText('第 1 / 1 页');
   await buyer.page.screenshot({ path: join(ARTIFACT_DIR, 'e2e-auction-browse.png') });
+
+  // The realm market is shared by every E2E spec, so filtered assertions check
+  // the filter effect (all rows match, unique searches empty out) rather than
+  // an exact global row count.
+  const browseTotal = async (page: Page): Promise<number> =>
+    Number((await page.getByTestId('auction-panel').getAttribute('data-browse-total')) ?? '0');
+
+  await buyer.page.getByTestId('auction-search-input').fill('金创药');
+  await buyer.page.getByTestId('auction-search-submit').click();
+  await expect.poll(() => browseTotal(buyer.page), { timeout: 15_000 }).toBeGreaterThanOrEqual(1);
+  await expect(listing.first()).toHaveAttribute('data-template-id', 'small_hp_potion');
+  await expect(buyer.page.getByTestId('auction-listings')).not.toContainText('没有匹配的物品');
+
+  await buyer.page.getByTestId('auction-search-input').fill('不存在的物品');
+  await buyer.page.getByTestId('auction-search-submit').click();
+  await expect.poll(() => browseTotal(buyer.page), { timeout: 15_000 }).toBe(0);
+  await expect(buyer.page.getByTestId('auction-listings')).toContainText('没有匹配的物品');
+
+  await buyer.page.getByTestId('auction-search-clear').click();
+  await expect.poll(() => browseTotal(buyer.page), { timeout: 15_000 }).toBeGreaterThanOrEqual(1);
+
+  await buyer.page.locator('[data-testid="auction-category"][data-category="material"]').click();
+  await expect(buyer.page.getByTestId('auction-panel')).toHaveAttribute(
+    'data-browse-category',
+    'material',
+    { timeout: 15_000 },
+  );
+  await expect.poll(() => browseTotal(buyer.page), { timeout: 15_000 }).toBe(0);
+  await expect(buyer.page.getByTestId('auction-listings')).toContainText('没有匹配的物品');
+
+  await buyer.page.locator('[data-testid="auction-category"][data-category="all"]').click();
+  await expect.poll(() => browseTotal(buyer.page), { timeout: 15_000 }).toBeGreaterThanOrEqual(1);
+
+  await buyer.page.getByTestId('auction-sort').selectOption('price_asc');
+  await expect(buyer.page.getByTestId('auction-panel')).toHaveAttribute(
+    'data-browse-sort',
+    'price_asc',
+    { timeout: 15_000 },
+  );
+  await expect(listing.first()).toBeVisible();
+  await buyer.page.screenshot({ path: join(ARTIFACT_DIR, 'e2e-auction-filtered.png') });
+
   await listing.getByTestId('auction-buy').click();
 
   // Buyer pays 20, seller receives 19 after the 5% tax; the listing turns sold.

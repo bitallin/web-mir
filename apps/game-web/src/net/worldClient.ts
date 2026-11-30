@@ -43,6 +43,7 @@ import {
   tradeStateSchema,
   worldRoomNameFor,
   type AssetResult,
+  type AuctionBrowseFilter,
   type AuctionSnapshot,
   type CharacterProgress,
   type ChatChannel,
@@ -532,8 +533,8 @@ export class WorldClient {
     return true;
   }
 
-  sendAuctionBrowse(npcId: string): boolean {
-    return this.sendAuctionCommand(CLIENT_MESSAGES.auctionBrowse, { npcId });
+  sendAuctionBrowse(npcId: string, filter: AuctionBrowseFilter = {}): boolean {
+    return this.sendAuctionCommand(CLIENT_MESSAGES.auctionBrowse, { npcId, ...filter });
   }
 
   sendAuctionSell(npcId: string, itemId: string, price: number): boolean {

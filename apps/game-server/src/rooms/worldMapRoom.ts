@@ -1135,6 +1135,7 @@ export class WorldMapRoom extends Room<{ state: WorldStateInstance }> {
       recentDungeon: new Map(),
       recentRanking: new Map(),
       recentAuction: new Map(),
+      auctionQuery: {},
       recentMail: new Map(),
       hp: combatPlayer.hp,
       mp: combatPlayer.mp,
@@ -4986,6 +4987,14 @@ export class WorldMapRoom extends Room<{ state: WorldStateInstance }> {
     if (opened === null) {
       return;
     }
+    // The filter is connection state: a buy/cancel refresh reuses it, while a
+    // new open with no fields resets the panel to the newest page.
+    opened.session.auctionQuery = {
+      ...(command.search === undefined ? {} : { search: command.search }),
+      ...(command.category === undefined ? {} : { category: command.category }),
+      ...(command.sort === undefined ? {} : { sort: command.sort }),
+      ...(command.page === undefined ? {} : { page: command.page }),
+    };
     void this.sendAuctionSnapshot(opened.session, opened);
   }
 
@@ -5171,7 +5180,7 @@ export class WorldMapRoom extends Room<{ state: WorldStateInstance }> {
     }
     try {
       const parsed = auctionSnapshotSchema.safeParse(
-        await this.auctions.browse(session.realmId, session.playerId),
+        await this.auctions.browse(session.realmId, session.playerId, session.auctionQuery),
       );
       if (this.registry.get(session.client.sessionId) !== session) {
         return;

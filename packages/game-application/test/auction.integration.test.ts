@@ -115,6 +115,35 @@ function command(): string {
   return randomUUID();
 }
 
+/**
+ * Seeds active rows directly: browse is a read path, and the shared test
+ * database already holds other files' listings, so assertions are written as
+ * invariants over the filtered set rather than "only my rows exist".
+ */
+async function insertActiveListings(
+  db: Database,
+  seller: Character,
+  count: number,
+  options: { templateId: string; priceStart: number; now: Date },
+): Promise<number[]> {
+  const prices = Array.from({ length: count }, (_, index) => options.priceStart + index);
+  await db.insert(auctionListings).values(
+    prices.map((price, index) => ({
+      realmId: seller.realmId,
+      sellerCharacterId: seller.id,
+      itemTemplateId: options.templateId,
+      itemQuantity: 1,
+      price,
+      status: 'active' as const,
+      // Future expiry so the fixed test clock keeps them active, but past
+      // creation times so a real listing created later still sorts newest.
+      expiresAt: new Date(options.now.getTime() + 3_600_000),
+      createdAt: new Date(Date.now() - (60 + count - index) * 1_000),
+    })),
+  );
+  return prices;
+}
+
 describe.runIf(databaseUrl !== undefined)('auction house with PostgreSQL', () => {
   let handle: DatabaseHandle;
   let db: Database;
@@ -490,5 +519,74 @@ describe.runIf(databaseUrl !== undefined)('auction house with PostgreSQL', () =>
         listingId: listed.listingId,
       }),
     ).rejects.toMatchObject({ code: 'AUCTION_LISTING_UNAVAILABLE' });
+  });
+
+  it('searches item names, filters by kind and pages the filtered market', async () => {
+    const seller = await createCharacter(db, 'warrior');
+    await insertActiveListings(db, seller, 25, {
+      templateId: 'small_hp_potion',
+      priceStart: 10,
+      now: clock,
+    });
+
+    const first = await auctions.browse(seller.realmId, seller.id, {
+      search: '金创药',
+      sort: 'price_asc',
+      page: 1,
+    });
+    expect(first.browse).toMatchObject({
+      search: '金创药',
+      category: 'all',
+      sort: 'price_asc',
+      page: 1,
+      pageSize: 20,
+    });
+    expect(first.browse?.total).toBeGreaterThanOrEqual(25);
+    expect(first.listings).toHaveLength(20);
+    expect(first.listings.every((entry) => entry.item.name.includes('金创药'))).toBe(true);
+    expect(first.listings.some((entry) => entry.sellerId === seller.id)).toBe(true);
+    const prices = first.listings.map((entry) => entry.price);
+    expect([...prices].sort((left, right) => left - right)).toEqual(prices);
+
+    const second = await auctions.browse(seller.realmId, seller.id, {
+      search: '金创药',
+      sort: 'price_asc',
+      page: 2,
+    });
+    expect(second.browse?.total).toBe(first.browse?.total);
+    expect(second.listings.length).toBeGreaterThanOrEqual(5);
+    expect(second.listings[0]?.price).toBeGreaterThanOrEqual(prices[prices.length - 1] ?? 0);
+    expect(second.browse?.hasMore).toBe((first.browse?.total ?? 0) > 40);
+
+    const deep = await auctions.browse(seller.realmId, seller.id, { page: 100 });
+    expect(deep.listings).toEqual([]);
+    expect(deep.browse).toMatchObject({ page: 100, hasMore: false });
+
+    const miss = await auctions.browse(seller.realmId, seller.id, {
+      search: 'zzz-no-such-item',
+    });
+    expect(miss.browse).toMatchObject({ total: 0, hasMore: false });
+    expect(miss.listings).toEqual([]);
+  });
+
+  it('filters by item category and keeps the filter in the snapshot echo', async () => {
+    const seller = await createCharacter(db, 'warrior');
+    await insertActiveListings(db, seller, 1, {
+      templateId: 'warrior_sword',
+      priceStart: 30,
+      now: clock,
+    });
+
+    const weapons = await auctions.browse(seller.realmId, seller.id, { category: 'weapon' });
+    expect(weapons.browse).toMatchObject({ category: 'weapon', sort: 'newest', page: 1 });
+    expect(weapons.browse?.total).toBeGreaterThanOrEqual(1);
+    expect(weapons.listings.every((entry) => entry.item.kind === 'weapon')).toBe(true);
+    expect(weapons.listings.some((entry) => entry.sellerId === seller.id)).toBe(true);
+
+    const consumables = await auctions.browse(seller.realmId, seller.id, {
+      category: 'consumable',
+    });
+    expect(consumables.listings.every((entry) => entry.item.kind === 'consumable')).toBe(true);
+    expect(consumables.listings.some((entry) => entry.sellerId === seller.id)).toBe(false);
   });
 });

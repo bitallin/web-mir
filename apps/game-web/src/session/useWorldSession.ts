@@ -8,6 +8,7 @@ import {
 } from '@web-legend/contracts';
 import { findDungeonByEntryNpc } from '@web-legend/contracts/maps';
 import type {
+  AuctionBrowseFilter,
   AuctionSnapshot,
   CharacterView,
   CharacterProgress,
@@ -1936,8 +1937,8 @@ class WorldSession {
     return sent;
   }
 
-  browseAuction(npcId: string): boolean {
-    const sent = this.client?.sendAuctionBrowse(npcId) ?? false;
+  browseAuction(npcId: string, filter: AuctionBrowseFilter = {}): boolean {
+    const sent = this.client?.sendAuctionBrowse(npcId, filter) ?? false;
     this.trackAuctionCommand(sent);
     return sent;
   }
@@ -2414,7 +2415,7 @@ export type WorldSessionControls = {
   consumeItem: (itemId: string) => boolean;
   shopBuy: (merchantId: string, templateId: string, quantity: number) => boolean;
   shopSell: (merchantId: string, itemId: string, quantity: number) => boolean;
-  browseAuction: (npcId: string) => boolean;
+  browseAuction: (npcId: string, filter?: AuctionBrowseFilter) => boolean;
   sellAuctionItem: (npcId: string, itemId: string, price: number) => boolean;
   buyAuctionListing: (npcId: string, listingId: string) => boolean;
   cancelAuctionListing: (npcId: string, listingId: string) => boolean;
@@ -2561,7 +2562,8 @@ export function useWorldSession(
     [],
   );
   const browseAuction = useCallback(
-    (npcId: string) => sessionRef.current?.browseAuction(npcId) ?? false,
+    (npcId: string, filter: AuctionBrowseFilter = {}) =>
+      sessionRef.current?.browseAuction(npcId, filter) ?? false,
     [],
   );
   const sellAuctionItem = useCallback(

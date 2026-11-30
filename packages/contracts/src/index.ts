@@ -478,13 +478,22 @@ export type {
 } from './guild';
 
 export {
+  AUCTION_BROWSE_CATEGORIES,
   AUCTION_BROWSE_LIMIT,
+  AUCTION_BROWSE_SORTS,
   AUCTION_DEFAULT_RANGE_TILES,
   AUCTION_HISTORY_LIMIT,
   AUCTION_MAX_LISTINGS,
+  AUCTION_MAX_PAGE,
   AUCTION_MAX_PRICE,
+  AUCTION_PAGE_SIZE,
+  AUCTION_SEARCH_MAX_LENGTH,
   AUCTION_STATUSES,
+  auctionBrowseCategorySchema,
   auctionBrowseCommandSchema,
+  auctionBrowseEchoSchema,
+  auctionBrowseFilterSchema,
+  auctionBrowseSortSchema,
   auctionBuyCommandSchema,
   auctionCancelCommandSchema,
   auctionClaimCommandSchema,
@@ -498,7 +507,11 @@ export {
   npcIdSchema,
 } from './auction';
 export type {
+  AuctionBrowseCategory,
   AuctionBrowseCommand,
+  AuctionBrowseEcho,
+  AuctionBrowseFilter,
+  AuctionBrowseSort,
   AuctionBuyCommand,
   AuctionCancelCommand,
   AuctionClaimCommand,

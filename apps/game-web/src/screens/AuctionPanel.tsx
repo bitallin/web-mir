@@ -1,16 +1,35 @@
 import {
+  AUCTION_BROWSE_CATEGORIES,
+  AUCTION_BROWSE_SORTS,
   auctionListingFee,
   auctionTax,
+  type AuctionBrowseCategory,
+  type AuctionBrowseFilter,
+  type AuctionBrowseSort,
   type AuctionListingView,
   type AuctionSnapshot,
   type ItemView,
 } from '@web-legend/contracts';
-import { useState, type JSX } from 'react';
+import { useEffect, useState, type JSX } from 'react';
 
 import { itemStatLine, qualityOf, QUALITY_LABELS } from '../lib/inventoryView';
 import { ItemIcon } from './ItemIcon';
 
 type AuctionTab = 'browse' | 'sell' | 'mine';
+
+const CATEGORY_LABELS: Record<AuctionBrowseCategory, string> = {
+  all: '全部',
+  weapon: '武器',
+  armor: '防具',
+  consumable: '消耗品',
+  material: '材料',
+};
+
+const SORT_LABELS: Record<AuctionBrowseSort, string> = {
+  newest: '最新上架',
+  price_asc: '价格从低到高',
+  price_desc: '价格从高到低',
+};
 
 export type AuctionPanelProps = {
   npcName: string;
@@ -19,6 +38,7 @@ export type AuctionPanelProps = {
   gold: number;
   items: readonly ItemView[];
   onClose: () => void;
+  onBrowse: (filter: AuctionBrowseFilter) => void;
   onSell: (itemId: string, price: number) => void;
   onBuy: (listingId: string) => void;
   onCancel: (listingId: string) => void;
@@ -60,6 +80,7 @@ export function AuctionPanel({
   gold,
   items,
   onClose,
+  onBrowse,
   onSell,
   onBuy,
   onCancel,
@@ -67,15 +88,42 @@ export function AuctionPanel({
 }: AuctionPanelProps): JSX.Element {
   const [tab, setTab] = useState<AuctionTab>('browse');
   const [prices, setPrices] = useState<Record<string, string>>({});
+  const [searchDraft, setSearchDraft] = useState('');
   const rule = snapshot?.rule;
   const now = snapshot?.serverTime ?? Date.now();
   const sellable = items.filter((item) => item.tradeable !== false);
+  const browse = snapshot?.browse;
+  const category = browse?.category ?? 'all';
+  const sort = browse?.sort ?? 'newest';
+  const page = browse?.page ?? 1;
+  const pageSize = browse?.pageSize ?? 20;
+  const total = browse?.total ?? snapshot?.listings.length ?? 0;
+  const pages = Math.max(1, Math.ceil(total / pageSize));
+
+  // A fresh server echo is the source of truth for the applied search; type
+  // ahead in the input until the player submits it.
+  useEffect(() => {
+    setSearchDraft(browse?.search ?? '');
+  }, [browse?.search]);
+
+  const applyBrowse = (next: AuctionBrowseFilter): void => {
+    onBrowse({
+      ...(next.search === undefined || next.search.length === 0 ? {} : { search: next.search }),
+      category: next.category ?? category,
+      sort: next.sort ?? sort,
+      page: next.page ?? 1,
+    });
+  };
 
   return (
     <aside
       className="hud shop-panel auction-panel"
       data-testid="auction-panel"
       data-enabled={snapshot?.enabled === true ? 'true' : 'false'}
+      data-browse-category={category}
+      data-browse-sort={sort}
+      data-browse-page={page}
+      data-browse-total={total}
       aria-label="拍卖行"
     >
       <div className="panel-heading">
@@ -135,63 +183,168 @@ export function AuctionPanel({
           </div>
 
           {tab === 'browse' ? (
-            <ul className="shop-list" data-testid="auction-listings">
-              {snapshot.listings.map((listing) => {
-                const own = listing.sellerId === selfId;
-                return (
-                  <li
-                    key={listing.listingId}
-                    className="shop-offer"
-                    data-testid="auction-listing"
-                    data-listing-id={listing.listingId}
-                    data-template-id={listing.item.templateId}
-                    data-price={listing.price}
-                    data-own={own ? 'true' : 'false'}
+            <>
+              <form
+                className="auction-search"
+                data-testid="auction-search-form"
+                onSubmit={(event) => {
+                  event.preventDefault();
+                  applyBrowse({ search: searchDraft.trim(), category, sort, page: 1 });
+                }}
+              >
+                <input
+                  data-testid="auction-search-input"
+                  aria-label="搜索拍卖物品"
+                  placeholder="搜索物品名称"
+                  maxLength={32}
+                  value={searchDraft}
+                  onChange={(event) => {
+                    setSearchDraft(event.target.value);
+                  }}
+                />
+                <button type="submit" data-testid="auction-search-submit">
+                  搜索
+                </button>
+                {browse?.search === undefined ? null : (
+                  <button
+                    type="button"
+                    data-testid="auction-search-clear"
+                    onClick={() => {
+                      setSearchDraft('');
+                      applyBrowse({ search: undefined, category, sort, page: 1 });
+                    }}
                   >
-                    <div className="shop-offer-main">
-                      <ItemIcon
-                        templateId={listing.item.templateId}
-                        kind={listing.item.kind}
-                        quality={qualityOf(listing.item)}
-                      />
-                      <div className="shop-offer-copy">
-                        <strong>
-                          {listing.item.name}
-                          {qualityOf(listing.item) === 'rare' ? (
-                            <em className="item-quality-tag">{QUALITY_LABELS.rare}</em>
-                          ) : null}
-                          {listing.item.enhancementLevel !== undefined ? (
-                            <em className="item-enhance-tag">
-                              +{String(listing.item.enhancementLevel)}
-                            </em>
-                          ) : null}
-                        </strong>
-                        <span className="shop-offer-meta">
-                          ×{String(listing.item.quantity)} · {itemStatLine(listing.item)}
-                        </span>
-                        <span className="shop-offer-level">
-                          卖家 {listing.sellerName} · {remainingLabel(listing.expiresAt, now)}
-                        </span>
-                      </div>
-                    </div>
-                    <span className="shop-price">{listing.price} 金币</span>
-                    <button
-                      type="button"
-                      data-testid="auction-buy"
-                      disabled={own || gold < listing.price}
-                      onClick={() => {
-                        onBuy(listing.listingId);
-                      }}
+                    清除
+                  </button>
+                )}
+              </form>
+              <div className="auction-filters" data-testid="auction-categories">
+                {AUCTION_BROWSE_CATEGORIES.map((entry) => (
+                  <button
+                    key={entry}
+                    type="button"
+                    data-testid="auction-category"
+                    data-category={entry}
+                    aria-pressed={category === entry}
+                    onClick={() => {
+                      applyBrowse({ search: browse?.search, category: entry, sort, page: 1 });
+                    }}
+                  >
+                    {CATEGORY_LABELS[entry]}
+                  </button>
+                ))}
+              </div>
+              <div className="auction-filters auction-sort-row">
+                <label>
+                  排序{' '}
+                  <select
+                    data-testid="auction-sort"
+                    value={sort}
+                    onChange={(event) => {
+                      applyBrowse({
+                        search: browse?.search,
+                        category,
+                        sort: event.target.value as AuctionBrowseSort,
+                        page: 1,
+                      });
+                    }}
+                  >
+                    {AUCTION_BROWSE_SORTS.map((entry) => (
+                      <option key={entry} value={entry}>
+                        {SORT_LABELS[entry]}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <span data-testid="auction-total">共 {total} 件在售</span>
+              </div>
+              <ul className="shop-list" data-testid="auction-listings">
+                {snapshot.listings.map((listing) => {
+                  const own = listing.sellerId === selfId;
+                  return (
+                    <li
+                      key={listing.listingId}
+                      className="shop-offer"
+                      data-testid="auction-listing"
+                      data-listing-id={listing.listingId}
+                      data-template-id={listing.item.templateId}
+                      data-price={listing.price}
+                      data-own={own ? 'true' : 'false'}
                     >
-                      {own ? '自己的' : '买入'}
-                    </button>
+                      <div className="shop-offer-main">
+                        <ItemIcon
+                          templateId={listing.item.templateId}
+                          kind={listing.item.kind}
+                          quality={qualityOf(listing.item)}
+                        />
+                        <div className="shop-offer-copy">
+                          <strong>
+                            {listing.item.name}
+                            {qualityOf(listing.item) === 'rare' ? (
+                              <em className="item-quality-tag">{QUALITY_LABELS.rare}</em>
+                            ) : null}
+                            {listing.item.enhancementLevel !== undefined ? (
+                              <em className="item-enhance-tag">
+                                +{String(listing.item.enhancementLevel)}
+                              </em>
+                            ) : null}
+                          </strong>
+                          <span className="shop-offer-meta">
+                            ×{String(listing.item.quantity)} · {itemStatLine(listing.item)}
+                          </span>
+                          <span className="shop-offer-level">
+                            卖家 {listing.sellerName} · {remainingLabel(listing.expiresAt, now)}
+                          </span>
+                        </div>
+                      </div>
+                      <span className="shop-price">{listing.price} 金币</span>
+                      <button
+                        type="button"
+                        data-testid="auction-buy"
+                        disabled={own || gold < listing.price}
+                        onClick={() => {
+                          onBuy(listing.listingId);
+                        }}
+                      >
+                        {own ? '自己的' : '买入'}
+                      </button>
+                    </li>
+                  );
+                })}
+                {snapshot.listings.length === 0 ? (
+                  <li className="empty">
+                    {browse?.search === undefined && category === 'all'
+                      ? '拍卖行暂时没有在售物品'
+                      : '没有匹配的物品'}
                   </li>
-                );
-              })}
-              {snapshot.listings.length === 0 ? (
-                <li className="empty">拍卖行暂时没有在售物品</li>
-              ) : null}
-            </ul>
+                ) : null}
+              </ul>
+              <div className="auction-pager">
+                <button
+                  type="button"
+                  data-testid="auction-prev"
+                  disabled={page <= 1}
+                  onClick={() => {
+                    applyBrowse({ search: browse?.search, category, sort, page: page - 1 });
+                  }}
+                >
+                  上一页
+                </button>
+                <span data-testid="auction-page">
+                  第 {page} / {pages} 页
+                </span>
+                <button
+                  type="button"
+                  data-testid="auction-next"
+                  disabled={page >= pages}
+                  onClick={() => {
+                    applyBrowse({ search: browse?.search, category, sort, page: page + 1 });
+                  }}
+                >
+                  下一页
+                </button>
+              </div>
+            </>
           ) : null}
 
           {tab === 'sell' ? (
