@@ -46,6 +46,11 @@ scripts/blender-mcp/start-blender.sh > /tmp/blender-mcp.log 2>&1 &
 scripts/blender-mcp/stop-blender.sh
 ```
 
+建议在终端面板里直接运行这个脚本（或用 `setsid nohup ... &` 脱离当前 shell），
+不要挂在会被会话清理的后台任务下。本机可能同时有别的会话跑
+`blender -b -P scripts/art/...` 离线渲染；停止脚本只匹配带
+`--gpu-backend vulkan` 的 MCP 实例，不会误杀这些离线渲染。
+
 MCP 通过仓库根目录的 `.mcp.json` 以 **project scope** 接入，命令指向
 `scripts/blender-mcp/mcp-server.sh`。包装脚本在本机优先用 Blender 自带的
 Python 与国内 pypi 镜像（本机无 Python ≥3.10、GitHub Python 构建下载不通），
