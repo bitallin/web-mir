@@ -3,8 +3,10 @@
 > 调研日期：2026-11-30（同日按复核意见修订）
 > 范围：8 个开源 GameDev / Agent Skills 项目 + Phaser 官方 Skills 的源码级
 > 评估，以及 Web Legend 项目级 Skills 体系与战斗样板计划。
-> 状态：**研究与设计完成；第一批 4 个 Skills 已创建，八方向已按 ADR-065 落地。**
-> 实现记录见 `docs/phase-reports/alpha-03/ALPHA_03_EIGHT_DIRECTION_REPORT.md`。
+> 状态：**研究与设计完成；第一批 4 个 Skills 已创建，八方向已按 ADR-065 落地；
+> 战斗样板第一版（战士母版 + 森林狼 + 打击反馈）已进入真实浏览器验收。**
+> 实现记录见 `docs/phase-reports/alpha-03/ALPHA_03_EIGHT_DIRECTION_REPORT.md`
+> 与 `docs/phase-reports/alpha-03/COMBAT_VERTICAL_SLICE_REPORT.md`。
 
 ## 文档索引
 
@@ -45,7 +47,8 @@
    UI 案例。视觉 QA 必须覆盖 Phaser 画布/世界场景。
 7. **基础 Skills 验证后立即做战斗样板**（文档 06）：一个正式角色、一种完整
    动作怪物、特效/命中反馈/地图/HUD；同时对比四/八方向，再决定是否改契约。
-   AI 素材生成与正式资源构建分离，母版人工确认，构建确定性。
+   AI 素材生成与正式资源构建分离，母版人工确认，构建确定性。第一版已落地：
+   `hero_warrior` + `monster_forest_wolf` 均为手工母版、确定性构建，八方向保留。
 
 ## 与现有项目的关系
 

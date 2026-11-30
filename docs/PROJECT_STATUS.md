@@ -18,21 +18,24 @@
   喝药、S9-A 副本断线回填、S10-A PvP 击杀战绩与竞技榜、S10-B 荣誉商店与
   防刷、S11-A 队伍任务助攻、S12-A 主城拍卖行、S12-B 世界频道、S13-A 主城
   邮箱、S13-B 玩家邮件、S14-A 拍卖行浏览、S15-A 拍卖行竞价、八方向角色表现、
-  移动手感修复与 Alpha 0.2 的 S1–S4-G 均已交付。
-- **最近里程碑**：八方向角色表现——ADR-065 把角色图集从 4 行扩到 8 行
-  （`n,e,s,w,ne,se,sw,nw`），客户端按 manifest 方向名解析行，斜向移动不再
-  `% 4` 回退；manifest 升到 `alpha0.3.0`，四张地图重编译。**863 个单元/集成
-  测试**、角色/移动/自动攻击 E2E **10/10**、lint/typecheck/build 与真实浏览器
-  斜向断言通过。第一批 4 个项目级 Skills 已创建，`docs/ART_DIRECTION.md` v0.1
-  已建立。证据：`docs/phase-reports/alpha-03/ALPHA_03_EIGHT_DIRECTION_REPORT.md`、
-  `docs/phase-reports/alpha-03/eight-direction/`、`docs/ADR/ADR-065-eight-direction-character-animation.md`。
-- **正在工作**：八方向代码已落地，开发栈需重启到本切片后才能在 8584 看到新
-  图集；战斗样板尚未开始。下一步按 `docs/skills-research/06_COMBAT_VERTICAL_SLICE.md`
-  做正式角色/怪物母版、五动作、特效、命中反馈、地图局部与 HUD；先用
-  `wl-art-direction` 批准母版，再走 `wl-game-asset-pipeline` 的生成/构建两阶段。
-  拍卖行竞价试玩仍待人工反馈。
-- **最近提交**：八方向 `ed7151d`、首批 Skills `baf661a`；功能基线仍含 S15-A
-  `af76f2b`。技能调研 `945e2bf`、复核 `d7ce7f3`。
+  战斗样板 v1、移动手感修复与 Alpha 0.2 的 S1–S4-G 均已交付。
+- **最近里程碑**：战斗样板 v1——英雄战士（`hero_warrior`，32×48、16 列 ×
+  8 方向）与森林狼（`monster_forest_wolf`，40×40、12 列 × 8 方向）手工母版，
+  确定性构建；攻击挥砍弧、命中爆点、受击白闪、伤害数字弹出、相机轻震与死亡
+  爆点接入；manifest 升到 `alpha0.4.0`，四张地图重编译。**864 个单元/集成
+  测试**、战斗样板 E2E **2/2**、角色 E2E **6/6**、全量 E2E **71/71**、
+  lint/typecheck/build 通过；
+  修复怪物名字牌声明位置错误（名字牌重叠）。四/八方向结论：保留八方向。
+  证据：`docs/phase-reports/alpha-03/COMBAT_VERTICAL_SLICE_REPORT.md`、
+  `docs/phase-reports/alpha-03/combat-sample/`、
+  `docs/phase-reports/alpha-03/combat-sample/PROVENANCE.md`。
+- **正在工作**：战斗样板 v1 已交付，人类美术评审未完成；战士/森林狼之外的
+  职业与怪物仍是占位或几何剪影；全量 E2E 71/71 已通过（9.0 分钟）。下一步：组织
+  母版评审（1280×720 / 1600×1000），通过后按同一管线扩展其余职业/怪物，并把
+  流程定稿为 `wl-sprite-animation`、`wl-game-feel-vfx`。拍卖行竞价试玩仍待
+  人工反馈。
+- **最近提交**：战斗样板 `09463e9`；八方向 `ed7151d`、首批 Skills
+  `baf661a`；功能基线仍含 S15-A `af76f2b`。技能调研 `945e2bf`、复核 `d7ce7f3`。
 - **未完成/阻塞**：5 人试玩与 30 天留存（Alpha 0.3 门禁，需真人数据）；远端
   CI 首次 verify/e2e（本环境无 gh）；竞价无保留价、加价幅度固定 1 金币、无
   防狙击延时、卖家可在有出价时下架（TD-ECO-19）；结算清扫是进程内定时器，
@@ -50,7 +53,8 @@
   黑名单；行会经济/职位/公告/搜索；首杀榜/赛季/榜单历史（TD-ECO-09 剩余）；
   荣誉价格/数值与同目标递减窗口的试玩校准、账号级防刷与异常击杀告警
   （TD-ECO-14/15 剩余）；铁匠 NPC 与强化动画/失败保护（TD-CLI-26）；正式
-  美术与八方向角色帧（TD-CLI-13）。
+  美术与八方向角色帧（TD-CLI-13）；战斗样板的人类美术评审、1600×1000 证据、
+  3 分钟连续观察与全量 E2E 结果确认。
 - **已知问题**：详见 §7（副本实例与座位仅在进程内、重启丢失，空实例等待
   座位期间继续跑 tick、座位 TTL 未校准（TD-SRV-20/22）；副本次数与任务
   历史行无清理（TD-DATA-12/13）；`rules.dungeon` 未按副本区分（TD-ECO-08）；

@@ -6,8 +6,9 @@
 > 方 Skill；不新增运行时依赖；不默认联网。
 > 预计：4 个 Skills 约 5 人日（含验证与文档）；战斗样板另计 10–15 人日，见
 > [06_COMBAT_VERTICAL_SLICE.md](06_COMBAT_VERTICAL_SLICE.md)。
-> 进度：4 个 Skills 已创建；八方向已按 ADR-065 落地（863 测试、10/10 相关
-> E2E）；战斗样板尚未开始。
+> 进度：4 个 Skills 已创建；八方向已按 ADR-065 落地；战斗样板第一版已落地
+> （英雄/森林狼母版、五动作、打击反馈、真实浏览器断言），证据见
+> `docs/phase-reports/alpha-03/combat-sample/` 与切片报告。
 
 ## 1. 为什么是这 4 个
 

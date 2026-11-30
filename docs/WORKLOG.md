@@ -6785,3 +6785,79 @@ Skills”，本轮只做研究与设计，不修改核心代码、协议、内�
 
 - `ed7151d` `feat(alpha-03): render eight-direction character sheets`
 - `baf661a` `docs(skills): land the first four project skills`
+
+---
+
+## 2026-11-30 战斗样板 v1：英雄 / 森林狼 / 打击反馈
+
+### 目标
+
+按 `docs/skills-research/06_COMBAT_VERTICAL_SLICE.md` 进入战斗样板阶段：手工
+母版 → 确定性构建 → manifest → Phaser 表现 → 真实浏览器验收，覆盖核心循环
+的移动/发现/攻击/命中/死亡/掉落/拾取，并给出四/八方向结论。
+
+### 实际改动
+
+- 新增 `content/assets/pixelArt.ts`：描边、左上受光、底部压暗、地影、顶部
+  错位与帧拷贝工具。
+- 新增 `content/assets/generateHeroWarrior.ts`：32×48、16 列 × 8 方向战士母版
+  （idle 2 / walk 4 / attack 4 / cast 3 / hurt 1 / death 2）。
+- 新增 `content/assets/generateMonsters.ts`：40×40、12 列 × 8 方向森林狼母版
+  （idle 2 / walk 4 / attack 3 / hurt 1 / death 2）。
+- `pnpm assets:generate` 纳入两个生成器；manifest `alpha0.3.0 → alpha0.4.0`，
+  新增 `hero_warrior`、`monster_forest_wolf`，`kind` 扩为
+  `procedural-placeholder | hand-authored`。
+- 客户端：战士改用英雄图集；`MonsterVisual` 支持图集精灵（其余怪物保留几何
+  剪影）；`WorldScene` 增加挥砍弧、命中爆点、伤害数字弹出、相机轻震、死亡
+  爆点；玩家/怪物受击白闪（Phaser 4 `setTintMode(FILL)`）。
+- debug/QA：`monsterAppearance`、`monsterWorldPoint`、`activeImpacts`。
+- 修复 `MonsterVisual.labelRect()` 的偏移方向错误（怪物名字牌与玩家牌重叠，
+  去重算法此前看不到碰撞）。
+- 新增 `tests/e2e/combatSample.spec.ts`（2 条）。
+
+### 命令与结果
+
+| 命令                                           | 结果                                             |
+| ---------------------------------------------- | ------------------------------------------------ |
+| `pnpm assets:generate`                         | 英雄 512×384、狼 480×320、三职业、占位与 53 图标 |
+| `pnpm maps:compile`                            | 4 张地图，`assetManifestVersion=alpha0.4.0`      |
+| `pnpm typecheck`                               | 通过                                             |
+| `pnpm lint`                                    | 通过                                             |
+| `pnpm test`                                    | 863 passed / 109 files                           |
+| `pnpm build`                                   | 通过                                             |
+| `pnpm test:e2e tests/e2e/combatSample.spec.ts` | 2/2 passed                                       |
+| `pnpm test:e2e tests/e2e/classes.spec.ts`      | 6/6 passed                                       |
+| `pnpm test:e2e`（全量）                        | 后台执行中，结果见切片报告 §6.1                  |
+
+证据：`docs/phase-reports/alpha-03/combat-sample/`（英雄/狼图集预览、四/八
+对比、遭遇/命中/死亡/拾取截图、`PROVENANCE.md`）。
+
+### 问题与处理
+
+1. 命中爆点/挥砍弧在软件渲染下截图易错过：先延长到 900ms/260ms，再用
+   `activeImpacts()` 断言“狼处发生爆点”，截图只作辅助证据。
+2. 测试原先手动 basicAttack，狼移动后容易脱战；改为点击怪物行由服务端自动
+   贴身攻击，命中稳定。
+3. 首次截图暴露怪物名字牌与玩家名字牌重叠，定位为 `labelRect` 符号错误，
+   已修复并复测。
+4. 自动战斗下战士会同时施放技能，样板断言接受 `attack` 或 `cast` 片段。
+
+### 未验证 / 风险
+
+- 人类美术评审未完成；母版是“切片可用”，不是最终 production art。
+- 狼的死亡片段未在样板中直接击杀验证；死亡证据使用史莱姆。
+- 地图局部与 HUD 沿用现有实现，未做样板专属视觉。
+- 1600×1000 截图、3 分钟连续观察与帧率记录未归档。
+- Node 24.22.2 的 engine 警告仍在。
+
+### 下一步
+
+1. 组织母版评审并记录批准/返工点。
+2. 评审通过后扩展其余职业/怪物，不先扩地图。
+3. 定稿 `wl-sprite-animation` / `wl-game-feel-vfx`。
+4. 补 3 分钟连续观察与帧率证据。
+
+### 提交
+
+- `09463e9` `feat(alpha-03): add the hero and wolf combat slice`
+- 本条记录与证据随后续 docs 提交归档。
