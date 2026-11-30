@@ -199,9 +199,26 @@ export const assetManifestSchema = z
     version: z.string().min(1).max(64),
     tilesets: z.record(z.string(), assetTilesetSchema),
     characters: z.record(z.string(), assetCharacterSchema),
+    /**
+     * Optional class-to-sheet override. `warrior` can point at a reviewed hero
+     * master while the placeholder `warrior` entry stays for fallback, so the
+     * client never hard-codes which file a class wears.
+     */
+    classSheets: z.record(z.string().min(1).max(32), z.string().min(1).max(32)).optional(),
     itemIcons: assetItemIconsSchema,
     maps: z.record(z.string(), assetMapEntrySchema),
   })
-  .strict();
+  .strict()
+  .superRefine((manifest, ctx) => {
+    for (const [classId, characterId] of Object.entries(manifest.classSheets ?? {})) {
+      if (manifest.characters[characterId] === undefined) {
+        ctx.addIssue({
+          code: 'custom',
+          path: ['classSheets', classId],
+          message: `class sheet "${characterId}" is not a manifest character`,
+        });
+      }
+    }
+  });
 
 export type AssetManifest = z.infer<typeof assetManifestSchema>;

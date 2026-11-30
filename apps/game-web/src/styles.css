@@ -5,6 +5,7 @@
   --parchment: #e8e0cd;
   --muted: #8b8677;
   --gold: #c9a227;
+  --gold-bright: #e5c15a;
   --gold-dim: rgba(201, 162, 39, 0.35);
   --ok: #7fa66a;
   --warn: #c98f3a;
@@ -1204,11 +1205,11 @@ body {
 .auto-potion-toggle.active {
   border-color: #6a5a2f;
   background: #241f12;
-  color: #e5c15a;
+  color: var(--gold-bright);
 }
 
 .auto-potion-toggle:focus-visible {
-  outline: 1px solid #e5c15a;
+  outline: 1px solid var(--gold-bright);
   outline-offset: 1px;
 }
 
@@ -1413,7 +1414,7 @@ body {
 }
 
 .combat-log-panel li[data-tone='self'] {
-  color: #e5c15a;
+  color: var(--gold-bright);
 }
 
 .combat-log-panel li[data-tone='system'] {
@@ -2593,7 +2594,7 @@ body {
 }
 
 .legend-self::before {
-  background: #e5c15a;
+  background: var(--gold-bright);
 }
 
 .legend-player::before {
@@ -2614,7 +2615,7 @@ body {
 
 .legend-quest::before {
   border-radius: 0;
-  background: #e5c15a;
+  background: var(--gold-bright);
   transform: rotate(45deg);
 }
 

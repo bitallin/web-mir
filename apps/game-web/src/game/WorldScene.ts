@@ -24,6 +24,8 @@ import {
 import { resolveVisibleLabels, type LabelCandidate, type LabelRect } from './labelLayout';
 import { LootVisual } from './LootVisual';
 import { MonsterVisual } from './MonsterVisual';
+import { CombatEffects } from './presentation/effects';
+import { readPresentationSettings, type PresentationSettings } from './presentation/settings';
 import {
   directionFromHeldKeys,
   isEightWayStepAllowed,
@@ -424,8 +426,8 @@ export class WorldScene extends Phaser.Scene implements WorldSceneHandle {
   /** Last screen positions of removed drops, so the claim flight still has a start. */
   private readonly recentLootPositions = new Map<string, { x: number; y: number; at: number }>();
   private readonly telegraphs = new Map<string, TelegraphVisual>();
-  /** Live local hit bursts, read back by visual QA. */
-  private readonly impacts: { x: number; y: number; expiresAt: number }[] = [];
+  private effects!: CombatEffects;
+  private presentation: PresentationSettings = readPresentationSettings();
   private readonly npcLabels = new Map<string, Phaser.GameObjects.Text>();
   private questMarkersState: ReachMarkerView[] = [];
   private questMarkerObjects: Phaser.GameObjects.Container[] = [];
@@ -499,6 +501,8 @@ export class WorldScene extends Phaser.Scene implements WorldSceneHandle {
     this.path = [];
     this.heldMovementKeys.clear();
     this.keyboardMovePendingAt = 0;
+    this.presentation = readPresentationSettings();
+    this.effects = new CombatEffects(this, this.presentation);
 
     this.drawMap();
     this.drawPortals();
@@ -548,7 +552,7 @@ export class WorldScene extends Phaser.Scene implements WorldSceneHandle {
     for (const monster of this.monsterVisuals.values()) {
       monster.update(delta);
     }
-    this.updateImpacts();
+    this.effects.update(this.time.now);
     this.updateTargetRing();
 
     if (focus !== null) {
@@ -815,9 +819,13 @@ export class WorldScene extends Phaser.Scene implements WorldSceneHandle {
     switch (event.kind) {
       case 'attack': {
         this.visualFor(event.sourceId)?.playAttack(event.skillId === undefined ? 'attack' : 'cast');
-        this.showAttackSwing(event.sourceId, event.targetId, event.skillId !== undefined);
-        if (event.skillId !== undefined) {
-          this.showSkillEffect(event.sourceId, event.targetId);
+        const source = this.entityPosition(event.sourceId);
+        const target = this.entityPosition(event.targetId);
+        if (source !== null && target !== null) {
+          this.effects.slash(source, target, event.skillId === undefined ? 'physical' : 'skill');
+          if (event.skillId !== undefined) {
+            this.effects.skillLink(source, target);
+          }
         }
         break;
       }
@@ -828,45 +836,42 @@ export class WorldScene extends Phaser.Scene implements WorldSceneHandle {
         if (position !== null) {
           const hpDamage = Math.max(0, event.damage - (event.absorbed ?? 0));
           if (hpDamage > 0) {
-            this.floatText(
+            this.effects.text(
               position.x,
               position.y - 34,
               `${event.critical ? '暴击 ' : ''}-${String(hpDamage)}`,
-              event.periodic === true ? '#b48cf2' : event.critical ? '#ffb347' : '#ff7a6b',
-              event.critical ? 20 : 16,
+              event.periodic === true ? 'periodic' : event.critical ? 'critical' : 'damage',
             );
           }
           if (event.absorbed !== undefined && event.absorbed > 0) {
-            this.floatText(
+            this.effects.text(
               position.x + 16,
               position.y - 50,
               `护盾 -${String(event.absorbed)}`,
-              '#7fb7ff',
-              14,
+              'absorb',
             );
           }
+          this.effects.impact(position, event.critical === true ? 'critical' : 'physical');
         }
-        if (position !== null) {
-          this.showImpact(position, event.critical === true);
-        }
-        if (event.targetType === 'player' && event.targetId === this.selfId) {
-          this.cameras.main.shake(90, 0.0025);
-        } else if (event.sourceId === this.selfId) {
-          // A short recoil on the attacker's own landed hits adds weight
-          // without moving the camera far enough to disturb aiming.
-          this.cameras.main.shake(60, 0.0016);
+        if (this.presentation.screenShake) {
+          if (event.targetType === 'player' && event.targetId === this.selfId) {
+            this.cameras.main.shake(90, 0.0025);
+          } else if (event.sourceId === this.selfId) {
+            // A short recoil on the attacker's own landed hits adds weight
+            // without moving the camera far enough to disturb aiming.
+            this.cameras.main.shake(60, 0.0016);
+          }
         }
         break;
       }
       case 'shield': {
         const position = this.entityPosition(event.targetId);
         if (position !== null) {
-          this.floatText(
+          this.effects.text(
             position.x,
             position.y - 44,
             event.amount > 0 ? `护盾 +${String(event.amount)}` : '护盾消散',
-            '#7fb7ff',
-            15,
+            'shield',
           );
         }
         break;
@@ -874,14 +879,14 @@ export class WorldScene extends Phaser.Scene implements WorldSceneHandle {
       case 'miss': {
         const position = this.entityPosition(event.targetId);
         if (position !== null) {
-          this.floatText(position.x, position.y - 34, '闪避', '#9a958a', 15);
+          this.effects.text(position.x, position.y - 34, '闪避', 'miss');
         }
         break;
       }
       case 'heal': {
         const position = this.entityPosition(event.targetId);
         if (position !== null) {
-          this.floatText(position.x, position.y - 34, `+${String(event.amount)}`, '#8fd08a', 17);
+          this.effects.text(position.x, position.y - 34, `+${String(event.amount)}`, 'heal');
         }
         break;
       }
@@ -894,7 +899,7 @@ export class WorldScene extends Phaser.Scene implements WorldSceneHandle {
         this.visualFor(event.entityId)?.playDeath();
         this.cancelTelegraph(event.entityId);
         if (deathPosition !== null) {
-          this.showImpact({ x: deathPosition.x, y: deathPosition.y - 10 }, false);
+          this.effects.death(deathPosition);
         }
         break;
       }
@@ -905,12 +910,11 @@ export class WorldScene extends Phaser.Scene implements WorldSceneHandle {
       case 'respawn': {
         const visual = this.visuals.get(event.entityId);
         visual?.playRespawn();
-        this.floatText(
+        this.effects.text(
           this.projection.toScreen(event.x, event.y).x,
           this.projection.toScreen(event.x, event.y).y - 40,
           '复活',
-          '#e5c15a',
-          18,
+          'notice',
         );
         break;
       }
@@ -975,24 +979,7 @@ export class WorldScene extends Phaser.Scene implements WorldSceneHandle {
 
   /** Test-only readback so E2E can prove a hit burst was rendered. */
   activeImpacts(): ImpactView[] {
-    const now = this.time.now;
-    return this.impacts
-      .filter((impact) => impact.expiresAt > now)
-      .map((impact) => ({
-        x: impact.x,
-        y: impact.y,
-        remainingMs: impact.expiresAt - now,
-      }));
-  }
-
-  private updateImpacts(): void {
-    const now = this.time.now;
-    for (let index = this.impacts.length - 1; index >= 0; index -= 1) {
-      const impact = this.impacts[index];
-      if (impact === undefined || impact.expiresAt <= now) {
-        this.impacts.splice(index, 1);
-      }
-    }
+    return this.effects.activeImpacts(this.time.now);
   }
 
   /** Test-only readback so E2E can prove the warning is rendered. */
@@ -1146,7 +1133,7 @@ export class WorldScene extends Phaser.Scene implements WorldSceneHandle {
     if (parts.length === 0) {
       return;
     }
-    this.floatText(position.x, position.y - 42, parts.join(' '), '#8fd08a', 16);
+    this.effects.text(position.x, position.y - 42, parts.join(' '), 'heal');
   }
 
   private visualFor(entityId: string): PlayerVisual | MonsterVisual | undefined {
@@ -1156,138 +1143,6 @@ export class WorldScene extends Phaser.Scene implements WorldSceneHandle {
   private entityPosition(entityId: string): ScreenPoint | null {
     const visual = this.visualFor(entityId);
     return visual === undefined ? null : visual.current;
-  }
-
-  private floatText(x: number, y: number, text: string, color: string, size: number): void {
-    const jitter = Phaser.Math.Between(-7, 7);
-    const label = this.add
-      .text(x + jitter, y, text, {
-        fontFamily: DISPLAY_FONT,
-        fontSize: `${String(size)}px`,
-        color,
-        stroke: '#0b0d10',
-        strokeThickness: 4,
-      })
-      .setOrigin(0.5, 1)
-      .setDepth(1_000_000)
-      .setScale(0.7);
-    this.tweens.add({
-      targets: label,
-      scale: 1,
-      duration: 90,
-      ease: 'Back.easeOut',
-    });
-    this.tweens.add({
-      targets: label,
-      y: y - 36,
-      alpha: 0,
-      duration: 850,
-      ease: 'Quad.easeOut',
-      onComplete: () => {
-        label.destroy();
-      },
-    });
-  }
-
-  /**
-   * One crisp impact burst on top of the per-entity hit flash. Purely local:
-   * the damage number next to it still comes from the server event.
-   */
-  private showImpact(position: ScreenPoint, critical: boolean): void {
-    const color = critical ? 0xffb347 : 0xffe0a8;
-    const reach = critical ? 26 : 20;
-    const flash = this.add.graphics();
-    flash.fillStyle(0xfff6e0, 0.55);
-    flash.fillCircle(0, -16, 9);
-    const burst = this.add.graphics();
-    burst.lineStyle(3, color, 0.95);
-    for (let index = 0; index < 8; index += 1) {
-      const angle = (Math.PI * 2 * index) / 8;
-      burst.lineBetween(
-        Math.cos(angle) * 7,
-        Math.sin(angle) * 7 - 16,
-        Math.cos(angle) * reach,
-        Math.sin(angle) * reach - 16,
-      );
-    }
-    const ring = this.add.graphics();
-    ring.lineStyle(2, 0xfff6e0, 0.8);
-    ring.strokeEllipse(0, -16, 30, 14);
-    const container = this.add
-      .container(position.x, position.y, [flash, ring, burst])
-      .setDepth(position.y + 50_000);
-    this.impacts.push({ x: position.x, y: position.y, expiresAt: this.time.now + 900 });
-    this.tweens.add({
-      targets: container,
-      scaleX: critical ? 1.8 : 1.5,
-      scaleY: critical ? 1.8 : 1.5,
-      alpha: 0,
-      duration: 900,
-      ease: 'Quad.easeOut',
-      onComplete: () => {
-        container.destroy(true);
-      },
-    });
-  }
-
-  /** A crescent arc in the attack direction; the server owns whether it lands. */
-  private showAttackSwing(sourceId: string, targetId: string, skill: boolean): void {
-    const from = this.entityPosition(sourceId);
-    const to = this.entityPosition(targetId);
-    if (from === null || to === null) {
-      return;
-    }
-    if (from.x === to.x && from.y === to.y) {
-      return;
-    }
-    const angle = Math.atan2(to.y - from.y, to.x - from.x);
-    const arc = this.add.graphics().setDepth(from.y + 50_000);
-    arc.setPosition(from.x, from.y - 18);
-    arc.lineStyle(2, skill ? 0xffd27a : 0xffe6b0, 0.6);
-    arc.beginPath();
-    arc.arc(0, 0, 24, angle - 0.95, angle + 0.95, false);
-    arc.strokePath();
-    arc.lineStyle(1, 0xffffff, 0.3);
-    arc.beginPath();
-    arc.arc(0, 0, 20, angle - 0.8, angle + 0.8, false);
-    arc.strokePath();
-    this.tweens.add({
-      targets: arc,
-      alpha: 0,
-      scaleX: 1.18,
-      scaleY: 1.18,
-      duration: 260,
-      ease: 'Quad.easeOut',
-      onComplete: () => {
-        arc.destroy();
-      },
-    });
-  }
-
-  private showSkillEffect(sourceId: string, targetId: string): void {
-    const from = this.entityPosition(sourceId);
-    const to = this.entityPosition(targetId);
-    if (from === null || to === null) {
-      return;
-    }
-    const effect = this.add.graphics().setDepth(999_999);
-    if (from.x === to.x && from.y === to.y) {
-      effect.lineStyle(2, 0x8fd08a, 0.9);
-      effect.strokeEllipse(to.x, to.y - 16, 46, 46);
-    } else {
-      effect.lineStyle(2, 0xffb347, 0.9);
-      effect.lineBetween(from.x, from.y - 18, to.x, to.y - 18);
-      effect.fillStyle(0xffb347, 0.9);
-      effect.fillCircle(to.x, to.y - 18, 4);
-    }
-    this.tweens.add({
-      targets: effect,
-      alpha: 0,
-      duration: 220,
-      onComplete: () => {
-        effect.destroy();
-      },
-    });
   }
 
   selectEntity(entityId: string): void {

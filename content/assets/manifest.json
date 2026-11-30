@@ -1,5 +1,5 @@
 {
-  "version": "alpha0.4.0",
+  "version": "alpha0.5.0",
   "tilesets": {
     "terrain": {
       "id": "terrain",
@@ -357,5 +357,8 @@
       "source": "content/maps/ashen_altar.tmj",
       "compiled": "content/maps/compiled/ashen_altar.json"
     }
+  },
+  "classSheets": {
+    "warrior": "hero_warrior"
   }
 }

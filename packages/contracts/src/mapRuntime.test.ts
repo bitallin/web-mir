@@ -206,6 +206,16 @@ describe('asset manifest', () => {
     expect(wolf?.animations?.cast).toBeUndefined();
   });
 
+  it('maps a class to an override sheet and rejects dangling references', () => {
+    const manifest = assetManifestSchema.parse(rawAssetManifest);
+    expect(manifest.classSheets?.warrior).toBe('hero_warrior');
+    const broken = {
+      ...manifest,
+      classSheets: { warrior: 'hero_missing' },
+    };
+    expect(assetManifestSchema.safeParse(broken).success).toBe(false);
+  });
+
   it('rejects a clip that points past the sheet width', () => {
     const manifest = assetManifestSchema.parse(rawAssetManifest);
     const warrior = manifest.characters.warrior;
