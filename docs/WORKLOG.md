@@ -6659,3 +6659,61 @@ Skills”，本轮只做研究与设计，不修改核心代码、协议、内�
    竞价切片做体验评审/视觉 QA 试点。
 3. 批次 3 评估触发与产物，再决定第二批（sprite animation、game feel、
    Phaser runtime）。
+
+## 2026-11-30 Skills 研究复核与第一批实施调整
+
+### 目标
+
+按复核意见修正研究结论：把 Phaser 官方 Skills 纳入第一方知识源；第一批试点
+改为核心战斗循环；提前规划高品质战斗样板；四/八方向先做真实对比；完善 AI
+素材生成与正式资源构建的边界。
+
+### 实际改动（仅文档）
+
+- `01_OPEN_SOURCE_GAMEDEV_SKILLS_REVIEW.md`：重写 Phaser 章节，检查仓库
+  `skills/` 的 28 个目录，详评 animations、particles、cameras、tilemaps、
+  audio-and-sound、tweens、v4-new-features 7 个官方 Skills；确认 `master`
+  `package.json` 为 4.2.1，本地 `phaser@4.2.1` 包内 `skills/` 与抽取文件在忽略
+  CRLF 后一致；明确“第一方来源、示例仍需改写”。
+- `02_WEB_LEGEND_SKILLS_SYSTEM.md`：新增知识来源优先级、四/八方向决策门、
+  AI Asset Factory 生成/构建分离、战斗样板优先。
+- `03_THIRD_PARTY_COMPATIBILITY_AND_RISKS.md`：新增官方 Skills 的许可证结论与
+  TPS-R19/R20/R21（示例越界、版本漂移、全量收录），更新兼容性矩阵与允许/
+  禁止清单。
+- `04_PROJECT_SKILLS_CATALOG.md`：视觉 QA 明确覆盖 Phaser 画布/世界场景；
+  资源管线增加生成/构建两阶段；精灵动画增加四/八方向对比与 ADR 门；Game
+  Feel 使用官方 particles/cameras/tweens；Phaser Runtime 以本地 4.2.1 类型
+  和官方 7 Skills 为第一来源。
+- `05_FIRST_WAVE_INTEGRATION_PLAN.md`：试点从拍卖行改为核心循环（移动→发现→
+  攻击→命中→死亡→掉落→拾取）；拍卖行降为 UI 案例；时间与成功指标更新。
+- 新增 `06_COMBAT_VERTICAL_SLICE.md`：战斗样板范围、生产管线、四/八方向实验、
+  验收、10–15 人日估算与回退。
+- 更新 `docs/PROJECT_STATUS.md` 会话入口。
+
+### 证据与检查
+
+- 官方 Skills 目录：`skills/` 28 个；本次读取 7 个 `SKILL.md`（每个
+  15–21KB）。
+- 版本：`master` 与已安装包均为 `phaser@4.2.1`；7 个文件忽略 CRLF 后相同。
+- 本地类型含 `ParticleEmitter`、`AnimationState`、`TilemapGPULayer`、
+  `SpriteGPULayer`、`CaptureFrame`、`Gradient`、`Noise`、`FilterMask`、
+  `RenderNode`；`this.add.particles(x,y,texture,config)` 与 `camera.shake`
+  签名存在。
+- `pnpm exec prettier --check 'docs/skills-research/*.md'`：通过。
+- 未跑 lint/typecheck/test/build：本轮仍只改 Markdown，无代码、依赖、内容或
+  数据库变更。
+
+### 未完成 / 风险
+
+- 第一批 Skills 尚未创建；战斗样板尚未开始。
+- 官方 Skills 示例尚未逐段改写为 strict TS；实际采用时需类型核对。
+- 四/八方向尚无真实资产对比，结论未定。
+- AI 生成预算、provider 与授权未确定；默认不启用。
+- `phaser4-gamedev` 许可证仍待澄清。
+
+### 下一步
+
+1. 审阅修订后的 `docs/skills-research/`，确认第一批 4 个 Skills 与样板范围。
+2. 若批准，按 05 落地批次 0–2，并以核心战斗循环做体验评审/画布视觉 QA
+   试点。
+3. 试点通过后按 06 启动战斗样板；四/八方向按对比结果决定是否写 ADR。

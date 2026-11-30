@@ -38,8 +38,10 @@
 
 ### 1.2 局限
 
-- `phaserjs/phaser` 是引擎源码（479MB），未整仓克隆；以 GitHub 元数据、README
-  与项目本地安装的 `phaser@4.2.1` 类型定义为权威参照。
+- `phaserjs/phaser` 是引擎源码（479MB），未整仓克隆；通过 GitHub API 读取
+  `skills/` 目录与 7 个官方 `SKILL.md`，并与项目本地安装的 `phaser@4.2.1`
+  包内 `skills/`、类型定义逐项对照。官方 skills 与本地包内容在忽略 CRLF 后
+  一致，`package.json` 版本为 4.2.1。
 - 第三方 Skills 的触发质量没有逐条实测；只根据 description、结构、示例与
   自述评测判断。触发准确率必须在 Web Legend 自己的任务集上重测（见文档 02）。
 - 未运行任何第三方脚本。脚本能力与风险来自源码阅读，不是运行结果。
@@ -51,7 +53,7 @@
 
 | 项目                         | 美术/风格 | 八方向动作 | 特效/打击感 | Phaser 4 | Tiled/关卡 | RPG/成长/AI | 音效/UI | 试玩/视觉 QA | 协作工作流 | 可集成性 |
 | ---------------------------- | :-------: | :--------: | :---------: | :------: | :--------: | :---------: | :-----: | :----------: | :--------: | :------: |
-| phaser（引擎）               |     0     |     1      |      2      |  **5**   |     3      |      1      |    2    |      1       |     0      |  **5**   |
+| phaser（引擎 + 官方 Skills） |     0     |     1      |      3      |  **5**   |     3      |      1      |    3    |      1       |     0      |  **5**   |
 | phaser4-gamedev              |     2     |     2      |      4      |  **5**   |     3      |      1      |    3    |    **5**     |     4      |    2     |
 | awesome-gamedev-agent-skills |   **4**   |     2      |      4      |    3     |   **4**    |      3      |  **4**  |      2       |     3      |  **4**   |
 | claude-game-skills           |     3     |     2      |    **5**    |    2     |     3      |      2      |  **5**  |      3       |     2      |  **4**   |
@@ -64,7 +66,7 @@
 
 | 项目                         | 结论                 | 采用的部分                                              | 不采用的部分                              |
 | ---------------------------- | -------------------- | ------------------------------------------------------- | ----------------------------------------- |
-| phaser                       | A（作为基线）        | 官方类型、Phaser 4 渲染/滤镜/Tilemap 语义               | 不作为 Skill 安装                         |
+| phaser                       | A（第一方来源）      | 4.2.1 类型 + 28 个官方 Skills 中选取的 7 个             | 全量安装；不核对类型直接复制示例          |
 | phaser4-gamedev              | B（选段重写）        | Filter/Beam、动画、Tilemap、playtest 思路               | 插件安装、脚手架、hooks、commands         |
 | awesome-gamedev-agent-skills | B（选段适配）        | 引擎探测、边界声明、game feel、level design、asset 生产 | 全量 79 skills、router 常驻               |
 | claude-game-skills           | B（适配）            | 质量条、离线资源处理、UI/音效检查                       | 图片模型提示词、Pixabay 自动下载默认化    |
@@ -75,24 +77,55 @@
 
 ## 3. 逐项目评估
 
-### 3.1 phaserjs/phaser
+### 3.1 phaserjs/phaser（引擎 + 官方 Skills）
 
-**它是什么**：Phaser 4 引擎源码与官方文档仓库，不是 Agent Skills 集合。
+**它是什么**：Phaser 4 引擎源码，同时包含 **第一方 Agent Skills**：仓库
+`skills/` 下有 28 个目录，每个有 `SKILL.md`。这不是第三方提示词集合，而是
+随引擎维护、与引擎版本同步的技术知识源。
 
-**实际内容**：MIT；40,815 stars；持续维护；包含 Canvas/WebGL 渲染、Beam
-渲染器、Filters、Tilemap、Arcade/Matter 物理等。Web Legend 本地安装
-`phaser@4.2.1`，与 `apps/game-web/package.json` 精确锁定。
+**实际内容**：
 
-**对 Web Legend 的价值**：
+- MIT；40,815 stars；持续维护；`master` 的 `package.json` 版本为 **4.2.1**，
+  与 `apps/game-web/package.json` 锁定的 `phaser@4.2.1` 一致。
+- 官方 Skills 覆盖 scenes、sprites、animations、particles、cameras、tilemaps、
+  audio-and-sound、tweens、filters-and-postfx、physics、text、input、
+  loading-assets、scale、v3-to-v4-migration、v4-new-features 等。
+- 项目本地安装的 `phaser@4.2.1` 包内**已经带有 `skills/`**；本次抽取的 7 个
+  `SKILL.md` 与本地包内容在忽略 CRLF 后完全一致，说明它们不是“master 超前
+  API”，而是当前锁定版本的一部分。
+- 本地类型定义确认以下符号存在：`ParticleEmitter`、`AnimationState`、
+  `TilemapGPULayer`、`SpriteGPULayer`、`CaptureFrame`、`Gradient`、`Noise`、
+  `FilterMask`、`RenderNode`；`this.add.particles(x, y, texture, config)` 与
+  `camera.shake(duration, intensity)` 的签名可在 4.2.1 类型中查到。
 
-- 唯一权威 API 基线。任何 Phaser 4 代码问题应以 `node_modules/phaser` 的
-  类型定义与官方文档为准，而不是网络上的 Phaser 3 片段。
-- `phaser-fx`、`phaser-tilemap`、`phaser-ui` 等第三方 Skill 的知识也应回到
-  官方类型核对，尤其是 Filters 取代 FX/Mask、`Geom.Point` 移除等 v3→v4 变化。
-- 引擎本身不提供“美术方向、资源交付、体验评审”，不能把这些职责塞进引擎层。
+**七个重点官方 Skills 的评估**：
 
-**结论**：**A（作为唯一 API 基线）**。不安装为 Skill；将其类型定义作为
-`wl-phaser4-runtime` 的强制引用源。
+| Skill             | 实际内容                                                                                                            | 对 Web Legend 的用途                                   | 注意                                                                                          |
+| ----------------- | ------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------ | --------------------------------------------------------------------------------------------- |
+| `animations`      | AnimationManager（全局）/ AnimationState（每精灵）、spritesheet/atlas、play/stop/chain、`animationupdate`、Aseprite | `wl-sprite-animation` 的帧、片段、事件与一次性动作知识 | 动画默认全局；`repeat: -1` 不触发 `animationcomplete`；`frameRate` 优先于 `duration`          |
+| `particles`       | `ParticleEmitter`、emission/death zones、flow vs burst、gravity wells、follow、callbacks                            | 命中火花、技能轨迹、死亡消散的粒子实现                 | v3.60 起无 EmitterManager，`this.add.particles()` 直接返回 emitter；必须设预算                |
+| `cameras`         | CameraManager、main camera、viewport/scroll、bounds、follow、fade/flash/shake/pan/zoom/filters                      | `wl-game-feel-vfx` 的相机反馈、Boss 预警镜头、UI 分层  | 震动/闪光不能遮挡预警与玩家；相机滤镜有额外开销                                               |
+| `tilemaps`        | Tiled JSON、TilemapLayer/TilemapGPULayer、collision、tile properties、culling                                       | 仅作 Tiled/GPU 图层/裁剪的概念参考                     | **项目使用自研 `map-runtime` + `projection.ts` 渲染，不得用 Phaser Tilemap 替换现有地图架构** |
+| `audio-and-sound` | SoundManager、WebAudio/HTML5、spatial、markers、audio sprite、autoplay 解锁                                         | 未来接入正式音频资产时的加载/播放/空间化               | 项目当前用 `sfx.ts` 的合成音；不得两套音频系统并存                                            |
+| `tweens`          | TweenManager、chain、stagger、yoyo、`addCounter`、callbacks、easing                                                 | UI 动效、伤害数字、受击位移、镜头/特效时序             | tween 自动销毁；`persist` 才保留；`loop: -1` 不触发 `onComplete`                              |
+| `v4-new-features` | Filters、RenderNodes、CaptureFrame、Gradient、Noise、SpriteGPULayer、TilemapGPULayer、Lighting                      | VFX/渲染升级与性能路线的第一方参考                     | 只使用本地 4.2.1 类型确认存在的 API；不能把示例当项目代码                                     |
+
+**API 交叉验证结论**：
+
+1. 官方 Skills 是**第一方、版本匹配**的知识源，优先级高于第三方 Phaser 技能。
+2. 但它们的示例是**通用 JavaScript 场景**，假设 Phaser 管理场景、资源和输入；
+   本项目是 strict TypeScript、Colyseus 客户端、DOM HUD、自研地图渲染与服务端
+   权威。示例必须改写，不能直接粘贴。
+3. `master` 会继续前进；本次固定提交 `02d8931b626d` 与已安装 `4.2.1` 包。
+   任何 API 使用都要同时核对本地 `phaser.d.ts` 并跑 `pnpm typecheck`。
+4. 官方 `tilemaps` 与 `audio-and-sound` 不能成为“替换现有地图/音频架构”的
+   依据；它们只在项目选择 Phaser 原生能力时使用。
+
+**结论**：**A（第一方技术来源）**。选取上述 7 个官方 Skills，作为
+`wl-phaser4-runtime`、`wl-sprite-animation`、`wl-game-feel-vfx` 的参考；建议在
+对应 Skill 的 `references/phaser-official/` 中**受控收录**这 7 个文件（MIT，
+标注来源提交、版本、修改），而不是从 `node_modules` 运行时读取或全量安装 28
+个。第三方 `phaser4-gamedev` 降为“补充阅读”，不再作为 Phaser 知识主来源。
 
 ### 3.2 Yakoub-ai/phaser4-gamedev
 
@@ -129,10 +162,11 @@ subagents、11 commands、2 hooks，目标版本正好是 Phaser 4.2.1。
 4. 5 个 agents 与现有角色表重复，且其 playtester 会自行启动浏览器，可能绕过
    项目既有 E2E 端口/数据库隔离规则。
 
-**结论**：**B（选段重写）**。吸收 `phaser-fx`、`phaser-animation`、
-`phaser-tilemap`、`phaser-playtest` 的知识，用项目自己的语言重写为
-`wl-phaser4-runtime` 与 `wl-visual-game-qa`；**不安装插件、不运行 scaffold、
-不启用 hooks**。许可证澄清前只做“阅读参考”，不做文本复制。
+**结论**：**B（选段重写）**。其 Phaser 渲染知识可作补充，但**官方 Skills 已
+覆盖动画、粒子、相机、Tilemap、音频、Tween 与 v4 新特性，且版本匹配，应优先
+使用官方来源**。`phaser-playtest` 的思路可参考 `wl-visual-game-qa`；**不安装
+插件、不运行 scaffold、不启用 hooks**。许可证澄清前只做“阅读参考”，不做文本
+复制。
 
 ### 3.3 gamedev-skills/awesome-gamedev-agent-skills
 
@@ -389,14 +423,17 @@ hooks、不引入 `project.yaml`。
 
 ## 5. 最终判断
 
-1. **没有一个项目可以直接作为 Web Legend 的 Skills 体系底座。** 最接近的是
-   `awesome-gamedev-agent-skills` 的纪律与 `claude-game-skills` 的质量条，但它
-   们都不理解本项目的服务端权威、内容发布和资产管线。
+1. **没有一个第三方项目可以直接作为 Web Legend 的 Skills 体系底座。** 最接近
+   的是 `awesome-gamedev-agent-skills` 的纪律与 `claude-game-skills` 的质量条，
+   但它们都不理解本项目的服务端权威、内容发布和资产管线。Phaser 官方 Skills
+   是第一方来源，但只覆盖引擎层，不覆盖产品/内容/体验。
 2. **应重写而不是拼装。** 目标不是“安装 79 个技能”，而是 9 个能被真实项目
    任务验证、能被 CI/文档约束、能长期维护的项目技能。
-3. **第三方只保留三类用法**：
-   - 阅读与对照（Phaser 官方、phaser4-gamedev 的渲染知识）；
-   - 方法论重写（GameDevelopmentAudit、pixel-art-skills、awesome list）；
-   - 受控离线工具（切图、响度、循环点、资产报告），且必须显式批准。
+3. **知识来源分三层**：
+   - 第一方：Phaser 4.2.1 类型与官方 28 个 Skills（选 7 个受控收录/改写）；
+   - 方法论重写：GameDevelopmentAudit、pixel-art-skills、awesome list；
+   - 受控离线工具（切图、响度、循环点、资产报告），且必须显式批准；
+     `phaser4-gamedev` 仅作补充阅读。
 4. **第一阶段不引入任何第三方运行时代码。** 所有 Skills 用项目自己的语言和
-   命令编写，避免许可证、供应链与架构漂移。
+   命令编写；官方 Phaser Skills 以 MIT 受控收录并标注来源，不构成运行时依赖，
+   避免许可证、供应链与架构漂移。

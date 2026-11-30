@@ -17,27 +17,30 @@
 
 ## 2. 许可证矩阵
 
-| 项目                         | 仓库 License              | 证据                                  | 允许的动作                              | 禁止的动作                           |
-| ---------------------------- | ------------------------- | ------------------------------------- | --------------------------------------- | ------------------------------------ |
-| phaserjs/phaser              | MIT                       | 根 LICENSE                            | 阅读、引用 API 类型、按官方文档实现     | 无（引擎本身）                       |
-| phaser4-gamedev              | **未识别**                | 无 LICENSE 文件；plugin.json 自称 MIT | 仅阅读与思想参考；不复制文本/代码       | 复制 SKILL 文本、安装插件、分发      |
-| awesome-gamedev-agent-skills | Apache-2.0 + NOTICE       | LICENSE、NOTICE                       | 保留 NOTICE 与修改说明的前提下重写/引用 | 去除 NOTICE、暗示官方背书            |
-| claude-game-skills           | MIT                       | LICENSE                               | 重写、保留版权声明                      | 把 Pixabay 下载素材当成可商用        |
-| agent-sprite-forge           | MIT + THIRD_PARTY_NOTICES | LICENSE、NOTICE、VENDORED.json        | 借鉴流程；保留 pixelfx CREDITS          | 去除第三方 CREDITS、默认调用付费 API |
-| pixel-art-skills             | MIT                       | LICENSE                               | 重写方法论                              | 直接照抄参数（视角不匹配）           |
-| GameDevelopmentAudit         | MIT                       | LICENSE                               | 重写审计镜头                            | 直接安装后忽略项目约束               |
-| Claude-Code-Game-Studios     | MIT                       | LICENSE                               | 借鉴模板结构                            | 复制 hooks/agents/规则体系           |
+| 项目                         | 仓库 License              | 证据                                  | 允许的动作                                    | 禁止的动作                           |
+| ---------------------------- | ------------------------- | ------------------------------------- | --------------------------------------------- | ------------------------------------ |
+| phaserjs/phaser              | MIT                       | 根 LICENSE；包内 `skills/`            | 引用类型；受控收录官方 Skills 并标注来源/版本 | 无（第一方来源）                     |
+| phaser4-gamedev              | **未识别**                | 无 LICENSE 文件；plugin.json 自称 MIT | 仅阅读与思想参考；不复制文本/代码             | 复制 SKILL 文本、安装插件、分发      |
+| awesome-gamedev-agent-skills | Apache-2.0 + NOTICE       | LICENSE、NOTICE                       | 保留 NOTICE 与修改说明的前提下重写/引用       | 去除 NOTICE、暗示官方背书            |
+| claude-game-skills           | MIT                       | LICENSE                               | 重写、保留版权声明                            | 把 Pixabay 下载素材当成可商用        |
+| agent-sprite-forge           | MIT + THIRD_PARTY_NOTICES | LICENSE、NOTICE、VENDORED.json        | 借鉴流程；保留 pixelfx CREDITS                | 去除第三方 CREDITS、默认调用付费 API |
+| pixel-art-skills             | MIT                       | LICENSE                               | 重写方法论                                    | 直接照抄参数（视角不匹配）           |
+| GameDevelopmentAudit         | MIT                       | LICENSE                               | 重写审计镜头                                  | 直接安装后忽略项目约束               |
+| Claude-Code-Game-Studios     | MIT                       | LICENSE                               | 借鉴模板结构                                  | 复制 hooks/agents/规则体系           |
 
 ### 2.1 许可证结论
 
-1. **`phaser4-gamedev` 在许可证澄清前按“不可复制”处理。** 即使作者口头/清单
+1. **Phaser 官方 Skills 是第一方、MIT、随 4.2.1 包分发。** 可以受控收录到
+   项目 Skill 的 `references/phaser-official/`，但必须保留 MIT 声明、标注来源
+   提交 `02d8931b626d`、版本 `4.2.1` 与任何修改；不得把示例直接当项目代码。
+2. **`phaser4-gamedev` 在许可证澄清前按“不可复制”处理。** 即使作者口头/清单
    声称 MIT，缺少 LICENSE 文件意味着无法确认授权文本与版权归属。可以阅读其
    思路，用项目自己的语言重写，但不能把 `SKILL.md` 段落粘进仓库。
-2. **Apache-2.0 的 `awesome-gamedev-agent-skills` 可以重写引用**，但若保留
+3. **Apache-2.0 的 `awesome-gamedev-agent-skills` 可以重写引用**，但若保留
    实质性文本/代码，必须保留 `NOTICE`、版权声明与修改说明。建议在
    `THIRD_PARTY_NOTICES.md` 中逐项记录来源提交与修改范围。
-3. **MIT 项目也要保留版权与许可声明**；不要因为“只有几行”就省略。
-4. **生成式素材的许可证独立于代码许可证。** 图像/视频模型的输出受 provider
+4. **MIT 项目也要保留版权与许可声明**；不要因为“只有几行”就省略。
+5. **生成式素材的许可证独立于代码许可证。** 图像/视频模型的输出受 provider
    条款约束；`agent-sprite-forge` 的 MIT 不覆盖生成结果的使用权。
 
 ## 3. 脚本、网络与依赖清单
@@ -210,17 +213,44 @@
 - **处置**：视觉 QA 技能必须使用现有 Playwright 配置与隔离数据库；禁止技能
   自带浏览器启动器或直连开发库。
 
+### TPS-R19 官方 Phaser Skills 示例绕过项目边界（P1）
+
+- **证据**：7 个官方 Skills 都是通用 JavaScript 场景示例，假设 Phaser 管理
+  场景、资源与输入；`tilemaps` 假设使用 Phaser Tilemap 渲染，`audio-and-sound`
+  假设使用 SoundManager，`animations` 假设全局动画表。
+- **影响**：可能诱导用 Phaser Tilemap 替换自研 `map-runtime`、用 SoundManager
+  替换现有 `sfx.ts`、把战斗/掉落逻辑写进场景，破坏服务端权威与既有架构。
+- **处置**：只在参考层收录；每个使用点必须写明“不替换现有地图/音频/领域
+  逻辑”；改写为 strict TypeScript；涉及新架构先 ADR。
+
+### TPS-R20 官方 Skills 与锁定版本漂移（P2）
+
+- **证据**：本次 `master` 与已安装包均为 4.2.1，7 个文件忽略 CRLF 后一致；
+  但 `master` 会继续前进，未来升级 Phaser 时示例可能超前。
+- **影响**：示例使用 4.2.1 不存在的 API；`pnpm typecheck` 失败或运行期异常。
+- **处置**：收录时写死来源提交 `02d8931b626d` 与版本 `4.2.1`；每次升级
+  Phaser 重新对照本地 `phaser.d.ts`；不自动跟随上游。
+
+### TPS-R21 全量收录 28 个官方 Skills（P2）
+
+- **证据**：官方 `skills/` 有 28 个目录，覆盖物理、文本、输入、缩放、迁移等；
+  本项目只需要其中 7 个方向。
+- **影响**：上下文膨胀、与第三方 Phaser 技能重复、维护面扩大。
+- **处置**：只收录 animations、particles、cameras、tilemaps、audio-and-sound、
+  tweens、v4-new-features；其余按需单点查阅，不批量复制。
+
 ## 5. 兼容性结论
 
-| 维度                   | 结论                                                                        |
-| ---------------------- | --------------------------------------------------------------------------- |
-| 服务端权威             | 所有第三方均未针对本项目的服务端权威设计；必须重写表现层边界                |
-| 内容发布/资产 manifest | 无第三方理解本项目的 Release/checksum/manifest；只能借流程                  |
-| Phaser 4               | phaser4-gamedev 与 awesome list 均对齐 4.2.x，可参考；以本地 4.2.1 类型为准 |
-| Tiled                  | pixel-art/sprite-forge/awesome 有地图方法，但需替换为 `map-runtime` 编译链  |
-| 工程结构               | 仅 Studio 与 phaser4-gamedev 会主动重建结构，必须拒绝                       |
-| 许可                   | 仅 phaser4-gamedev 存在证据缺口；其余可重写并归属                           |
-| 依赖/网络              | sprite-forge 与 claude-game-skills 涉及付费 API/联网，默认关闭              |
+| 维度                   | 结论                                                                              |
+| ---------------------- | --------------------------------------------------------------------------------- |
+| 服务端权威             | 第三方与官方引擎 Skills 均未针对本项目的服务端权威设计；表现层边界必须重写        |
+| 内容发布/资产 manifest | 无第三方理解本项目的 Release/checksum/manifest；只能借流程                        |
+| Phaser 4               | 官方 4.2.1 Skills 与本地类型匹配，是第一方来源；只覆盖引擎层，必须改写            |
+| Tiled                  | 官方 Tilemaps 是 Phaser 内置渲染；项目是自研 `map-runtime` + projection，不能替换 |
+| 工程结构               | 仅 Studio 与 phaser4-gamedev 会主动重建结构，必须拒绝                             |
+| 许可                   | Phaser 官方 MIT 可受控收录；phaser4-gamedev 存在证据缺口；其余可重写并归属        |
+| 版本                   | 官方 Skills 固定到 4.2.1/提交；第三方固定到本次提交，不自动跟随                   |
+| 依赖/网络              | sprite-forge 与 claude-game-skills 涉及付费 API/联网，默认关闭                    |
 
 ## 6. 允许/禁止清单（执行版）
 
@@ -230,7 +260,9 @@
 - 用项目语言重写方法论，并在 `THIRD_PARTY_NOTICES` 记录来源；
 - 使用项目现有命令、Playwright、生成器、内容发布流程；
 - 在独立目录、固定版本、用户批准下运行离线处理脚本；
-- 引用 Phaser 官方类型与文档。
+- 引用 Phaser 官方类型与文档；
+- 受控收录 Phaser 官方 7 个 `SKILL.md`（MIT，标注来源提交、版本与修改）；
+- 用官方 Skills 作第一方参考，但必须先对照本地 4.2.1 类型。
 
 **禁止**
 
@@ -239,5 +271,8 @@
 - 默认联网、调用图像/视频/文本模型、下载素材；
 - 运行 `install/setup/curl | bash` 类脚本；
 - 引入会覆盖 `CLAUDE.md`/`AGENTS.md`/`.claude/rules`/hooks 的模板；
+- 把官方 Skills 示例直接粘贴为项目代码；
+- 用 Phaser Tilemap/SoundManager 替换现有 `map-runtime`/`sfx.ts` 架构；
+- 全量收录 28 个官方 Skills；
 - 让第三方技能修改协议、schema、migration、Room 或内容发布逻辑；
 - 把生成的素材未经 manifest/QA/审批直接放进 `content/`。
