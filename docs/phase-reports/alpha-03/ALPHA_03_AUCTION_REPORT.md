@@ -150,6 +150,8 @@ Release 保持 checksum，拍卖师不开放。内容校验对“有拍卖师但
 
 - 过期列表未取回时物品长期停在 `auction` 容器；无邮件或强制归还（TD-ECO-17）。
 - 浏览最多 50 条、无搜索/分类/分页；无竞拍/一口价之外的交易方式（TD-CLI-29）。
+  S14-A 已补齐搜索/分类/排序/分页（`ALPHA_03_AUCTION_BROWSE_REPORT.md`），
+  竞价仍开放。
 - 5% 税、2% 手续费、8 件上限、72 小时未用试玩数据校准（TD-ECO-18）。
 - `auction_listings` 的 sold/cancelled 历史只增不减（TD-DATA-15）。
 - 卖家离线时没有邮件通知；上线后通过拍卖面板与钱包看到结果（并入 TD-CLI-17）。

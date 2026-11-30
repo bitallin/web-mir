@@ -6414,3 +6414,97 @@ pnpm verify:invariants docs/phase-reports/alpha-03/player-mail/database-invarian
 - 功能提交：`6980a7c`
   `feat(alpha-03): let players mail items and gold`
 - 文档提交即本提交。
+
+## 2026-11-30 Alpha 0.3 S14-A：拍卖行浏览（搜索、分类、排序、分页）
+
+### 目标
+
+S12-A 的拍卖行一次只返回最新 50 条在售，玩家无法按名称、物品类别或价格
+找到目标；随着上架增长，“购买”页签会变成只能逐条扫视的长列表。本轮把拍卖
+浏览补成标准 MMO 市场：名称搜索、分类、价格排序与分页全部由服务端在
+PostgreSQL 层完成，客户端只提交过滤意图。
+
+### 实际改动
+
+1. **契约**：`auction.browse` 增加可选 `search`（1–32 字符）、`category`
+   （全部/武器/防具/消耗品/材料）、`sort`（最新/价格升/降）与 `page`
+   （1–100）；快照增加可选 `browse` 回显（采用的过滤、页码、每页 20、总数、
+   `hasMore`）。新增 `AUCTION_PAGE_SIZE`、`AUCTION_MAX_PAGE`、
+   `AUCTION_SEARCH_MAX_LENGTH` 与分类/排序枚举；全部为加法字段，协议版本
+   不变。
+2. **应用**：`AuctionService.browse` 先惰性标记到期列表，再在 SQL 层组合
+   区服 + `active` +（名称/分类解析出的模板 id）条件；同条件 `count` 后取
+   当前页。名称匹配使用内容定义的 NFKC + 小写包含；分类直接使用物品
+   `kind`。三种排序：最新（创建时间 + id）、价格升、价格降。
+3. **服务端**：`auction.browse` 的过滤保存在会话 `auctionQuery` 上；成交、
+   下架、领取与买家成交后的自动刷新继续使用当前过滤与页码，不跳回第一页。
+   新的打开命令不带字段时回到最新第一页。
+4. **客户端**：购买页签新增搜索框（提交/清除）、分类按钮、排序下拉、
+   “共 N 件在售”、上一页/下一页与页码；结果与控件状态完全来自服务端回显。
+   上架与「我的」页签、拍卖结算与手续费均不变。
+5. **测试**：契约 2 条、真实 PostgreSQL 应用集成 2 条（搜索/分类/排序/
+   分页/回显/深页/未命中）；扩展 `tests/e2e/auction.spec.ts` 覆盖真实浏览器
+   搜索命中与未命中、清除、分类过滤与排序。
+
+### 命令与结果
+
+```bash
+pnpm format:check
+pnpm lint
+pnpm typecheck
+pnpm test
+pnpm build
+PLAYWRIGHT_CHROMIUM_EXECUTABLE=/root/.cache/ms-playwright/chromium-1148/chrome-linux/chrome \
+  PLAYWRIGHT_WORKERS=2 pnpm test:e2e
+LOAD_PLAYERS=50 LOAD_ATTACKERS=10 LOAD_DURATION_MS=120000 \
+  LOAD_OUTPUT=docs/phase-reports/alpha-03/auction-browse/load-50p2a.json pnpm load:scenario
+pnpm verify:invariants docs/phase-reports/alpha-03/auction-browse/database-invariants.txt
+```
+
+- 单元/集成：109 个文件、**851 个测试**通过（新增 4）。
+- 浏览器 E2E：完整套件串行（1 worker）**67/67 通过（16.4 分钟）**。2 worker
+  下两次分别为 65/67 与 66/67，失败都是 `combat.spec` 怪物血量断言（一次还
+  含 `movement.spec` 预测帧数），属于既有软件渲染下的时序抖动，与本切片
+  无关；两项单独复跑 4/4 通过，`auction.spec` 单独 1/1 通过。
+- 格式/lint/类型/构建：全部通过（本容器 Node v24.22.2）。
+- 容量：50 人 × 2 分钟 50/50、接受率 98.7%、185 击杀、0 资产失败；tick
+  p50 1.76ms / p95 **4.13ms** / p99 4.42ms / max 6.87ms；资产事务 p95
+  48.73ms（`auction-browse/load-50p2a.json`）。
+- 资产不变量：**15/15 为 0**（`auction-browse/database-invariants.txt`）。
+- 开发栈：84–87 已重启到本切片代码，迁移 `0022`、内容 `2026.11.29.3`
+  不变；8584 可正常打开。
+
+### 遇到的问题及解决方法
+
+1. **共享测试库的时间种子把新列表挤出第一页**：应用集成测试直接插入 25
+   条在售行，`createdAt` 用的是固定测试时钟（`now + 24h`）。并行运行的 Room
+   集成测试用真实时钟新建列表并浏览“最新第一页”，未来行把它挤到第二页，
+   三个用例等待快照超时；单独运行则全部通过。改为“创建时间取过去、
+   `expiresAt` 取未来”，并沉淀 EL-067。
+2. **搜索回显会改写玩家输入的大小写**：匹配需要归一化，但回显若直接使用
+   归一化值，英文搜索词会显示成全小写。快照回显改为保留玩家原始大小写，
+   匹配仍用归一化值。
+3. **E2E 并行下的平滑度抖动**：两个既有用例在 2 worker 下偶尔失败，与本
+   切片无关（无战斗/移动改动）；单独复跑与 1 worker 完整套件均通过。串行
+   完整套件 67/67 作为本切片的门禁证据。
+
+### 尚未解决
+
+- 竞价、品质/等级筛选与搜索高亮仍开放（TD-CLI-29 剩余）。
+- 价格排序与模板过滤在 `(realm_id, status, created_at)` 索引内扫描；
+  市场增长后再评估复合索引。
+- 拍卖费率/在售上限/期限仍未用市场数据校准（TD-ECO-18）；到期全局清扫
+  （TD-ECO-17 剩余）不变。
+- 8584 人工试玩搜索词、分类命名与每页 20 条的密度尚未进行。
+
+### 下一步计划
+
+1. 在 8584 试玩搜索/分类/排序/翻页，确认每页 20 条与分类命名。
+2. 按反馈在拍卖竞价（TD-CLI-29 剩余）、邮件深化、行会迭代与荣誉/强化
+   经济校准之间选择下一片。
+3. 保持全量测试、隔离 E2E、容量与 15 项资产不变量门禁。
+
+### 提交
+
+- 功能提交：`feat(alpha-03): let buyers search and page the auction house`
+- 文档提交：`docs(alpha-03): record the auction browse slice`
