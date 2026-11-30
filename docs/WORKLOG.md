@@ -6962,3 +6962,46 @@ Skills”，本轮只做研究与设计，不修改核心代码、协议、内�
 - 人类美术评审未完成；道士仍是占位图集。
 - 法师的 walk 摆动只在袍摆/身体 1px，正式动画帧数由 `wl-sprite-animation` 评估。
 - 全量 E2E 72/72 通过（9.0 分钟）。
+
+---
+
+## 2026-11-30 道士英雄母版：三职业齐备
+
+### 目标
+
+补齐第三职业的正式母版，仍然只通过 `classSheets.taoist` 接线，验证三职业
+使用同一套装配与资源解析。
+
+### 实际改动
+
+- 新增 `content/assets/generateHeroTaoist.ts`：32×48、16 列 × 8 方向道袍母版
+  （窄身道袍、高领/腰带、束发头带 + 短飘带、细长直剑、施法符纸）。
+- manifest `alpha0.6.0 → alpha0.7.0`：新增 `hero_taoist`，
+  `classSheets.taoist = hero_taoist`；四张地图重编译。
+- `assets:generate` 纳入道士生成器。
+- 契约测试补充 `classSheets.taoist` 与 `hero_taoist` 帧表。
+- E2E “穿戴正式母版”用例改为对法师/道士参数化，输出各自截图。
+
+### 命令与结果
+
+| 命令                                   | 结果                     |
+| -------------------------------------- | ------------------------ |
+| `pnpm assets:generate`                 | 含 `hero_taoist.png`     |
+| `pnpm maps:compile`                    | 4 张地图，`alpha0.7.0`   |
+| `pnpm typecheck` / `pnpm lint`         | 通过                     |
+| `pnpm test`                            | 874 passed / 111 files   |
+| `pnpm test:e2e combatSample + classes` | 10/10 passed（1.1 分钟） |
+| `pnpm test:e2e`（全量）                | 73/73 passed（9.0 分钟） |
+
+### 问题与处理
+
+1. 直剑初版是两根错位白线，读起来像“脱离手的白棍”；改为“握把 → 深色护手 →
+   钢刃（暗边 + 亮芯）”，并把护手画在手上。
+2. 头带飘带初版过长，像背带；正面缩为 3px 短飘带，侧面/背面保留尾部。
+3. 施法符纸初版 3×5 + 大光晕，像白旗；缩为 2×4 + 3px 光晕。
+
+### 未验证 / 风险
+
+- 人类美术评审未完成；第二套完整动作怪物尚未开始。
+- 行走仅袍摆/身体 1px 摆动；正式帧数由后续 `wl-sprite-animation` 评估。
+- 全量 E2E 73/73 通过（9.0 分钟）。

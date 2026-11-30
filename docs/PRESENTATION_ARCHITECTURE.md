@@ -43,7 +43,7 @@ content/assets/manifest.json          ← 资源事实（版本、帧、方向�
 
 - 每个 class 默认穿 `class_<classId>` 图集；
 - manifest 的 `classSheets` 可把某个职业指向已评审母版，例如
-  `"warrior": "hero_warrior", "mage": "hero_mage"`；
+  `"warrior": "hero_warrior", "mage": "hero_mage", "taoist": "hero_taoist"`；
 - 客户端不写任何 `class_warrior.png` 之类的 URL，`mapCatalog` 通过
   `generatedImageUrl(character.image)` 解析。
 
