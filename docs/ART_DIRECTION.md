@@ -49,10 +49,10 @@ v1.0 起执行以下硬性约束：
 | 角色帧  | 英雄 64×96、狼 96×80、史莱姆 64×64（ADR-066）                 |
 | 渲染源  | 英雄 192×288（3× 降采样），ADR-067                            |
 | 方向    | `n,e,s,w,ne,se,sw,nw`（ADR-065）                              |
-| 图集    | 英雄 16×8（1024×768）；狼 12×8（1152×640）；史莱姆 10×8（640×512） |
-| 图层    | `cape/body/armor/helm/weapon`，各一张 16×8 图集               |
+| 图集    | 英雄 32×8（2048×768，ADR-069）；狼 12×8（1152×640）；史莱姆 10×8（640×512） |
+| 图层    | `cape/body/armor/helm/weapon`，各一张 32×8 图集               |
 | 锚点    | 脚底中心（`setOrigin(0.5, 1)`）                               |
-| 片段    | idle/walk/attack/cast/hurt/death                              |
+| 片段    | idle 4 / walk 6 / attack 6 / cast 6 / hurt 2 / death 6（共 30 帧，帧号 0–29） |
 | 调色板  | 见 `wl-art-direction/references/palette-and-lighting.md`      |
 | 描边    | 构建阶段 1px 墨线 + 明度 6 级分带 + 饱和度 ×1.28（ADR-067）   |
 

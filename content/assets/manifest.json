@@ -1,5 +1,5 @@
 {
-  "version": "alpha0.9.0",
+  "version": "alpha0.10.0",
   "tilesets": {
     "terrain": {
       "id": "terrain",
@@ -183,37 +183,37 @@
       "frameWidth": 64,
       "frameHeight": 96,
       "directions": ["n", "e", "s", "w", "ne", "se", "sw", "nw"],
-      "frames": 16,
+      "frames": 32,
       "kind": "hand-authored",
       "animations": {
         "idle": {
-          "frames": [0, 1],
-          "frameMs": 620,
+          "frames": [0, 1, 2, 3],
+          "frameMs": 190,
           "loop": true
         },
         "walk": {
-          "frames": [2, 3, 4, 5],
-          "frameMs": 130,
+          "frames": [4, 5, 6, 7, 8, 9],
+          "frameMs": 110,
           "loop": true
         },
         "attack": {
-          "frames": [6, 7, 8, 9],
-          "frameMs": 85,
+          "frames": [10, 11, 12, 13, 14, 15],
+          "frameMs": 90,
           "loop": false
         },
         "cast": {
-          "frames": [10, 11, 12],
-          "frameMs": 120,
+          "frames": [16, 17, 18, 19, 20, 21],
+          "frameMs": 110,
           "loop": false
         },
         "hurt": {
-          "frames": [13],
-          "frameMs": 220,
+          "frames": [22, 23],
+          "frameMs": 140,
           "loop": false
         },
         "death": {
-          "frames": [14, 15],
-          "frameMs": 300,
+          "frames": [24, 25, 26, 27, 28, 29],
+          "frameMs": 140,
           "loop": false
         }
       }
@@ -224,37 +224,37 @@
       "frameWidth": 64,
       "frameHeight": 96,
       "directions": ["n", "e", "s", "w", "ne", "se", "sw", "nw"],
-      "frames": 16,
+      "frames": 32,
       "kind": "hand-authored",
       "animations": {
         "idle": {
-          "frames": [0, 1],
-          "frameMs": 620,
+          "frames": [0, 1, 2, 3],
+          "frameMs": 190,
           "loop": true
         },
         "walk": {
-          "frames": [2, 3, 4, 5],
-          "frameMs": 130,
+          "frames": [4, 5, 6, 7, 8, 9],
+          "frameMs": 110,
           "loop": true
         },
         "attack": {
-          "frames": [6, 7, 8, 9],
-          "frameMs": 85,
+          "frames": [10, 11, 12, 13, 14, 15],
+          "frameMs": 90,
           "loop": false
         },
         "cast": {
-          "frames": [10, 11, 12],
-          "frameMs": 120,
+          "frames": [16, 17, 18, 19, 20, 21],
+          "frameMs": 110,
           "loop": false
         },
         "hurt": {
-          "frames": [13],
-          "frameMs": 220,
+          "frames": [22, 23],
+          "frameMs": 140,
           "loop": false
         },
         "death": {
-          "frames": [14, 15],
-          "frameMs": 300,
+          "frames": [24, 25, 26, 27, 28, 29],
+          "frameMs": 140,
           "loop": false
         }
       }

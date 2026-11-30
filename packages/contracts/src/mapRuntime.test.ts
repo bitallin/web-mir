@@ -222,9 +222,15 @@ describe('asset manifest', () => {
     expect(heroV3?.kind).toBe('hand-authored');
     expect(heroV3?.frameWidth).toBe(64);
     expect(heroV3?.frameHeight).toBe(96);
-    expect(heroV3?.animations?.walk?.frames).toEqual([2, 3, 4, 5]);
+    // ADR-069: 32 columns, clip table follows docs/ART_BASELINE.md.
+    expect(heroV3?.frames).toBe(32);
+    expect(heroV3?.animations?.idle?.frames).toEqual([0, 1, 2, 3]);
+    expect(heroV3?.animations?.walk?.frames).toEqual([4, 5, 6, 7, 8, 9]);
+    expect(heroV3?.animations?.death?.frames).toEqual([24, 25, 26, 27, 28, 29]);
     // The second reviewed look reuses the same row/clip layout (ADR-067).
-    expect(manifest.characters.hero_warrior_v3_azure?.animations?.attack?.frames).toEqual([6, 7, 8, 9]);
+    expect(manifest.characters.hero_warrior_v3_azure?.animations?.attack?.frames).toEqual([
+      10, 11, 12, 13, 14, 15,
+    ]);
 
     for (const id of ['hero_mage_v2', 'hero_taoist_v2'] as const) {
       const sheet = manifest.characters[id];
@@ -301,6 +307,45 @@ describe('asset manifest', () => {
       },
     };
     expect(assetManifestSchema.safeParse(broken).success).toBe(false);
+  });
+
+  it('accepts a 32-column sheet and rejects frame numbers past it', () => {
+    const manifest = assetManifestSchema.parse(rawAssetManifest);
+    const hero = manifest.characters.hero_warrior_v3;
+    if (hero === undefined) {
+      throw new Error('hero_warrior_v3 is missing');
+    }
+    // The widest allowed sheet (ADR-069) parses.
+    expect(
+      assetManifestSchema.safeParse({
+        ...manifest,
+        characters: {
+          ...manifest.characters,
+          hero_warrior_v3: { ...hero, frames: 32 },
+        },
+      }).success,
+    ).toBe(true);
+
+    const tooWide = {
+      ...manifest,
+      characters: {
+        ...manifest.characters,
+        hero_warrior_v3: { ...hero, frames: 33 },
+      },
+    };
+    expect(assetManifestSchema.safeParse(tooWide).success).toBe(false);
+
+    const outOfRange = {
+      ...manifest,
+      characters: {
+        ...manifest.characters,
+        hero_warrior_v3: {
+          ...hero,
+          animations: { ...hero.animations, idle: { frames: [32], frameMs: 100, loop: true } },
+        },
+      },
+    };
+    expect(assetManifestSchema.safeParse(outOfRange).success).toBe(false);
   });
 
   it('maps every baseline item and kind inside the icon atlas', () => {

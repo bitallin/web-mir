@@ -7271,3 +7271,48 @@ scope 里存在。
 ### 下一步
 
 人工评审通过后：改契约（16 → 32 列，ADR）→ 重渲染 → 调帧表与节奏 → 试玩校准。
+
+---
+
+## 2026-11-30 落地基准表：32 列图集与 30 帧动作
+
+### 目标
+
+把 `docs/ART_BASELINE.md` 的量测结果真正落到契约、渲染与 manifest 上。
+
+### 改动
+
+- 新增 ADR-069：角色图集 16 → 32 列，`frames` 上限 16 → 32、动画帧号 15 → 31。
+- `packages/contracts/src/assets.ts`：新增 `CHARACTER_SHEET_MAX_FRAMES = 32`，
+  两个 schema 上限改用该常量；新增契约测试覆盖「32 接受 / 33 拒绝 / 帧号 32 拒绝」。
+- `render_hero_v3.py`：
+  - 帧表改为 idle 0–3 / walk 4–9 / attack 10–15 / cast 16–21 / hurt 22–23 /
+    death 24–29，30–31 为保留列（渲染为透明，保证图集矩形）；
+  - 攻击重写为 6 帧（起手 → 蓄力 → 蓄力峰值 → 命中 → 跟随 → 收招）；
+  - 施法 6 帧、受击 2 帧、死亡 6 帧（含倒地过程）；
+  - 死亡姿态倾角封顶 66° 并加世界 Z 抬升，避免 2:1 投影下掉出画格。
+- `buildSpritesV3.ts`：列数 16 → 32，英雄图集 2048×768。
+- manifest：两套 v3 外观改为 32 帧、新帧表与 `frameMs`，版本 `alpha0.10.0`。
+
+### 命令与结果
+
+| 命令 | 结果 |
+| --- | --- |
+| `render_hero_v3.py -- {crimson,azure}` | 各 5 层 × 256 帧，共 2560 帧 |
+| `pnpm exec tsx content/assets/buildSpritesV3.ts` | 12 张 2048×768 图集 |
+| `pnpm exec vitest run packages/contracts/src/mapRuntime.test.ts` | 24/24 |
+| `pnpm maps:compile` | 4 张地图重编译 |
+
+### 问题与处理
+
+1. 首轮渲染在保留列（30/31）上 `KeyError`：帧循环按 `FRAME_COUNT` 遍历但
+   帧表只到 29；改为保留列渲染透明帧，保证图集矩形且构建能找到每个格子。
+2. 死亡 6 帧在原倾角 76°/86° 下整体掉出 64×96 画格；封顶 66° 并逐帧抬升后
+   回到画内，但姿态仍偏「缩成团」，已记为 TD-CLI-49。
+
+### 未验证 / 风险
+
+- 新的 `frameMs` 未试玩校准（TD-CLI-50）。
+- 图集宽度翻倍，低端设备纹理内存未实测（TD-CLI-43）。
+- 法师/道士/怪物仍为 16 列旧母版。
+- 全量 `pnpm test` 与全量 E2E 未重跑。

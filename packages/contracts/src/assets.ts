@@ -69,9 +69,18 @@ export const characterClipSchema = z.enum(['idle', 'walk', 'attack', 'cast', 'hu
 
 export type CharacterClip = z.infer<typeof characterClipSchema>;
 
+/**
+ * A sheet holds up to 32 columns (ADR-069): a 30-frame clip table needs room
+ * for idle/walk/attack/cast/hurt/death plus two spare frames.
+ */
+export const CHARACTER_SHEET_MAX_FRAMES = 32;
+
 export const characterAnimationSchema = z
   .object({
-    frames: z.array(z.number().int().min(0).max(15)).min(1).max(16),
+    frames: z
+      .array(z.number().int().min(0).max(CHARACTER_SHEET_MAX_FRAMES - 1))
+      .min(1)
+      .max(CHARACTER_SHEET_MAX_FRAMES),
     frameMs: z.number().int().min(40).max(2_000),
     loop: z.boolean(),
   })
@@ -99,7 +108,7 @@ export const assetCharacterSchema = z
     frameWidth: z.number().int().min(8).max(256),
     frameHeight: z.number().int().min(8).max(256),
     directions: z.array(characterDirectionSchema).length(CHARACTER_DIRECTIONS.length),
-    frames: z.number().int().min(1).max(16),
+    frames: z.number().int().min(1).max(CHARACTER_SHEET_MAX_FRAMES),
     /**
      * `procedural-placeholder` is grey-box art for tests; `hand-authored` is a
      * reviewed master that still ships through the deterministic build. Neither

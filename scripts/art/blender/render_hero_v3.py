@@ -39,13 +39,16 @@ RENDER_SAMPLES = 16
 CAMERA_TARGET_Z = 1.00
 ORTHO_SCALE = 2.16
 
-IDLE = (0, 1)
-WALK = (2, 3, 4, 5)
-ATTACK = (6, 7, 8, 9)
-CAST = (10, 11, 12)
-HURT = (13,)
-DEATH = (14, 15)
-FRAME_COUNT = 16
+# Counts follow the measured Mir 2 baseline (docs/ART_BASELINE.md):
+# idle 4, walk 6, cast 6, hurt 2, death 6, attack 6. 30 used of 32 columns
+# (ADR-069).
+IDLE = (0, 1, 2, 3)
+WALK = (4, 5, 6, 7, 8, 9)
+ATTACK = (10, 11, 12, 13, 14, 15)
+CAST = (16, 17, 18, 19, 20, 21)
+HURT = (22, 23)
+DEATH = (24, 25, 26, 27, 28, 29)
+FRAME_COUNT = 32
 
 LAYERS = ("cape", "body", "armor", "helm", "weapon")
 
@@ -758,78 +761,161 @@ def set_pose(armature, clip: str, index: int, count: int):
         rot("cape", x=14.0 + 4.0 * lift)
         loc("hips", z=0.018 * abs(swing))
     elif clip == "attack":
-        # 0 settle, 1 windup, 2 swing, 3 follow-through.
+        # 0 settle, 1 windup, 2 windup peak, 3 impact, 4 follow-through,
+        # 5 recover. The impact frame is where the server hit lands, so the
+        # forward lean and hip drive peak there.
         if index == 0:
-            rot("spine", z=-14, x=3)
-            rot("chest", z=-12)
-            rot("upperarm.R", x=-40, z=-22)
-            rot("forearm.R", x=-52)
-            rot("upperarm.L", x=14, z=8)
-            rot("head", z=-8)
+            rot("spine", z=-8, x=2)
+            rot("chest", z=-6)
+            rot("upperarm.R", x=-24, z=-14)
+            rot("forearm.R", x=-40)
+            rot("upperarm.L", x=8, z=6)
+            rot("head", z=-4)
         elif index == 1:
-            rot("spine", z=-24, x=6)
-            rot("chest", z=-22, x=-4)
-            rot("upperarm.R", x=-72, z=-36)
-            rot("forearm.R", x=-24)
-            rot("upperarm.L", x=26, z=10)
-            rot("head", z=-12, x=-4)
-            rot("thigh.R", x=-10)
-            loc("hips", z=-0.02)
+            rot("spine", z=-18, x=4)
+            rot("chest", z=-16)
+            rot("upperarm.R", x=-48, z=-26)
+            rot("forearm.R", x=-52)
+            rot("upperarm.L", x=16, z=8)
+            rot("head", z=-8)
         elif index == 2:
-            rot("spine", z=22, x=8)
-            rot("chest", z=26, x=6)
-            rot("upperarm.R", x=58, z=56)
-            rot("forearm.R", x=-8)
-            rot("upperarm.L", x=-30, z=-6)
-            rot("head", z=12, x=6)
-            rot("thigh.L", x=12)
-            loc("hips", z=0.015)
+            rot("spine", z=-26, x=7)
+            rot("chest", z=-24, x=-4)
+            rot("upperarm.R", x=-74, z=-38)
+            rot("forearm.R", x=-22)
+            rot("upperarm.L", x=28, z=10)
+            rot("head", z=-13, x=-4)
+            rot("thigh.R", x=-10)
+            loc("hips", z=-0.022)
+        elif index == 3:
+            rot("spine", z=24, x=9)
+            rot("chest", z=28, x=7)
+            rot("upperarm.R", x=62, z=58)
+            rot("forearm.R", x=-6)
+            rot("upperarm.L", x=-32, z=-6)
+            rot("head", z=13, x=7)
+            rot("thigh.L", x=14)
+            loc("hips", z=0.018)
+        elif index == 4:
+            rot("spine", z=26, x=7)
+            rot("chest", z=24, x=4)
+            rot("upperarm.R", x=54, z=44)
+            rot("forearm.R", x=-20)
+            rot("upperarm.L", x=-22)
+            rot("head", z=10)
         else:
-            rot("spine", z=10, x=5)
+            rot("spine", z=12, x=4)
             rot("chest", z=12)
-            rot("upperarm.R", x=26, z=28)
+            rot("upperarm.R", x=26, z=26)
             rot("forearm.R", x=-26)
-            rot("upperarm.L", x=-12)
+            rot("upperarm.L", x=-10)
             rot("head", z=4)
     elif clip == "cast":
         if index == 0:
-            rot("upperarm.L", x=-58, z=16)
-            rot("forearm.L", x=-34)
-            rot("upperarm.R", x=-14, z=-8)
-            rot("chest", x=4)
+            rot("upperarm.L", x=-34, z=12)
+            rot("forearm.L", x=-40)
+            rot("upperarm.R", x=-10, z=-6)
+            rot("chest", x=3)
         elif index == 1:
+            rot("upperarm.L", x=-62, z=16)
+            rot("forearm.L", x=-30)
+            rot("chest", x=5)
+        elif index == 2:
             rot("upperarm.L", x=-88, z=20)
             rot("forearm.L", x=-12)
             rot("head", x=-6)
             rot("spine", x=6)
             rot("cape", x=8)
+        elif index == 3:
+            rot("upperarm.L", x=-96, z=18)
+            rot("forearm.L", x=-6)
+            rot("spine", x=8)
+            rot("chest", x=6)
+            rot("head", x=-8)
+            loc("hips", z=0.01)
+        elif index == 4:
+            rot("upperarm.L", x=-64, z=14)
+            rot("forearm.L", x=-26)
+            rot("spine", x=4)
         else:
-            rot("upperarm.L", x=-56, z=12)
+            rot("upperarm.L", x=-30, z=10)
             rot("forearm.L", x=-38)
             rot("spine", x=2)
     elif clip == "hurt":
-        rot("spine", x=-14, z=9)
-        rot("chest", x=-6, z=6)
-        rot("head", x=-12, z=-7)
-        rot("upperarm.L", x=20, z=12)
-        rot("upperarm.R", x=12, z=-10)
-        rot("thigh.R", x=8)
-        loc("hips", z=-0.025)
-    elif clip == "death":
+        # Two frames: recoil, then a partial settle. The client holds the
+        # second frame for the rest of the one-shot.
         if index == 0:
-            armature.rotation_euler.x = math.radians(-30)
-            rot("spine", x=-12)
-            rot("head", x=-18)
-            rot("upperarm.L", x=26, z=18)
-            rot("upperarm.R", x=20, z=-16)
-            loc("root", y=-0.03, z=-0.01)
+            rot("spine", x=-16, z=10)
+            rot("chest", x=-8, z=7)
+            rot("head", x=-14, z=-8)
+            rot("upperarm.L", x=24, z=14)
+            rot("upperarm.R", x=14, z=-12)
+            rot("thigh.R", x=10)
+            loc("hips", z=-0.03)
         else:
-            armature.rotation_euler.x = math.radians(84)
-            rot("spine", x=6)
-            rot("head", x=10)
-            rot("upperarm.L", x=10, z=14)
-            rot("upperarm.R", x=8, z=-12)
-            loc("root", y=0.02, z=-0.02)
+            rot("spine", x=-7, z=4)
+            rot("chest", x=-3, z=3)
+            rot("head", x=-6, z=-3)
+            rot("upperarm.L", x=10, z=6)
+            rot("upperarm.R", x=6, z=-5)
+            loc("hips", z=-0.012)
+    elif clip == "death":
+        # Six frames from stagger to prone. The pitch is capped and lifted in
+        # world Z: past ~70 degrees the body projects below the frame anchor
+        # and the corpse falls out of its own cell.
+        tilt, lift = {
+            0: (0, 0.0),
+            1: (-12, 0.0),
+            2: (16, 0.02),
+            3: (38, 0.10),
+            4: (58, 0.19),
+            5: (66, 0.23),
+        }[index]
+        armature.rotation_euler.x = math.radians(tilt)
+        armature.location = (0, 0, lift)
+        if index == 0:
+            rot("spine", x=-10)
+            rot("head", x=-14)
+            rot("upperarm.L", x=22, z=16)
+            rot("upperarm.R", x=18, z=-14)
+            loc("root", y=-0.02, z=-0.01)
+        elif index == 1:
+            rot("spine", x=8)
+            rot("head", x=6)
+            rot("thigh.L", x=18)
+            rot("thigh.R", x=12)
+            rot("upperarm.L", x=14, z=10)
+            rot("upperarm.R", x=12, z=-8)
+            loc("root", y=-0.03, z=-0.03)
+            loc("hips", z=-0.05)
+        elif index == 2:
+            rot("spine", x=10)
+            rot("head", x=8)
+            rot("thigh.L", x=26)
+            rot("thigh.R", x=20)
+            rot("upperarm.L", x=18, z=12)
+            rot("upperarm.R", x=16, z=-10)
+            loc("root", y=0.0, z=-0.06)
+        elif index == 3:
+            rot("spine", x=8)
+            rot("head", x=6)
+            rot("thigh.L", x=20)
+            rot("thigh.R", x=16)
+            rot("upperarm.L", x=14, z=10)
+            rot("upperarm.R", x=12, z=-8)
+            loc("root", y=0.02, z=-0.04)
+        elif index == 4:
+            rot("spine", x=5)
+            rot("head", x=4)
+            rot("upperarm.L", x=10, z=8)
+            rot("upperarm.R", x=8, z=-6)
+            loc("root", y=0.03, z=-0.02)
+        else:
+            rot("spine", x=3)
+            rot("head", x=2)
+            rot("upperarm.L", x=8, z=6)
+            rot("upperarm.R", x=6, z=-5)
+            loc("root", y=0.03, z=-0.02)
 
 
 # -------------------------------------------------------------------- render
@@ -909,11 +995,21 @@ def render_frames(look_id: str, preview: bool):
         for direction in direction_list:
             angle = math.radians(DIRECTION_ANGLE[direction])
             for frame in range(FRAME_COUNT):
-                clip, position, count = index_by_frame[frame]
+                scene.render.filepath = os.path.join(out_root, layer, f"{direction}_{frame:02d}.png")
+                entry = index_by_frame.get(frame)
+                if entry is None:
+                    # Reserved column (ADR-069): render it empty so the atlas
+                    # stays rectangular and the build finds every cell.
+                    for obj in parts[layer]:
+                        obj.hide_render = True
+                    bpy.ops.render.render(write_still=True)
+                    for obj in parts[layer]:
+                        obj.hide_render = False
+                    continue
+                clip, position, count = entry
                 armature.rotation_euler = (0, 0, angle)
                 set_pose(armature, clip, position, count)
                 bpy.context.view_layer.update()
-                scene.render.filepath = os.path.join(out_root, layer, f"{direction}_{frame:02d}.png")
                 bpy.ops.render.render(write_still=True)
         print(f"rendered {layer}")
 

@@ -4949,6 +4949,6 @@
     }
   ],
   "monsterSpawns": [],
-  "assetManifestVersion": "alpha0.9.0",
-  "checksum": "e5aededcf6e1589c70315af65f6704eef0931a90a3cffc3d035ec459dd9da17a"
+  "assetManifestVersion": "alpha0.10.0",
+  "checksum": "5b459b0119acb11425f37123c9b079c5bb15f62e547a48f66dd0ecc1ef101ac2"
 }

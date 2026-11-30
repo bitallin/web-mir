@@ -115,27 +115,25 @@ facing 数值的含义）。**两者不同，转换时按名字而不是按下�
 
 当前我们的设定：全身 1.95m、头 0.23m ≈ 1:8.5，**明显偏瘦高**，是下一轮首要调整项。
 
-## 7. 对我们帧表的影响（契约变更）
+## 7. 对我们帧表的影响（已落地，ADR-069）
 
-若按建议目标：idle 4 + walk 6 + attack 6 + cast 6 + hurt 2 + death 6 = **30 帧**。
+目标：idle 4 + walk 6 + attack 6 + cast 6 + hurt 2 + death 6 = **30 帧**。
 
-而当前契约 `packages/contracts/src/assets.ts` 限制：
+原契约 `packages/contracts/src/assets.ts` 曾限制 `frames` ≤ 16、动画帧号 ≤ 15，
+**16 列图集直接卡住了动作品质**。已按 ADR-069 扩到 32 列：
 
-- `assetCharacterSchema.frames` ≤ **16**
-- `characterAnimationSchema.frames[]` 数值 ≤ **15**
-
-也就是说，**16 列图集的契约直接卡住了动作品质**。要落地本表，必须先改契约：
-
-| 项 | 现在 | 目标 |
+| 项 | 旧 | 现 |
 | --- | --- | --- |
-| 图集列数 | 16 | **32**（2 的幂，留余量） |
+| 图集列数 | 16 | **32** |
 | 图集尺寸 | 1024×768 | 2048×768 |
 | 单帧 | 64×96 | 64×96（不变） |
 | `frames` 上限 | 16 | 32 |
 | 动画帧号上限 | 15 | 31 |
+| 帧段 | — | idle 0–3 / walk 4–9 / attack 10–15 / cast 16–21 / hurt 22–23 / death 24–29，30–31 保留 |
 
-这是一个协议级（manifest schema）变更，按 AGENTS §2.10 需要 ADR，并同步
-客户端动画、E2E 断言与地图编译校验。
+已落地：`render_hero_v3.py` 的帧表与姿势、`buildSpritesV3.ts` 的 32 列、
+manifest 帧表与 `frameMs`、契约测试。死亡姿态因 2:1 投影会掉出画格，
+倾角封顶 66° 并加世界 Z 抬升（见脚本注释），后续仍需美术复核。
 
 ## 8. 如何验证
 
