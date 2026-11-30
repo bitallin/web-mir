@@ -7005,3 +7005,55 @@ Skills”，本轮只做研究与设计，不修改核心代码、协议、内�
 - 人类美术评审未完成；第二套完整动作怪物尚未开始。
 - 行走仅袍摆/身体 1px 摆动；正式帧数由后续 `wl-sprite-animation` 评估。
 - 全量 E2E 73/73 通过（9.0 分钟）。
+
+## 2026-11-30 Blender MCP 接入：4.5 在 Xvfb + Vulkan 下可被 Claude Code 控制
+
+### 目标
+
+让 Claude Code 通过 MCP（`ahujasid/mcp-for-blender`）直接操作本机 Blender，
+为后续“3D 模型 → 2:1 等距精灵”管线做准备。本机无显示器、无 GPU 直连 X。
+
+### 实际改动
+
+- 安装 uv 0.13.10 到 `/usr/local/bin`；用
+  `uvx mcp-for-blender install-addon` 把插件装到
+  `~/.config/blender/4.5/scripts/addons/blender_mcp.py` 并在偏好设置启用。
+- 补装 X11/GL 运行库与 Xvfb；创建 `/opt/mesa-gl`（conda-forge Mesa 26.3.1
+  lavapipe/llvmpipe），仅通过 `LD_LIBRARY_PATH` 对 Blender 进程生效，不改系统库。
+- 新增 `scripts/blender-mcp/start-blender.sh`：Xvfb `:97` +
+  `--gpu-backend vulkan` + lavapipe，默认 `/opt/blender`（4.5.17 LTS）。
+- 新增 `docs/BLENDER_MCP_SETUP.md`；`AGENTS.md` §12 增加一条环境约束。
+- MCP 以 local scope 注册到本项目（`claude mcp add`，写入 `~/.claude.json`，
+  不提交仓库）。
+- 删除验证过但不再需要的 Blender 3.6.23 回退安装。
+
+### 命令与结果
+
+| 命令 | 结果 |
+| --- | --- |
+| `blender -b --version` | Blender 4.5.17 LTS |
+| `claude mcp list` | `blender ... ✔ Connected` |
+| MCP 探针 `get_scene_info` + `execute_blender_code` | 返回真实场景 3 个对象；`PROBE 4.5.17 LTS`，12 个工具 |
+| `scripts/blender-mcp/start-blender.sh` 后复测 | `127.0.0.1:9876` 就绪，版本 4.5.17 LTS |
+| Cycles CPU 128×128 测试渲染 | 正常出图；CUDA 单卡/双卡可用，全选 8 卡 OOM |
+
+### 问题与处理
+
+1. 插件拒绝 `blender -b`：命令经 UI 定时器在 Blender 主线程执行，后台模式没有
+   事件循环，插件直接拒绝启动服务 → 改为 Xvfb 窗口模式。
+2. 系统 Mesa 21 llvmpipe 每阶段仅 8 个 SSBO 块，Blender 4.5 启动即判平台不支持；
+   kisak PPA 对 focal 已无包、容器内无 NVIDIA Xorg/GLX 模块 → 改用 conda-forge
+   Mesa 26 lavapipe + Vulkan 后端。
+3. conda Mesa 的 GLX 与系统 glvnd 混用只能拿到 GL < 4.3 的上下文；Vulkan 路径
+   绕开 GLX，界面正常渲染（截图：经典立方体工作区 + 4.5 启动画面）。
+4. 启用全部 8 张 GPU 报 `System is out of GPU memory`：0/1/4–7 号卡被其他任务
+   占用，只有 2/3 号空闲；需在脚本里显式选卡。
+
+### 未验证 / 风险
+
+- 软件渲染下视口与 EEVEE 的性能未测；批量出图仍应走 Cycles CPU 或空闲 GPU。
+- `execute_blender_code` 可在 Blender 进程内执行任意 Python（工具设计如此），
+  默认未开 `BLENDER_MCP_SAFE_MODE`；第三方素材描述可能带来提示注入。
+- 新注册的 MCP 服务器需重启会话才进入工具列表；本次用独立 MCP 客户端完成
+  端到端验证。
+- 未跑 `pnpm verify`/E2E：本次只新增工具脚本与文档，未改产品代码。

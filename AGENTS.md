@@ -399,6 +399,10 @@ pnpm prod:rollback       # 回滚到 previous-tag，无数据库反向迁移
 - 本机没有 `psql`/`pg_dump` 客户端，备份/恢复脚本自动回退到固定的 PostgreSQL
   容器镜像；`pg_restore` 从 stdin 读取归档（不能传 `-`）。
 - Redis 属于扩容阶段，当前未启动；本地镜像不可用时不得用其他版本冒充 8.2。
+- Blender MCP：Blender 4.5 在 `/opt/blender`，本机无显示器且插件拒绝
+  `blender -b` 后台模式，必须用 `scripts/blender-mcp/start-blender.sh`
+  （Xvfb + `--gpu-backend vulkan` + Mesa 26 lavapipe）启动，服务监听
+  `127.0.0.1:9876`。详见 `docs/BLENDER_MCP_SETUP.md`。
 
 ## 13. 禁止事项
 
