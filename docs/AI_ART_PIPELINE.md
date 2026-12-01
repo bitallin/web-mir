@@ -235,6 +235,12 @@ except TypeError as e: sc.render.engine = "BLENDER_EEVEE_NEXT"
 5. 若要用 AI 精灵做**候选**：先固定「透明 + 竖构图 + 正面」配方，再用编辑能力
    派生侧面 → 但八方向一致性仍以 Blender 为准。
 
+### 边界（ADR-073）
+
+参考图重绘实测：正面 idle 可作设计目标，attack 细节漂移，侧面被误读。因此
+**AI 只产出概念与设计目标，不进入正式帧**；逐帧独立生成禁止。证据与复现在
+`docs/phase-reports/alpha-06/ai-art-pipeline/README.md` §6。
+
 ## 11. 修订记录
 
 | 版本 | 日期       | 变更                                                                                                                                                                                                                                                 |

@@ -7602,3 +7602,63 @@ Alpha 0.4 的世界由「草地棋盘格 + 直路 + 网格撒树 + 蓝色方块�
 
 - 编辑与透明出图仍无人类美术评审；跨张一致性、八方向帧未解决。
 - `QwenImage21Cache` 与无缓存输出并非逐位一致（视觉一致），未量化差异。
+
+## 2026-12-01 美术生产体系：战士 v5、质量门禁与 AI 边界
+
+### 目标
+
+用户判定当前美术「Demo 化」。在不换引擎/不改八方向契约的前提下：审查真实
+实现，找到质量根因，建立可测量的资产门禁，并交付一个真正更好看的战士母版。
+
+### 审查（实测，不是读文档）
+
+- 对 v4 图集跑新门禁：**32 项失败**——idle 0/2 帧同相（块级运动 1）、walk
+  唯一帧 3/6、run 块级运动 0、s 方向亮度中值 49、脚底跨方向漂移 1px；
+- 根因：单一 `sin` 采样、全 crimson 材质、0.008m 金边在 4× 降采样后消失、
+  世界光近黑导致金属发暗；
+- AI 参考图重绘实验：s/idle 质量跃升可作设计目标；s/attack 漂移；e/idle 被
+  误读为 3/4 背视 → 逐帧生成不可用（ADR-073）。
+
+### 改动
+
+- `studio/warrior.py`：钢制肩/臂/胫/铁靴 + 绯红主体 + 粗金边 + 胸口纹章；
+  角/盾/剑加大；裙甲钢/绯交替；布料与皮革明度抬升；
+- `studio/scene.py`：世界色 0.16/0.18/0.22、强度 0.9，新增正面补光 1.2；
+- `studio/clips.py`：头 + 盔骨骼缩放 0.90；idle 相位错开；walk/run 手写
+  6 关键姿势；attack 保持矢状面过顶下劈；
+- `content/assets/buildCharacter.ts`（由 buildCharacterV4.ts 改名）：`--actor
+  v4|v5`、逐方向脚底锚点、v5 5 级分带/饱和 1.10、高光滚降、`clipped` 统计；
+- 新增 `scripts/art/qaAtlas.ts`（块级运动/明度/色相/比例/锚点）与
+  `scripts/art/contactSheet.ts`；`package.json` 增 `art:qa`/`art:sheet`；
+- 契约/内容：manifest `alpha0.13.0`、`classSheets.warrior = hero_warrior_v5`；
+  `mapRuntime.test.ts`、`classes.spec.ts`、`combatSample.spec.ts` 断言更新；
+- 文档：ADR-073、`ART_DIRECTION.md` §0.1（可测量判据与材质分区）、
+  `ART_ASSET_SPEC.md` §7、`ART_PIPELINE.md` §2.1/§6、路线图、阶段报告、
+  `PROVENANCE.md`、`TECHNICAL_DEBT.md` §0.13。
+
+### 命令与结果
+
+| 命令 | 结果 |
+| --- | --- |
+| `render_warrior.py -- --all --samples 8 --out .../hero_warrior_v5` | 3168 帧 / 968 秒 |
+| `pnpm assets:build:hero` | 11 张 2880×768 + 2 合成回退，empty=0，manifest alpha0.13.0 |
+| `pnpm art:qa` | v5 PASS；s：79% 高、63% 宽、亮度 18/73/178、5 色相簇；idle 7 / walk 40 / run 39 |
+| `pnpm art:qa --actor hero_warrior_v4` | 32 项失败（基线 `qa-v4.json`） |
+| `pnpm test` | 880/880 |
+| `playwright test classes equipment combatSample` | 11/11 |
+| `pnpm lint/typecheck/build` | 通过 |
+| `pnpm maps:compile` | 4 张地图重编译，assetManifestVersion alpha0.13.0 |
+
+### 问题与处理
+
+- 门禁第一版按像素差测运动，会被 Cycles 每帧不同噪声骗过（v4 idle 被判
+  通过）；改为 4×4 块覆盖率后，v4 idle=1 / walk=0，缺陷才真正暴露；
+- 高光裁剪到纯白让钢腿看起来像铬管，构建期把顶带压到 0.92 并保留色调；
+- `pnpm format:check` 在 54 个既有文件失败（与本切片无关，记 TD-CLI-66）。
+
+### 未验证 / 风险
+
+- 人类美术评审未做；四肢仍圆润，头 + 盔偏大，距手绘品质有差距（TD-CLI-64）；
+- 1280×720 下角色约 60px，是否提高相机缩放待产品决策；
+- 图集内存（11×2880×768）与低端设备未实测（TD-CLI-43）；
+- v5 源图约 150MB 进 Git，仓库继续膨胀（TD-CLI-58）。

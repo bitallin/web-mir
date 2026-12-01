@@ -1,6 +1,6 @@
 # Web Legend 美术资产规范
 
-> 版本：v1.0（2026-12-01，战士 v4 起）
+> 版本：v1.1（2026-12-01，战士 v5 起；v4 保留用于对比与回滚）
 > 适用：角色、怪物、装备、技能特效、地图、UI 图标
 > 关联：`docs/ART_DIRECTION.md`、`docs/ART_PIPELINE.md`、ADR-071/072
 > 原则：规范服务于生产；只约束会破坏运行时的东西，不制造无意义配置。
@@ -42,10 +42,10 @@ content/assets/manifest.json                          # 唯一运行时入口
 | --- | --- |
 | 投影 | 2:1 pseudo-isometric，正交相机 |
 | 逻辑格 | 32×32；tile 64×32 |
-| 运行时角色帧 | 英雄 v4 80×96；旧职业/怪物 64×96；狼 96×80、史莱姆 64×64 |
-| 源渲染 | 320×384（4× 降采样，英雄 v4） |
+| 运行时角色帧 | 英雄 v5 80×96；旧职业/怪物 64×96；狼 96×80、史莱姆 64×64 |
+| 源渲染 | 320×384（4× 降采样，英雄 v5） |
 | 方向 | `n,e,s,w,ne,se,sw,nw`（ADR-065，顺序固定） |
-| 图集 | 36 列 × 8 行 = 2880×768（每图层，英雄 v4） |
+| 图集 | 36 列 × 8 行 = 2880×768（每图层，英雄 v5） |
 | 锚点 | 脚底中心；运行时 `setOrigin(0.5, 1)` |
 | 透明 | RGBA，背景 alpha=0 |
 | 描边 | 构建期 1px 墨线，不进入源渲染 |
@@ -181,8 +181,19 @@ cape → body → armor → shield → weapon → helm（按方向重排）
 7. 同一输入重复构建字节一致（GIT 脏检查或哈希）；
 8. manifest 引用全部可解析，图层帧表一致。
 
-建议在构建脚本中输出一份 `build-report.json`：图层、帧数、哈希、空帧数量、
-脚底偏移统计。报告进入 `docs/phase-reports/<slice>/`。
+v1.1 起增加画面判据（`pnpm art:qa`，阈值见 `ART_DIRECTION.md` §0.1）：
+
+9. 合成帧亮度 p50 在 70–140，避免「剪影清楚但材质是暗块」；
+10. 色相簇 ≥3，保证钢/主体/金色至少三类可辨；
+11. 相邻帧像素差与片段唯一帧达标，拒绝「有帧数没动作」；
+12. 脚底锚点 = 帧底；空帧 = 0；
+13. `art:qa` 非零退出即视为构建失败，不得只靠肉眼放行。
+
+构建脚本输出 `build-report.json`：图层、帧数、锚点偏移、空帧数量。QA 报告
+（`--json`）与 contact sheet 一并进入 `docs/phase-reports/<slice>/`。
+
+材质分区规范见 `ART_DIRECTION.md` §0.1：每套护甲必须有钢/主体/金/皮革/阴影
+五个明度角色，禁止整件同材质。
 
 ## 8. 来源、许可与评审
 
@@ -199,8 +210,12 @@ cape → body → armor → shield → weapon → helm（按方向重排）
 /opt/blender/blender -b -P scripts/art/blender/render_warrior.py -- --look crimson --preview
 # 正式渲染
 /opt/blender/blender -b -P scripts/art/blender/render_warrior.py -- --look all
-# 构建（确定性；图集 + 元数据 + 校验）
-pnpm exec tsx content/assets/buildCharacterV4.ts
+# 构建（确定性；图集 + 元数据 + 校验）；--actor 选择母版版本
+pnpm exec tsx content/assets/buildCharacter.ts --actor v5
+# 质量门禁（比例/明度/运动/锚点/色相）
+pnpm art:qa
+# 评审用 contact sheet（草地背景，1x/2x/3x 可选）
+pnpm art:sheet -- --scale 2
 # manifest 变化后
 pnpm maps:compile
 ```

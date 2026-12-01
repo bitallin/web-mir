@@ -47,6 +47,11 @@ def set_pose(armature, clip: str, index: int, count: int) -> None:
     for bone in pose:
         bone.rotation_euler = (0, 0, 0)
         bone.location = (0, 0, 0)
+        bone.scale = (1.0, 1.0, 1.0)
+
+    # Head + helm sit ~10% over the v4 silhouette; shrinking them at the bone
+    # keeps every head-bound part (helm, horns, beard) aligned.
+    pose["head"].scale = (0.90, 0.92, 0.90)
 
     phase = index / count if count else 0.0
     sweep = math.sin(phase * math.tau)
@@ -54,51 +59,78 @@ def set_pose(armature, clip: str, index: int, count: int) -> None:
     lift = math.cos(phase * math.tau)
 
     if clip == "idle":
-        rot("spine", x=2.0 + 1.1 * bob)
-        rot("chest", x=-0.8 * bob, z=1.2 * bob)
-        rot("head", z=-1.4 * bob, x=0.8 * bob)
+        # A single sine gives 0, 1, 0, -1 across four frames: frames 0 and 2
+        # ended up pixel-identical in v4. A quarter-phase companion keeps all
+        # four poses distinct.
+        sway = math.sin(phase * math.tau + math.pi / 2)
+        rot("spine", x=2.5 + 1.8 * bob)
+        rot("chest", x=-1.2 * bob, z=1.8 * sway)
+        rot("head", z=-2.2 * sway, x=0.9 * bob)
         rot("thigh.L", x=2.0, z=5.0)
         rot("thigh.R", x=-2.0, z=-5.0)
         rot("shin.L", x=5.0)
         rot("shin.R", x=5.0)
-        rot("upperarm.R", x=-8.0, z=9.0)
-        rot("forearm.R", x=-22.0)
-        rot("upperarm.L", x=8.0, z=-12.0)
-        rot("forearm.L", x=-34.0)
-        rot("cape", x=5.0 + 2.0 * bob)
-        loc("hips", z=0.004 * bob)
+        rot("upperarm.R", x=-8.0 + 2.5 * sway, z=9.0)
+        rot("forearm.R", x=-22.0 - 2.0 * bob)
+        rot("upperarm.L", x=8.0 - 2.5 * sway, z=-12.0)
+        rot("forearm.L", x=-34.0 - 2.0 * bob)
+        rot("cape", x=5.0 + 2.5 * bob)
+        loc("hips", z=0.010 * bob)
     elif clip == "walk":
-        rot("thigh.L", x=30 * sweep)
-        rot("thigh.R", x=-30 * sweep)
-        rot("shin.L", x=max(0.0, -34 * sweep) + 6)
-        rot("shin.R", x=max(0.0, 34 * sweep) + 6)
-        rot("foot.L", x=-10 * sweep)
-        rot("foot.R", x=10 * sweep)
-        rot("upperarm.R", x=14 * sweep, z=4)
+        # Six authored keys (contact / down / pass, mirrored). Sampling one
+        # sine gave 0, .87, .87, 0, -.87, -.87: two pairs of identical poses.
+        keys = (
+            # thighL, shinL, thighR, shinR, armR, armL, twist, hipZ
+            (28, 4, -26, 18, 18, -14, -5, 0.000),
+            (12, 10, -10, 30, 10, -8, -3, -0.018),
+            (-6, 8, 6, 42, -4, 2, 0, 0.012),
+            (-26, 18, 28, 4, -18, 14, 5, 0.000),
+            (-10, 30, 12, 10, -10, 8, 3, -0.018),
+            (6, 42, -6, 8, 4, -2, 0, 0.012),
+        )
+        thigh_l, shin_l, thigh_r, shin_r, arm_r, arm_l, twist, hip_z = keys[index % 6]
+        rot("thigh.L", x=thigh_l)
+        rot("thigh.R", x=thigh_r)
+        rot("shin.L", x=shin_l + 6)
+        rot("shin.R", x=shin_r + 6)
+        rot("foot.L", x=-thigh_l * 0.3)
+        rot("foot.R", x=-thigh_r * 0.3)
+        rot("upperarm.R", x=arm_r, z=4)
         rot("forearm.R", x=-18)
-        rot("upperarm.L", x=-10 * sweep, z=-8)
+        rot("upperarm.L", x=arm_l, z=-8)
         rot("forearm.L", x=-28)
-        rot("spine", x=4.0, z=-4.0 * sweep)
-        rot("chest", z=2.5 * sweep)
-        rot("head", z=2.0 * sweep)
-        rot("cape", x=13.0 + 4.0 * abs(sweep))
-        loc("hips", z=0.014 * abs(sweep))
+        rot("spine", x=4.0, z=twist)
+        rot("chest", z=twist * 0.5)
+        rot("head", z=-twist * 0.4)
+        rot("cape", x=13.0 + (4.0 if hip_z < 0 else 0.0))
+        loc("hips", z=hip_z)
     elif clip == "run":
-        rot("thigh.L", x=46 * sweep)
-        rot("thigh.R", x=-46 * sweep)
-        rot("shin.L", x=max(0.0, -58 * sweep) + 12)
-        rot("shin.R", x=max(0.0, 58 * sweep) + 12)
-        rot("foot.L", x=-16 * sweep)
-        rot("foot.R", x=16 * sweep)
-        rot("upperarm.R", x=32 * sweep - 8, z=6)
+        # Airborne / strike / pass, mirrored; longer stride and forward lean.
+        keys = (
+            # thighL, shinL, thighR, shinR, armR, armL, hipZ
+            (44, 10, -40, 55, 30, -22, 0.030),
+            (20, 22, -16, 70, 16, -12, 0.006),
+            (-14, 18, 16, 78, -8, 6, 0.040),
+            (-40, 55, 44, 10, -30, 22, 0.030),
+            (-16, 70, 20, 22, -16, 12, 0.006),
+            (16, 78, -14, 18, 8, -6, 0.040),
+        )
+        thigh_l, shin_l, thigh_r, shin_r, arm_r, arm_l, hip_z = keys[index % 6]
+        rot("thigh.L", x=thigh_l)
+        rot("thigh.R", x=thigh_r)
+        rot("shin.L", x=shin_l + 12)
+        rot("shin.R", x=shin_r + 12)
+        rot("foot.L", x=-thigh_l * 0.35)
+        rot("foot.R", x=-thigh_r * 0.35)
+        rot("upperarm.R", x=arm_r - 8, z=6)
         rot("forearm.R", x=-52)
-        rot("upperarm.L", x=-26 * sweep + 4, z=-10)
+        rot("upperarm.L", x=arm_l + 4, z=-10)
         rot("forearm.L", x=-42)
-        rot("spine", x=13.0, z=-5.0 * sweep)
-        rot("chest", x=4.0, z=3.5 * sweep)
-        rot("head", x=-6.0, z=2.5 * sweep)
-        rot("cape", x=28.0 + 7.0 * lift)
-        loc("hips", z=0.035 * abs(sweep))
+        rot("spine", x=13.0, z=-thigh_l * 0.08)
+        rot("chest", x=4.0, z=thigh_l * 0.05)
+        rot("head", x=-6.0, z=-thigh_l * 0.03)
+        rot("cape", x=28.0 + (7.0 if hip_z > 0.02 else 0.0))
+        loc("hips", z=hip_z)
     elif clip == "attack":
         if index == 0:
             rot("spine", z=-6, x=2)
@@ -109,50 +141,54 @@ def set_pose(armature, clip: str, index: int, count: int) -> None:
             rot("forearm.L", x=-30)
             rot("head", z=-4)
         elif index == 1:
-            rot("spine", z=-16, x=4)
-            rot("chest", z=-14)
-            rot("upperarm.R", x=-46, z=-25)
+            rot("spine", z=-12, x=4)
+            rot("chest", z=-10)
+            rot("upperarm.R", x=-46, z=-12)
             rot("forearm.R", x=-50)
-            rot("upperarm.L", x=16, z=-8)
+            rot("upperarm.L", x=14, z=-6)
             rot("forearm.L", x=-26)
-            rot("head", z=-10)
+            rot("head", z=-8)
             loc("hips", z=-0.012)
         elif index == 2:
-            rot("spine", z=-24, x=6)
-            rot("chest", z=-22, x=-3)
-            rot("upperarm.R", x=-72, z=-36)
-            rot("forearm.R", x=-24)
-            rot("upperarm.L", x=24, z=-10)
-            rot("forearm.L", x=-24)
-            rot("head", z=-14, x=-4)
+            # v4 collapsed the chest 22 degrees here, hiding the face behind
+            # the shield. The wind-up now lifts the sword above the helm.
+            rot("spine", z=-10, x=8)
+            rot("chest", z=-8, x=-4)
+            rot("upperarm.R", x=-100, z=-8)
+            rot("forearm.R", x=-18)
+            rot("upperarm.L", x=18, z=-6)
+            rot("forearm.L", x=-26)
+            rot("head", z=-4, x=-6)
             rot("thigh.R", x=-9)
-            loc("hips", z=-0.022)
+            loc("hips", z=-0.012)
         elif index == 3:
-            rot("spine", z=22, x=8)
-            rot("chest", z=26, x=5)
-            rot("upperarm.R", x=60, z=54)
+            # Keep the swing in the sagittal plane: a large Z twist put the
+            # blade behind the torso and made the hit frame unreadable.
+            rot("spine", z=8, x=10)
+            rot("chest", z=6, x=6)
+            rot("upperarm.R", x=55, z=12)
             rot("forearm.R", x=-8)
-            rot("upperarm.L", x=-28, z=-6)
+            rot("upperarm.L", x=-10, z=-6)
             rot("forearm.L", x=-34)
-            rot("head", z=12, x=6)
+            rot("head", z=4, x=8)
             rot("thigh.L", x=13)
-            loc("hips", z=0.018)
+            loc("hips", z=0.012)
         elif index == 4:
-            rot("spine", z=24, x=6)
-            rot("chest", z=21, x=3)
-            rot("upperarm.R", x=50, z=42)
+            rot("spine", z=7, x=8)
+            rot("chest", z=5, x=3)
+            rot("upperarm.R", x=45, z=10)
             rot("forearm.R", x=-20)
-            rot("upperarm.L", x=-20, z=-6)
+            rot("upperarm.L", x=-6, z=-6)
             rot("forearm.L", x=-32)
-            rot("head", z=10)
+            rot("head", z=3)
         else:
-            rot("spine", z=10, x=3)
-            rot("chest", z=9)
-            rot("upperarm.R", x=24, z=22)
+            rot("spine", z=4, x=3)
+            rot("chest", z=3)
+            rot("upperarm.R", x=20, z=6)
             rot("forearm.R", x=-28)
-            rot("upperarm.L", x=-6, z=-8)
+            rot("upperarm.L", x=-2, z=-8)
             rot("forearm.L", x=-28)
-            rot("head", z=4)
+            rot("head", z=2)
     elif clip == "skill":
         if index == 0:
             rot("spine", x=4)

@@ -1,0 +1,96 @@
+{
+  "actor": "hero_warrior_v5",
+  "frame": [
+    80,
+    96
+  ],
+  "columns": 36,
+  "source": [
+    320,
+    384
+  ],
+  "anchor": {
+    "perDirection": {
+      "n": 41,
+      "e": 42,
+      "s": 35,
+      "w": 43,
+      "ne": 40,
+      "se": 37,
+      "sw": 35,
+      "nw": 43
+    }
+  },
+  "layers": [
+    {
+      "id": "hero_warrior_v5_body",
+      "empty": 0,
+      "lowest": 95,
+      "clipped": 122
+    },
+    {
+      "id": "hero_warrior_v5_cape_crimson",
+      "empty": 0,
+      "lowest": 95,
+      "clipped": 0
+    },
+    {
+      "id": "hero_warrior_v5_cape_azure",
+      "empty": 0,
+      "lowest": 88,
+      "clipped": 0
+    },
+    {
+      "id": "hero_warrior_v5_armor_crimson",
+      "empty": 0,
+      "lowest": 95,
+      "clipped": 125
+    },
+    {
+      "id": "hero_warrior_v5_armor_azure",
+      "empty": 0,
+      "lowest": 95,
+      "clipped": 113
+    },
+    {
+      "id": "hero_warrior_v5_helm_crimson",
+      "empty": 0,
+      "lowest": 74,
+      "clipped": 0
+    },
+    {
+      "id": "hero_warrior_v5_helm_azure",
+      "empty": 0,
+      "lowest": 74,
+      "clipped": 0
+    },
+    {
+      "id": "hero_warrior_v5_wpn_greatsword",
+      "empty": 0,
+      "lowest": 93,
+      "clipped": 0
+    },
+    {
+      "id": "hero_warrior_v5_wpn_battleaxe",
+      "empty": 0,
+      "lowest": 95,
+      "clipped": 0
+    },
+    {
+      "id": "hero_warrior_v5_shield_crimson",
+      "empty": 0,
+      "lowest": 95,
+      "clipped": 0
+    },
+    {
+      "id": "hero_warrior_v5_shield_azure",
+      "empty": 0,
+      "lowest": 95,
+      "clipped": 0
+    }
+  ],
+  "composed": [
+    "hero_warrior_v5",
+    "hero_warrior_v5_azure"
+  ]
+}

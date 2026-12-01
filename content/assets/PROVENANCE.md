@@ -22,6 +22,27 @@
 COMFYUI_URL=http://10.30.0.23:8783 pnpm art:concepts
 ```
 
+## Alpha 0.6 美术生产体系：战士 v5（2026-12-01）
+
+- 生成：同一 `scripts/art/blender/studio/` 母版（v4 保留可复现）；
+  `render_warrior.py --out content/assets/source/hero_warrior_v5` 输出新目录；
+- 变更：钢制肩甲/臂甲/胫甲/铁靴取代单色绯红；金饰边加粗到源图 ≥2px；
+  胸口金色纹章；头盔角/盾面/剑刃加大；头 + 盔骨骼缩放 0.9；attack 蓄力
+  改为过顶下劈；idle 相位错开（v4 第 0/2 帧完全相同）；
+- 构建：`content/assets/buildCharacter.ts --actor v5`（4× 降采样 +
+  饱和度 ×1.10 + 5 级分带 + 1px 墨线 + 36×8 打包 + 脚底锚点）；
+- 质量门禁：`pnpm art:qa`（比例/明度/运动/锚点/色相），报告与 contact
+  sheet 在 `docs/phase-reports/alpha-06/warrior-v5/`；
+- AI 边界：Qwen 参考图重绘只作设计目标，未进入正式帧（ADR-073）。
+
+```bash
+BLENDER_GPU_INDEX=3 /opt/blender/blender -b -P scripts/art/blender/render_warrior.py -- \
+  --all --samples 16 --out content/assets/source/hero_warrior_v5
+pnpm assets:build:hero      # --actor v5
+pnpm art:qa
+pnpm maps:compile
+```
+
 ## Alpha 0.6 美术生产体系：战士 v4（2026-12-01）
 
 - 生成：`scripts/art/blender/studio/`（scene/geometry/rig/clips/warrior/render）
@@ -43,7 +64,7 @@ COMFYUI_URL=http://10.30.0.23:8783 pnpm art:concepts
 
 ```bash
 /opt/blender/blender -b -P scripts/art/blender/render_warrior.py -- --all --samples 12
-pnpm assets:build:hero
+pnpm exec tsx content/assets/buildCharacter.ts --actor v4   # v4 重建
 pnpm maps:compile
 ```
 

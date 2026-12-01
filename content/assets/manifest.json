@@ -1,5 +1,5 @@
 {
-  "version": "alpha0.12.0",
+  "version": "alpha0.13.0",
   "tilesets": {
     "terrain": {
       "id": "terrain",
@@ -3042,6 +3042,1280 @@
           "loop": false
         }
       }
+    },
+    "hero_warrior_v5_body": {
+      "id": "hero_warrior_v5_body",
+      "image": "hero_warrior_v5_body.png",
+      "frameWidth": 80,
+      "frameHeight": 96,
+      "directions": [
+        "n",
+        "e",
+        "s",
+        "w",
+        "ne",
+        "se",
+        "sw",
+        "nw"
+      ],
+      "frames": 36,
+      "kind": "hand-authored",
+      "animations": {
+        "idle": {
+          "frames": [
+            0,
+            1,
+            2,
+            3
+          ],
+          "frameMs": 190,
+          "loop": true
+        },
+        "walk": {
+          "frames": [
+            4,
+            5,
+            6,
+            7,
+            8,
+            9
+          ],
+          "frameMs": 110,
+          "loop": true
+        },
+        "run": {
+          "frames": [
+            10,
+            11,
+            12,
+            13,
+            14,
+            15
+          ],
+          "frameMs": 85,
+          "loop": true
+        },
+        "attack": {
+          "frames": [
+            16,
+            17,
+            18,
+            19,
+            20,
+            21
+          ],
+          "frameMs": 90,
+          "loop": false
+        },
+        "skill": {
+          "frames": [
+            22,
+            23,
+            24,
+            25,
+            26,
+            27
+          ],
+          "frameMs": 110,
+          "loop": false
+        },
+        "hurt": {
+          "frames": [
+            28,
+            29
+          ],
+          "frameMs": 140,
+          "loop": false
+        },
+        "death": {
+          "frames": [
+            30,
+            31,
+            32,
+            33,
+            34,
+            35
+          ],
+          "frameMs": 140,
+          "loop": false
+        }
+      }
+    },
+    "hero_warrior_v5_cape_crimson": {
+      "id": "hero_warrior_v5_cape_crimson",
+      "image": "hero_warrior_v5_cape_crimson.png",
+      "frameWidth": 80,
+      "frameHeight": 96,
+      "directions": [
+        "n",
+        "e",
+        "s",
+        "w",
+        "ne",
+        "se",
+        "sw",
+        "nw"
+      ],
+      "frames": 36,
+      "kind": "hand-authored",
+      "animations": {
+        "idle": {
+          "frames": [
+            0,
+            1,
+            2,
+            3
+          ],
+          "frameMs": 190,
+          "loop": true
+        },
+        "walk": {
+          "frames": [
+            4,
+            5,
+            6,
+            7,
+            8,
+            9
+          ],
+          "frameMs": 110,
+          "loop": true
+        },
+        "run": {
+          "frames": [
+            10,
+            11,
+            12,
+            13,
+            14,
+            15
+          ],
+          "frameMs": 85,
+          "loop": true
+        },
+        "attack": {
+          "frames": [
+            16,
+            17,
+            18,
+            19,
+            20,
+            21
+          ],
+          "frameMs": 90,
+          "loop": false
+        },
+        "skill": {
+          "frames": [
+            22,
+            23,
+            24,
+            25,
+            26,
+            27
+          ],
+          "frameMs": 110,
+          "loop": false
+        },
+        "hurt": {
+          "frames": [
+            28,
+            29
+          ],
+          "frameMs": 140,
+          "loop": false
+        },
+        "death": {
+          "frames": [
+            30,
+            31,
+            32,
+            33,
+            34,
+            35
+          ],
+          "frameMs": 140,
+          "loop": false
+        }
+      }
+    },
+    "hero_warrior_v5_cape_azure": {
+      "id": "hero_warrior_v5_cape_azure",
+      "image": "hero_warrior_v5_cape_azure.png",
+      "frameWidth": 80,
+      "frameHeight": 96,
+      "directions": [
+        "n",
+        "e",
+        "s",
+        "w",
+        "ne",
+        "se",
+        "sw",
+        "nw"
+      ],
+      "frames": 36,
+      "kind": "hand-authored",
+      "animations": {
+        "idle": {
+          "frames": [
+            0,
+            1,
+            2,
+            3
+          ],
+          "frameMs": 190,
+          "loop": true
+        },
+        "walk": {
+          "frames": [
+            4,
+            5,
+            6,
+            7,
+            8,
+            9
+          ],
+          "frameMs": 110,
+          "loop": true
+        },
+        "run": {
+          "frames": [
+            10,
+            11,
+            12,
+            13,
+            14,
+            15
+          ],
+          "frameMs": 85,
+          "loop": true
+        },
+        "attack": {
+          "frames": [
+            16,
+            17,
+            18,
+            19,
+            20,
+            21
+          ],
+          "frameMs": 90,
+          "loop": false
+        },
+        "skill": {
+          "frames": [
+            22,
+            23,
+            24,
+            25,
+            26,
+            27
+          ],
+          "frameMs": 110,
+          "loop": false
+        },
+        "hurt": {
+          "frames": [
+            28,
+            29
+          ],
+          "frameMs": 140,
+          "loop": false
+        },
+        "death": {
+          "frames": [
+            30,
+            31,
+            32,
+            33,
+            34,
+            35
+          ],
+          "frameMs": 140,
+          "loop": false
+        }
+      }
+    },
+    "hero_warrior_v5_armor_crimson": {
+      "id": "hero_warrior_v5_armor_crimson",
+      "image": "hero_warrior_v5_armor_crimson.png",
+      "frameWidth": 80,
+      "frameHeight": 96,
+      "directions": [
+        "n",
+        "e",
+        "s",
+        "w",
+        "ne",
+        "se",
+        "sw",
+        "nw"
+      ],
+      "frames": 36,
+      "kind": "hand-authored",
+      "animations": {
+        "idle": {
+          "frames": [
+            0,
+            1,
+            2,
+            3
+          ],
+          "frameMs": 190,
+          "loop": true
+        },
+        "walk": {
+          "frames": [
+            4,
+            5,
+            6,
+            7,
+            8,
+            9
+          ],
+          "frameMs": 110,
+          "loop": true
+        },
+        "run": {
+          "frames": [
+            10,
+            11,
+            12,
+            13,
+            14,
+            15
+          ],
+          "frameMs": 85,
+          "loop": true
+        },
+        "attack": {
+          "frames": [
+            16,
+            17,
+            18,
+            19,
+            20,
+            21
+          ],
+          "frameMs": 90,
+          "loop": false
+        },
+        "skill": {
+          "frames": [
+            22,
+            23,
+            24,
+            25,
+            26,
+            27
+          ],
+          "frameMs": 110,
+          "loop": false
+        },
+        "hurt": {
+          "frames": [
+            28,
+            29
+          ],
+          "frameMs": 140,
+          "loop": false
+        },
+        "death": {
+          "frames": [
+            30,
+            31,
+            32,
+            33,
+            34,
+            35
+          ],
+          "frameMs": 140,
+          "loop": false
+        }
+      }
+    },
+    "hero_warrior_v5_armor_azure": {
+      "id": "hero_warrior_v5_armor_azure",
+      "image": "hero_warrior_v5_armor_azure.png",
+      "frameWidth": 80,
+      "frameHeight": 96,
+      "directions": [
+        "n",
+        "e",
+        "s",
+        "w",
+        "ne",
+        "se",
+        "sw",
+        "nw"
+      ],
+      "frames": 36,
+      "kind": "hand-authored",
+      "animations": {
+        "idle": {
+          "frames": [
+            0,
+            1,
+            2,
+            3
+          ],
+          "frameMs": 190,
+          "loop": true
+        },
+        "walk": {
+          "frames": [
+            4,
+            5,
+            6,
+            7,
+            8,
+            9
+          ],
+          "frameMs": 110,
+          "loop": true
+        },
+        "run": {
+          "frames": [
+            10,
+            11,
+            12,
+            13,
+            14,
+            15
+          ],
+          "frameMs": 85,
+          "loop": true
+        },
+        "attack": {
+          "frames": [
+            16,
+            17,
+            18,
+            19,
+            20,
+            21
+          ],
+          "frameMs": 90,
+          "loop": false
+        },
+        "skill": {
+          "frames": [
+            22,
+            23,
+            24,
+            25,
+            26,
+            27
+          ],
+          "frameMs": 110,
+          "loop": false
+        },
+        "hurt": {
+          "frames": [
+            28,
+            29
+          ],
+          "frameMs": 140,
+          "loop": false
+        },
+        "death": {
+          "frames": [
+            30,
+            31,
+            32,
+            33,
+            34,
+            35
+          ],
+          "frameMs": 140,
+          "loop": false
+        }
+      }
+    },
+    "hero_warrior_v5_helm_crimson": {
+      "id": "hero_warrior_v5_helm_crimson",
+      "image": "hero_warrior_v5_helm_crimson.png",
+      "frameWidth": 80,
+      "frameHeight": 96,
+      "directions": [
+        "n",
+        "e",
+        "s",
+        "w",
+        "ne",
+        "se",
+        "sw",
+        "nw"
+      ],
+      "frames": 36,
+      "kind": "hand-authored",
+      "animations": {
+        "idle": {
+          "frames": [
+            0,
+            1,
+            2,
+            3
+          ],
+          "frameMs": 190,
+          "loop": true
+        },
+        "walk": {
+          "frames": [
+            4,
+            5,
+            6,
+            7,
+            8,
+            9
+          ],
+          "frameMs": 110,
+          "loop": true
+        },
+        "run": {
+          "frames": [
+            10,
+            11,
+            12,
+            13,
+            14,
+            15
+          ],
+          "frameMs": 85,
+          "loop": true
+        },
+        "attack": {
+          "frames": [
+            16,
+            17,
+            18,
+            19,
+            20,
+            21
+          ],
+          "frameMs": 90,
+          "loop": false
+        },
+        "skill": {
+          "frames": [
+            22,
+            23,
+            24,
+            25,
+            26,
+            27
+          ],
+          "frameMs": 110,
+          "loop": false
+        },
+        "hurt": {
+          "frames": [
+            28,
+            29
+          ],
+          "frameMs": 140,
+          "loop": false
+        },
+        "death": {
+          "frames": [
+            30,
+            31,
+            32,
+            33,
+            34,
+            35
+          ],
+          "frameMs": 140,
+          "loop": false
+        }
+      }
+    },
+    "hero_warrior_v5_helm_azure": {
+      "id": "hero_warrior_v5_helm_azure",
+      "image": "hero_warrior_v5_helm_azure.png",
+      "frameWidth": 80,
+      "frameHeight": 96,
+      "directions": [
+        "n",
+        "e",
+        "s",
+        "w",
+        "ne",
+        "se",
+        "sw",
+        "nw"
+      ],
+      "frames": 36,
+      "kind": "hand-authored",
+      "animations": {
+        "idle": {
+          "frames": [
+            0,
+            1,
+            2,
+            3
+          ],
+          "frameMs": 190,
+          "loop": true
+        },
+        "walk": {
+          "frames": [
+            4,
+            5,
+            6,
+            7,
+            8,
+            9
+          ],
+          "frameMs": 110,
+          "loop": true
+        },
+        "run": {
+          "frames": [
+            10,
+            11,
+            12,
+            13,
+            14,
+            15
+          ],
+          "frameMs": 85,
+          "loop": true
+        },
+        "attack": {
+          "frames": [
+            16,
+            17,
+            18,
+            19,
+            20,
+            21
+          ],
+          "frameMs": 90,
+          "loop": false
+        },
+        "skill": {
+          "frames": [
+            22,
+            23,
+            24,
+            25,
+            26,
+            27
+          ],
+          "frameMs": 110,
+          "loop": false
+        },
+        "hurt": {
+          "frames": [
+            28,
+            29
+          ],
+          "frameMs": 140,
+          "loop": false
+        },
+        "death": {
+          "frames": [
+            30,
+            31,
+            32,
+            33,
+            34,
+            35
+          ],
+          "frameMs": 140,
+          "loop": false
+        }
+      }
+    },
+    "hero_warrior_v5_wpn_greatsword": {
+      "id": "hero_warrior_v5_wpn_greatsword",
+      "image": "hero_warrior_v5_wpn_greatsword.png",
+      "frameWidth": 80,
+      "frameHeight": 96,
+      "directions": [
+        "n",
+        "e",
+        "s",
+        "w",
+        "ne",
+        "se",
+        "sw",
+        "nw"
+      ],
+      "frames": 36,
+      "kind": "hand-authored",
+      "animations": {
+        "idle": {
+          "frames": [
+            0,
+            1,
+            2,
+            3
+          ],
+          "frameMs": 190,
+          "loop": true
+        },
+        "walk": {
+          "frames": [
+            4,
+            5,
+            6,
+            7,
+            8,
+            9
+          ],
+          "frameMs": 110,
+          "loop": true
+        },
+        "run": {
+          "frames": [
+            10,
+            11,
+            12,
+            13,
+            14,
+            15
+          ],
+          "frameMs": 85,
+          "loop": true
+        },
+        "attack": {
+          "frames": [
+            16,
+            17,
+            18,
+            19,
+            20,
+            21
+          ],
+          "frameMs": 90,
+          "loop": false
+        },
+        "skill": {
+          "frames": [
+            22,
+            23,
+            24,
+            25,
+            26,
+            27
+          ],
+          "frameMs": 110,
+          "loop": false
+        },
+        "hurt": {
+          "frames": [
+            28,
+            29
+          ],
+          "frameMs": 140,
+          "loop": false
+        },
+        "death": {
+          "frames": [
+            30,
+            31,
+            32,
+            33,
+            34,
+            35
+          ],
+          "frameMs": 140,
+          "loop": false
+        }
+      }
+    },
+    "hero_warrior_v5_wpn_battleaxe": {
+      "id": "hero_warrior_v5_wpn_battleaxe",
+      "image": "hero_warrior_v5_wpn_battleaxe.png",
+      "frameWidth": 80,
+      "frameHeight": 96,
+      "directions": [
+        "n",
+        "e",
+        "s",
+        "w",
+        "ne",
+        "se",
+        "sw",
+        "nw"
+      ],
+      "frames": 36,
+      "kind": "hand-authored",
+      "animations": {
+        "idle": {
+          "frames": [
+            0,
+            1,
+            2,
+            3
+          ],
+          "frameMs": 190,
+          "loop": true
+        },
+        "walk": {
+          "frames": [
+            4,
+            5,
+            6,
+            7,
+            8,
+            9
+          ],
+          "frameMs": 110,
+          "loop": true
+        },
+        "run": {
+          "frames": [
+            10,
+            11,
+            12,
+            13,
+            14,
+            15
+          ],
+          "frameMs": 85,
+          "loop": true
+        },
+        "attack": {
+          "frames": [
+            16,
+            17,
+            18,
+            19,
+            20,
+            21
+          ],
+          "frameMs": 90,
+          "loop": false
+        },
+        "skill": {
+          "frames": [
+            22,
+            23,
+            24,
+            25,
+            26,
+            27
+          ],
+          "frameMs": 110,
+          "loop": false
+        },
+        "hurt": {
+          "frames": [
+            28,
+            29
+          ],
+          "frameMs": 140,
+          "loop": false
+        },
+        "death": {
+          "frames": [
+            30,
+            31,
+            32,
+            33,
+            34,
+            35
+          ],
+          "frameMs": 140,
+          "loop": false
+        }
+      }
+    },
+    "hero_warrior_v5_shield_crimson": {
+      "id": "hero_warrior_v5_shield_crimson",
+      "image": "hero_warrior_v5_shield_crimson.png",
+      "frameWidth": 80,
+      "frameHeight": 96,
+      "directions": [
+        "n",
+        "e",
+        "s",
+        "w",
+        "ne",
+        "se",
+        "sw",
+        "nw"
+      ],
+      "frames": 36,
+      "kind": "hand-authored",
+      "animations": {
+        "idle": {
+          "frames": [
+            0,
+            1,
+            2,
+            3
+          ],
+          "frameMs": 190,
+          "loop": true
+        },
+        "walk": {
+          "frames": [
+            4,
+            5,
+            6,
+            7,
+            8,
+            9
+          ],
+          "frameMs": 110,
+          "loop": true
+        },
+        "run": {
+          "frames": [
+            10,
+            11,
+            12,
+            13,
+            14,
+            15
+          ],
+          "frameMs": 85,
+          "loop": true
+        },
+        "attack": {
+          "frames": [
+            16,
+            17,
+            18,
+            19,
+            20,
+            21
+          ],
+          "frameMs": 90,
+          "loop": false
+        },
+        "skill": {
+          "frames": [
+            22,
+            23,
+            24,
+            25,
+            26,
+            27
+          ],
+          "frameMs": 110,
+          "loop": false
+        },
+        "hurt": {
+          "frames": [
+            28,
+            29
+          ],
+          "frameMs": 140,
+          "loop": false
+        },
+        "death": {
+          "frames": [
+            30,
+            31,
+            32,
+            33,
+            34,
+            35
+          ],
+          "frameMs": 140,
+          "loop": false
+        }
+      }
+    },
+    "hero_warrior_v5_shield_azure": {
+      "id": "hero_warrior_v5_shield_azure",
+      "image": "hero_warrior_v5_shield_azure.png",
+      "frameWidth": 80,
+      "frameHeight": 96,
+      "directions": [
+        "n",
+        "e",
+        "s",
+        "w",
+        "ne",
+        "se",
+        "sw",
+        "nw"
+      ],
+      "frames": 36,
+      "kind": "hand-authored",
+      "animations": {
+        "idle": {
+          "frames": [
+            0,
+            1,
+            2,
+            3
+          ],
+          "frameMs": 190,
+          "loop": true
+        },
+        "walk": {
+          "frames": [
+            4,
+            5,
+            6,
+            7,
+            8,
+            9
+          ],
+          "frameMs": 110,
+          "loop": true
+        },
+        "run": {
+          "frames": [
+            10,
+            11,
+            12,
+            13,
+            14,
+            15
+          ],
+          "frameMs": 85,
+          "loop": true
+        },
+        "attack": {
+          "frames": [
+            16,
+            17,
+            18,
+            19,
+            20,
+            21
+          ],
+          "frameMs": 90,
+          "loop": false
+        },
+        "skill": {
+          "frames": [
+            22,
+            23,
+            24,
+            25,
+            26,
+            27
+          ],
+          "frameMs": 110,
+          "loop": false
+        },
+        "hurt": {
+          "frames": [
+            28,
+            29
+          ],
+          "frameMs": 140,
+          "loop": false
+        },
+        "death": {
+          "frames": [
+            30,
+            31,
+            32,
+            33,
+            34,
+            35
+          ],
+          "frameMs": 140,
+          "loop": false
+        }
+      }
+    },
+    "hero_warrior_v5": {
+      "id": "hero_warrior_v5",
+      "image": "hero_warrior_v5.png",
+      "frameWidth": 80,
+      "frameHeight": 96,
+      "directions": [
+        "n",
+        "e",
+        "s",
+        "w",
+        "ne",
+        "se",
+        "sw",
+        "nw"
+      ],
+      "frames": 36,
+      "kind": "hand-authored",
+      "animations": {
+        "idle": {
+          "frames": [
+            0,
+            1,
+            2,
+            3
+          ],
+          "frameMs": 190,
+          "loop": true
+        },
+        "walk": {
+          "frames": [
+            4,
+            5,
+            6,
+            7,
+            8,
+            9
+          ],
+          "frameMs": 110,
+          "loop": true
+        },
+        "run": {
+          "frames": [
+            10,
+            11,
+            12,
+            13,
+            14,
+            15
+          ],
+          "frameMs": 85,
+          "loop": true
+        },
+        "attack": {
+          "frames": [
+            16,
+            17,
+            18,
+            19,
+            20,
+            21
+          ],
+          "frameMs": 90,
+          "loop": false
+        },
+        "skill": {
+          "frames": [
+            22,
+            23,
+            24,
+            25,
+            26,
+            27
+          ],
+          "frameMs": 110,
+          "loop": false
+        },
+        "hurt": {
+          "frames": [
+            28,
+            29
+          ],
+          "frameMs": 140,
+          "loop": false
+        },
+        "death": {
+          "frames": [
+            30,
+            31,
+            32,
+            33,
+            34,
+            35
+          ],
+          "frameMs": 140,
+          "loop": false
+        }
+      }
+    },
+    "hero_warrior_v5_azure": {
+      "id": "hero_warrior_v5_azure",
+      "image": "hero_warrior_v5_azure.png",
+      "frameWidth": 80,
+      "frameHeight": 96,
+      "directions": [
+        "n",
+        "e",
+        "s",
+        "w",
+        "ne",
+        "se",
+        "sw",
+        "nw"
+      ],
+      "frames": 36,
+      "kind": "hand-authored",
+      "animations": {
+        "idle": {
+          "frames": [
+            0,
+            1,
+            2,
+            3
+          ],
+          "frameMs": 190,
+          "loop": true
+        },
+        "walk": {
+          "frames": [
+            4,
+            5,
+            6,
+            7,
+            8,
+            9
+          ],
+          "frameMs": 110,
+          "loop": true
+        },
+        "run": {
+          "frames": [
+            10,
+            11,
+            12,
+            13,
+            14,
+            15
+          ],
+          "frameMs": 85,
+          "loop": true
+        },
+        "attack": {
+          "frames": [
+            16,
+            17,
+            18,
+            19,
+            20,
+            21
+          ],
+          "frameMs": 90,
+          "loop": false
+        },
+        "skill": {
+          "frames": [
+            22,
+            23,
+            24,
+            25,
+            26,
+            27
+          ],
+          "frameMs": 110,
+          "loop": false
+        },
+        "hurt": {
+          "frames": [
+            28,
+            29
+          ],
+          "frameMs": 140,
+          "loop": false
+        },
+        "death": {
+          "frames": [
+            30,
+            31,
+            32,
+            33,
+            34,
+            35
+          ],
+          "frameMs": 140,
+          "loop": false
+        }
+      }
     }
   },
   "itemIcons": {
@@ -3132,7 +4406,7 @@
     }
   },
   "classSheets": {
-    "warrior": "hero_warrior_v4",
+    "warrior": "hero_warrior_v5",
     "mage": "hero_mage_v2",
     "taoist": "hero_taoist_v2"
   },
@@ -3205,23 +4479,23 @@
     },
     "sets": {
       "warrior_crimson": {
-        "body": "hero_warrior_v4_body",
-        "cape": "hero_warrior_v4_cape_crimson",
-        "armor": "hero_warrior_v4_armor_crimson",
-        "helm": "hero_warrior_v4_helm_crimson",
-        "shield": "hero_warrior_v4_shield_crimson"
+        "body": "hero_warrior_v5_body",
+        "cape": "hero_warrior_v5_cape_crimson",
+        "armor": "hero_warrior_v5_armor_crimson",
+        "helm": "hero_warrior_v5_helm_crimson",
+        "shield": "hero_warrior_v5_shield_crimson"
       },
       "warrior_azure": {
-        "body": "hero_warrior_v4_body",
-        "cape": "hero_warrior_v4_cape_azure",
-        "armor": "hero_warrior_v4_armor_azure",
-        "helm": "hero_warrior_v4_helm_azure",
-        "shield": "hero_warrior_v4_shield_azure"
+        "body": "hero_warrior_v5_body",
+        "cape": "hero_warrior_v5_cape_azure",
+        "armor": "hero_warrior_v5_armor_azure",
+        "helm": "hero_warrior_v5_helm_azure",
+        "shield": "hero_warrior_v5_shield_azure"
       }
     },
     "weapons": {
-      "warrior_greatsword": "hero_warrior_v4_wpn_greatsword",
-      "warrior_battleaxe": "hero_warrior_v4_wpn_battleaxe"
+      "warrior_greatsword": "hero_warrior_v5_wpn_greatsword",
+      "warrior_battleaxe": "hero_warrior_v5_wpn_battleaxe"
     }
   }
 }

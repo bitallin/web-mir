@@ -15,18 +15,20 @@ from .scene import glow, material
 
 def materials():
     return {
-        "skin": material("skin", (0.74, 0.54, 0.40), roughness=0.62),
-        "skin_dark": material("skin_dark", (0.50, 0.33, 0.24), roughness=0.66),
-        "hair": material("hair", (0.055, 0.035, 0.025), roughness=0.9),
-        "cloth": material("cloth", (0.055, 0.045, 0.04), roughness=0.94, bump=0.16, scale=150),
-        "leather": material("leather", (0.10, 0.065, 0.04), roughness=0.82, bump=0.12, scale=120),
-        "steel": material("steel", (0.55, 0.57, 0.62), metallic=0.95, roughness=0.2),
-        "steel_dark": material("steel_dark", (0.24, 0.26, 0.30), metallic=0.88, roughness=0.32),
-        "gold": material("gold", (0.78, 0.55, 0.13), metallic=0.92, roughness=0.22),
-        "silver": material("silver", (0.72, 0.74, 0.80), metallic=0.92, roughness=0.24),
-        "crimson": material("crimson", (0.42, 0.035, 0.03), metallic=0.24, roughness=0.4, bump=0.03, scale=90),
-        "crimson_dark": material("crimson_dark", (0.09, 0.012, 0.01), metallic=0.3, roughness=0.46),
-        "crimson_cloth": material("crimson_cloth", (0.33, 0.025, 0.03), roughness=0.94, bump=0.18, scale=120),
+        "skin": material("skin", (0.78, 0.58, 0.44), roughness=0.62),
+        "skin_dark": material("skin_dark", (0.54, 0.36, 0.27), roughness=0.66),
+        "hair": material("hair", (0.07, 0.045, 0.03), roughness=0.9),
+        # The value floor matters more than hue: v4's near-black underlayer is
+        # what turned the 80x96 sprite into a silhouette with no read.
+        "cloth": material("cloth", (0.115, 0.095, 0.082), roughness=0.94, bump=0.16, scale=150),
+        "leather": material("leather", (0.17, 0.105, 0.062), roughness=0.82, bump=0.12, scale=120),
+        "steel": material("steel", (0.58, 0.60, 0.65), metallic=0.95, roughness=0.2),
+        "steel_dark": material("steel_dark", (0.31, 0.33, 0.37), metallic=0.88, roughness=0.32),
+        "gold": material("gold", (0.82, 0.58, 0.14), metallic=0.92, roughness=0.22),
+        "silver": material("silver", (0.74, 0.76, 0.82), metallic=0.92, roughness=0.24),
+        "crimson": material("crimson", (0.47, 0.055, 0.045), metallic=0.24, roughness=0.4, bump=0.03, scale=90),
+        "crimson_dark": material("crimson_dark", (0.15, 0.022, 0.02), metallic=0.3, roughness=0.46),
+        "crimson_cloth": material("crimson_cloth", (0.37, 0.035, 0.04), roughness=0.94, bump=0.18, scale=120),
         "azure": material("azure", (0.055, 0.13, 0.32), metallic=0.3, roughness=0.38, bump=0.03, scale=90),
         "azure_dark": material("azure_dark", (0.015, 0.03, 0.08), metallic=0.34, roughness=0.44),
         "azure_cloth": material("azure_cloth", (0.03, 0.06, 0.16), roughness=0.94, bump=0.18, scale=120),
@@ -241,56 +243,62 @@ def build_armor_crimson(m, parts):
     tag(g.grid_sheet("cuirass_front", 17, 10, front, m["crimson"], thickness=0.020), "chest", parts)
     tag(g.grid_sheet("cuirass_back", 15, 9, back, m["crimson_dark"], thickness=0.018), "chest", parts)
     # Gold collar and waist bands; the sternum ridge catches the key light.
-    tag(g.ring("cuirass_collar", (0, -0.005, 1.522), 0.192, 0.145, 0.008, m["gold"]), "chest", parts)
-    tag(g.ring("cuirass_waist", (0, -0.005, 1.045), 0.188, 0.142, 0.008, m["gold"]), "chest", parts)
+    tag(g.ring("cuirass_collar", (0, -0.005, 1.522), 0.192, 0.145, 0.012, m["gold"]), "chest", parts)
+    tag(g.ring("cuirass_waist", (0, -0.005, 1.045), 0.188, 0.142, 0.012, m["gold"]), "chest", parts)
     tag(g.tube("sternum", [(0, -0.162, 1.090), (0, -0.170, 1.320), (0, -0.150, 1.505)], [0.011, 0.014, 0.010], m["gold"], sides=8), "chest", parts)
+    # One gold emblem is the chest focal point at 80x96; filigree alone is noise.
+    tag(g.box("emblem_v", (0.013, 0.012, 0.100), (0, -0.176, 1.300), m["gold"], bevel=0.004), "chest", parts)
+    tag(g.box("emblem_h", (0.072, 0.012, 0.017), (0, -0.176, 1.334), m["gold"], bevel=0.004), "chest", parts)
     tag(g.shell("gorget", 0.120, (1.0, 0.85, 0.60), (0, 0, 1.555), m["steel_dark"], cut_z=-0.15, thickness=0.012), "chest", parts)
     # Two abdominal lames break the smooth cuirass into readable armour bands.
     for index, (z0, z1) in enumerate(((1.115, 1.075), (1.070, 1.035))):
         tag(arc_plate(f"ab_lame.{index}", z0, z1, 0.190, 0.144, -1.05, 1.05, m["crimson_dark"], thickness=0.010, nu=10, nv=2), "chest", parts)
-        tag(g.ring(f"ab_lame_hem.{index}", (0, 0, z1 + 0.002), 0.192, 0.146, 0.005, m["gold"], segments=28), "chest", parts)
+        tag(g.ring(f"ab_lame_hem.{index}", (0, 0, z1 + 0.002), 0.192, 0.146, 0.009, m["gold"], segments=28), "chest", parts)
 
     # Faulds: three flared lames, front / back / sides, each with a gold hem.
     for band, (z0, z1, rx, ry) in enumerate(((1.020, 0.965, 0.145, 0.118), (0.960, 0.910, 0.152, 0.123), (0.905, 0.860, 0.159, 0.128))):
         for name, a0, a1 in (("front", -1.15, 1.15), ("left", 1.15, 2.0), ("right", -2.0, -1.15), ("back", 2.0, 4.28)):
-            mat = m["crimson"] if (band + len(name)) % 2 == 0 else m["crimson_dark"]
+            # Steel faulds under a crimson cuirass give the skirt a value break.
+            mat = m["steel_dark"] if (band + len(name)) % 2 == 0 else m["crimson_dark"]
             tag(arc_plate(f"fauld.{band}.{name}", z0, z1, rx, ry, a0, a1, mat, thickness=0.014, nu=10, nv=2), "hips", parts)
-        tag(g.ring(f"fauld_hem.{band}", (0, 0, z1 + 0.004), rx + 0.004, ry + 0.004, 0.006, m["gold"], segments=32), "hips", parts)
+        tag(g.ring(f"fauld_hem.{band}", (0, 0, z1 + 0.004), rx + 0.004, ry + 0.004, 0.010, m["gold"], segments=32), "hips", parts)
 
     # Pauldrons: three stacked lames and a gold rim / spike.
     for sign, side in ((1, "L"), (-1, "R")):
-        for index, (dz, radius, mat) in enumerate(((0.045, 0.105, m["crimson"]), (0.005, 0.095, m["crimson_dark"]), (-0.030, 0.085, m["crimson"]))):
+        # Steel pauldrons over a crimson coat: at 80x96 the shoulders are the
+        # first thing the eye reads, so they carry the cool value break.
+        for index, (dz, radius, mat) in enumerate(((0.045, 0.118, m["steel"]), (0.005, 0.108, m["steel_dark"]), (-0.030, 0.098, m["steel"]))):
             tag(
                 g.shell(
                     f"pauldron.{side}.{index}",
                     radius,
-                    (1.15, 1.0, 0.38),
-                    (sign * 0.248, 0, 1.505 + dz),
+                    (1.18, 1.0, 0.40),
+                    (sign * 0.258, 0, 1.505 + dz),
                     mat,
                     cut_z=-0.12,
-                    thickness=0.018,
-                    rotation=(0, math.radians(-12 * sign), 0),
+                    thickness=0.020,
+                    rotation=(0, math.radians(-14 * sign), 0),
                 ),
                 "chest",
                 parts,
             )
-        tag(g.ring(f"pauldron_rim.{side}", (sign * 0.248, 0, 1.548), 0.108, 0.098, 0.007, m["gold"], segments=24), "chest", parts)
-        tag(g.cone(f"pauldron_spike.{side}", 0.022, 0.0, 0.090, (sign * 0.278, 0, 1.572), m["gold"], rotation=(0, math.radians(30 * sign), 0), vertices=10), "chest", parts)
+        tag(g.ring(f"pauldron_rim.{side}", (sign * 0.258, 0, 1.552), 0.121, 0.108, 0.011, m["gold"], segments=24), "chest", parts)
+        tag(g.cone(f"pauldron_spike.{side}", 0.031, 0.0, 0.120, (sign * 0.292, 0, 1.578), m["gold"], rotation=(0, math.radians(32 * sign), 0), vertices=10), "chest", parts)
 
     # Arms.
     for sign, side in ((1, "L"), (-1, "R")):
-        tag(g.shell(f"rerebrace.{side}", 0.080, (1.0, 1.0, 1.95), (sign * 0.283, 0, 1.370), m["crimson_dark"], cut_z=-0.45, thickness=0.014), f"upperarm.{side}", parts)
-        tag(g.shell(f"vambrace.{side}", 0.066, (1.0, 1.0, 2.10), (sign * 0.352, -0.004, 1.120), m["crimson"], cut_z=-0.48, thickness=0.014), f"forearm.{side}", parts)
+        tag(g.shell(f"rerebrace.{side}", 0.082, (1.0, 1.0, 1.95), (sign * 0.283, 0, 1.370), m["steel_dark"], cut_z=-0.45, thickness=0.016), f"upperarm.{side}", parts)
+        tag(g.shell(f"vambrace.{side}", 0.070, (1.0, 1.0, 2.10), (sign * 0.352, -0.004, 1.120), m["steel"], cut_z=-0.48, thickness=0.016), f"forearm.{side}", parts)
         tag(g.sphere(f"elbow.{side}", 0.056, (sign * 0.322, -0.004, 1.250), m["gold"], scale=(1.0, 1.0, 0.9)), f"forearm.{side}", parts)
         tag(g.box(f"gauntlet.{side}", (0.062, 0.074, 0.082), (sign * 0.386, -0.020, 0.936), m["steel_dark"], bevel=0.018, subsurf=1), f"hand.{side}", parts)
 
     # Legs.
     for sign, side in ((1, "L"), (-1, "R")):
-        tag(g.shell(f"thigh_plate.{side}", 0.092, (1.0, 1.0, 1.75), (sign * 0.114, -0.004, 0.750), m["crimson_dark"], cut_z=-0.42, thickness=0.014), f"thigh.{side}", parts)
-        tag(g.shell(f"greave.{side}", 0.074, (1.0, 1.0, 2.55), (sign * 0.121, -0.002, 0.350), m["crimson"], cut_z=-0.45, thickness=0.014), f"shin.{side}", parts)
+        tag(g.shell(f"thigh_plate.{side}", 0.094, (1.0, 1.0, 1.75), (sign * 0.114, -0.004, 0.750), m["steel_dark"], cut_z=-0.42, thickness=0.016), f"thigh.{side}", parts)
+        tag(g.shell(f"greave.{side}", 0.078, (1.0, 1.0, 2.55), (sign * 0.121, -0.002, 0.350), m["steel"], cut_z=-0.45, thickness=0.016), f"shin.{side}", parts)
         tag(g.sphere(f"knee.{side}", 0.064, (sign * 0.121, -0.034, 0.580), m["gold"], scale=(1.0, 1.05, 0.86)), f"shin.{side}", parts)
-        tag(g.box(f"sabaton.{side}", (0.100, 0.225, 0.100), (sign * 0.122, -0.062, 0.062), m["leather"], bevel=0.022, subsurf=1), f"foot.{side}", parts)
-        tag(g.box(f"sabaton_toe.{side}", (0.092, 0.070, 0.060), (sign * 0.122, -0.168, 0.044), m["steel_dark"], bevel=0.014, subsurf=1), f"foot.{side}", parts)
+        tag(g.box(f"sabaton.{side}", (0.108, 0.245, 0.112), (sign * 0.122, -0.062, 0.066), m["steel"], bevel=0.022, subsurf=1), f"foot.{side}", parts)
+        tag(g.box(f"sabaton_toe.{side}", (0.096, 0.072, 0.064), (sign * 0.122, -0.178, 0.046), m["steel_dark"], bevel=0.014, subsurf=1), f"foot.{side}", parts)
 
     # Belt, tabard and gold buckle.
     tag(g.box("belt", (0.180, 0.138, 0.042), (0, 0, 1.045), m["leather"], bevel=0.012, subsurf=1), "hips", parts)
@@ -313,7 +321,7 @@ def build_armor_crimson(m, parts):
         )
 
     for index, point in enumerate(((-0.12, 1.49), (0.12, 1.49), (-0.13, 1.14), (0.13, 1.14))):
-        tag(g.sphere(f"rivet.{index}", 0.010, (point[0], -0.158, point[1]), m["gold"], segments=8, rings=5), "chest", parts)
+        tag(g.sphere(f"rivet.{index}", 0.014, (point[0], -0.160, point[1]), m["gold"], segments=8, rings=5), "chest", parts)
 
 
 # --------------------------------------------------------------------- azure
@@ -405,6 +413,7 @@ def build_armor_azure(m, parts):
         tag(g.shell(f"azure_thigh.{side}", 0.088, (1.0, 1.0, 1.7), (sign * 0.114, -0.004, 0.750), m["azure_dark"], cut_z=-0.42, thickness=0.012), f"thigh.{side}", parts)
         tag(g.shell(f"azure_greave.{side}", 0.072, (1.0, 1.0, 2.3), (sign * 0.121, -0.002, 0.330), m["azure"], cut_z=-0.45, thickness=0.012), f"shin.{side}", parts)
         tag(g.sphere(f"azure_knee.{side}", 0.060, (sign * 0.121, -0.034, 0.550), m["silver"], scale=(1.0, 1.05, 0.86)), f"shin.{side}", parts)
+        tag(g.box(f"azure_sabaton.{side}", (0.106, 0.240, 0.110), (sign * 0.122, -0.062, 0.065), m["steel_dark"], bevel=0.022, subsurf=1), f"foot.{side}", parts)
     tag(g.box("azure_belt", (0.170, 0.132, 0.038), (0, 0, 1.040), m["azure_dark"], bevel=0.010, subsurf=1), "hips", parts)
     tag(g.box("azure_buckle", (0.042, 0.022, 0.044), (0, -0.142, 1.040), m["silver"], bevel=0.008, subsurf=1), "hips", parts)
     # Coat tails split at the front for leg readability.
@@ -458,12 +467,12 @@ def build_helm_crimson(m, parts):
             g.tube(
                 f"horn.{side}",
                 [
-                    (sign * 0.128, 0.020, 1.870),
-                    (sign * 0.170, 0.045, 1.910),
-                    (sign * 0.198, 0.085, 1.950),
-                    (sign * 0.204, 0.125, 1.978),
+                    (sign * 0.132, 0.020, 1.868),
+                    (sign * 0.184, 0.050, 1.918),
+                    (sign * 0.218, 0.090, 1.970),
+                    (sign * 0.238, 0.135, 2.010),
                 ],
-                [0.025, 0.018, 0.011, 0.004],
+                [0.034, 0.026, 0.016, 0.005],
                 m["gold"],
                 sides=8,
             ),
@@ -566,9 +575,9 @@ def _place(obj, local, parts, transform=_weapon_transform):
 
 
 def build_weapon_greatsword(m, parts):
-    _place(g.cone("sword_tip", 0.042, 0.0, 0.110, (0, 0, 0), m["steel"], vertices=4), (0, 0, 0.855), parts)
-    _place(g.tapered("sword_blade", (0.048, 0.011), (0.038, 0.009), 0.560, (0, 0, 0), m["steel"], bevel=0.006), (0, 0, 0.520), parts)
-    _place(g.box("sword_fuller", (0.009, 0.013, 0.440), (0, 0, 0), m["steel_dark"], bevel=0.004), (0, 0, 0.520), parts)
+    _place(g.cone("sword_tip", 0.054, 0.0, 0.130, (0, 0, 0), m["steel"], vertices=4), (0, 0, 0.915), parts)
+    _place(g.tapered("sword_blade", (0.054, 0.012), (0.044, 0.010), 0.620, (0, 0, 0), m["steel"], bevel=0.006), (0, 0, 0.580), parts)
+    _place(g.box("sword_fuller", (0.010, 0.014, 0.500), (0, 0, 0), m["steel_dark"], bevel=0.004), (0, 0, 0.580), parts)
     _place(g.box("sword_crossguard", (0.100, 0.022, 0.026), (0, 0, 0), m["gold"], bevel=0.010, subsurf=1), (0, 0, 0.185), parts)
     for sign in (-1, 1):
         _place(g.sphere(f"sword_quillon.{sign}", 0.022, (0, 0, 0), m["gold"], scale=(1.0, 0.8, 0.8)), (sign * 0.102, 0, 0.185), parts)
@@ -600,30 +609,30 @@ def build_shield(m, parts, variant: str):
 
     def surface(u, v):
         # Kite: wide at the top, pointed at the bottom, curved towards the viewer.
-        half = 0.155 * (1.0 - 0.78 * max(0.0, v - 0.52) / 0.48)
+        half = 0.176 * (1.0 - 0.78 * max(0.0, v - 0.52) / 0.48)
         x = cx + (u - 0.5) * 2 * half
-        z = cz + 0.205 - v * 0.400
+        z = cz + 0.225 - v * 0.440
         y = cy - 0.024 * math.sin(u * math.pi) - 0.010 * v
         return (x, y, z)
 
     tag(g.grid_sheet(f"shield_face_{variant}", 13, 15, surface, field, thickness=0.020), "forearm.L", parts)
     border = [
-        (cx - 0.155, cy - 0.004, cz + 0.205),
-        (cx - 0.160, cy - 0.020, cz + 0.145),
-        (cx - 0.140, cy - 0.022, cz - 0.020),
-        (cx - 0.075, cy - 0.020, cz - 0.135),
-        (cx, cy - 0.018, cz - 0.205),
-        (cx + 0.075, cy - 0.020, cz - 0.135),
-        (cx + 0.140, cy - 0.022, cz - 0.020),
-        (cx + 0.160, cy - 0.020, cz + 0.145),
-        (cx + 0.155, cy - 0.004, cz + 0.205),
-        (cx, cy - 0.008, cz + 0.205),
-        (cx - 0.155, cy - 0.004, cz + 0.205),
+        (cx - 0.176, cy - 0.004, cz + 0.225),
+        (cx - 0.182, cy - 0.020, cz + 0.160),
+        (cx - 0.158, cy - 0.022, cz - 0.022),
+        (cx - 0.085, cy - 0.020, cz - 0.150),
+        (cx, cy - 0.018, cz - 0.225),
+        (cx + 0.085, cy - 0.020, cz - 0.150),
+        (cx + 0.158, cy - 0.022, cz - 0.022),
+        (cx + 0.182, cy - 0.020, cz + 0.160),
+        (cx + 0.176, cy - 0.004, cz + 0.225),
+        (cx, cy - 0.008, cz + 0.225),
+        (cx - 0.176, cy - 0.004, cz + 0.225),
     ]
-    tag(g.tube(f"shield_rim_{variant}", border, [0.011] * len(border), trim, sides=6), "forearm.L", parts)
-    tag(g.sphere(f"shield_boss_{variant}", 0.045, (cx, cy - 0.050, cz + 0.025), m["steel"], scale=(1.0, 0.55, 1.0)), "forearm.L", parts)
+    tag(g.tube(f"shield_rim_{variant}", border, [0.013] * len(border), trim, sides=6), "forearm.L", parts)
+    tag(g.sphere(f"shield_boss_{variant}", 0.050, (cx, cy - 0.052, cz + 0.025), m["steel"], scale=(1.0, 0.55, 1.0)), "forearm.L", parts)
     tag(g.ring(f"shield_boss_ring_{variant}", (cx, cy - 0.038, cz + 0.025), 0.055, 0.022, 0.008, trim, rotation=(math.radians(90), 0, 0)), "forearm.L", parts)
-    tag(g.box(f"shield_stripe_{variant}", (0.024, 0.010, 0.260), (cx, cy - 0.028, cz + 0.020), trim, bevel=0.004, rotation=(math.radians(0), math.radians(18), math.radians(0))), "forearm.L", parts)
+    tag(g.box(f"shield_stripe_{variant}", (0.024, 0.010, 0.290), (cx, cy - 0.028, cz + 0.020), trim, bevel=0.004, rotation=(math.radians(0), math.radians(18), math.radians(0))), "forearm.L", parts)
     tag(g.box(f"shield_strap_{variant}", (0.036, 0.095, 0.028), (cx + 0.050, cy + 0.030, cz + 0.045), m["leather"], bevel=0.008), "forearm.L", parts)
 
 

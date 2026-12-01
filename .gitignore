@@ -24,3 +24,7 @@ blob-report/
 # Local infrastructure state
 infra/docker/data/
 infra/docker/nginx/certs/
+
+# Python bytecode from the Blender studio scripts
+__pycache__/
+*.pyc

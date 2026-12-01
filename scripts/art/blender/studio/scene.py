@@ -123,12 +123,16 @@ def _add_light(name: str, location, energy: float, color, angle: float = 12) -> 
 
 def build_lights() -> None:
     # Fixed screen-left key, cool fill and warm rim; the actor rotates, not the light.
-    _add_light("key", (-3.0, 2.6, 5.6), 4.4, (1.0, 0.95, 0.86), 10)
-    _add_light("fill", (3.2, 2.6, 2.6), 1.1, (0.60, 0.74, 1.0), 28)
-    _add_light("rim", (-2.4, -2.8, 4.0), 3.2, (1.0, 0.78, 0.55), 12)
+    # Metals are lit by the environment: with a near-black world the steel
+    # shoulders rendered as dark holes and the built sprite median sat at 49.
+    _add_light("key", (-3.0, 2.6, 5.6), 4.2, (1.0, 0.95, 0.86), 10)
+    _add_light("fill", (3.2, 2.6, 2.6), 2.0, (0.62, 0.75, 1.0), 28)
+    _add_light("rim", (-2.4, -2.8, 4.0), 3.0, (1.0, 0.78, 0.55), 12)
+    # Soft frontal bounce keeps the shadow side and steel readable at 80x96.
+    _add_light("bounce", (0.0, -4.0, 2.2), 1.2, (1.0, 0.92, 0.85), 60)
     world = bpy.data.worlds.new("world")
     world.use_nodes = True
     background = next(node for node in world.node_tree.nodes if node.type == "BACKGROUND")
-    background.inputs["Color"].default_value = (0.05, 0.06, 0.08, 1.0)
-    background.inputs["Strength"].default_value = 0.5
+    background.inputs["Color"].default_value = (0.16, 0.18, 0.22, 1.0)
+    background.inputs["Strength"].default_value = 0.9
     bpy.context.scene.world = world

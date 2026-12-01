@@ -158,7 +158,7 @@ test('the hero and the wolf render matching eight-direction sheets', async ({ br
   const self = await appearance(page);
   expect(wolf?.row).toBe(wolf?.facing);
   expect(wolf?.frame.split(':')[0]).toBe(String(wolf?.row));
-  expect(self?.textureKey).toBe('appearance-hero_warrior_v4_body');
+  expect(self?.textureKey).toBe('appearance-hero_warrior_v5_body');
   expect(self?.row).toBe(self?.facing);
 
   // One basic swing: the client must play the hero attack clip, the wolf hurt

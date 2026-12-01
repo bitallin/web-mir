@@ -23,27 +23,31 @@
 范围：
 
 1. `scripts/art/blender/studio/`：场景、几何、骨架、姿势、渲染模块；
-2. `render_warrior.py`：预览与正式渲染 CLI；
-3. `content/assets/buildCharacterV4.ts`：降采样、分带、墨线、图集、元数据、
-   校验、`build-report.json`；
-4. 契约：36 帧上限、`run`/`skill` 片段、manifest `appearance` 段；
-5. 预览：源帧/图集 contact sheet + 真实浏览器截图；
-6. 文档：PROVENANCE 记录 ComfyUI/Blender 参数。
+2. `render_warrior.py`：预览与正式渲染 CLI（`--out` 可输出到新母版目录）；
+3. `content/assets/buildCharacter.ts`：按 `--actor v4|v5` 构建降采样、分带、
+   墨线、图集、元数据、`build-report.json`；新母版不再复制构建脚本；
+4. `scripts/art/qaAtlas.ts`（`pnpm art:qa`）：比例/明度/运动/锚点/色相门禁；
+5. `scripts/art/contactSheet.ts`（`pnpm art:sheet`）：草地背景评审图；
+6. 契约：36 帧上限、`run`/`skill` 片段、manifest `appearance` 段；
+7. 文档：PROVENANCE 记录 ComfyUI/Blender 参数；ADR-073 限定 AI 边界。
 
 验收：
 
-- 预览 < 1 分钟，正式渲染可后台完成；
+- 预览 < 1 分钟，正式渲染可后台完成（实测 8 方向 × 36 帧 × 11 层约 20 分钟）；
 - 构建重复执行字节一致；
 - 尺寸/透明/锚点/帧表校验能拒绝坏输入；
+- `pnpm art:qa` 对 v4 能指出明度/运动问题，对 v5 全绿；
 - `pnpm typecheck` 通过。
 
 ## 阶段 3：战士完整生产与游戏集成
 
 ### 3.1 角色与装备
 
-- 战士 v4 身体：约 6.2 头身、宽肩、清晰的脸/胡须/手；
-- 护甲两套：`crimson`（重板甲、披风、角盔）与 `azure`（鳞甲/半披风、
-  翼盔），轮廓可区分；
+- 战士 v5 身体：约 6.2 头身、宽肩、清晰的脸/胡须/手；头 + 盔较 v4 收小
+  约 10%（骨骼缩放），避免「头大身短」；
+- 护甲两套：`crimson`（钢肩/钢胫 + 绯红胸甲、披风、角盔）与 `azure`
+  （鳞甲/半披风、翼盔），轮廓可区分；钢/主体/金/皮革必须形成明度分区；
+- 盾、剑、角在 80×96 下必须可辨（v4 的细金边会被降采样吃掉）；
 - 头盔两顶、武器两把（巨剑/战斧）、盾一面；
 - 六图层独立建模、同一骨架绑定；
 - 装备切换后外观真实变化。
@@ -67,10 +71,12 @@
 
 - 真实浏览器 1280×720 / 1600×1000：待机、行走、奔跑、普攻、技能、受击、
   死亡、两套护甲、两把武器、双人换装可见；
-- 图集与源帧 contact sheet；
+- 图集与源帧 contact sheet（1× 与 3×，草地背景）；
+- `pnpm art:qa` 全绿（比例/明度/运动/锚点/色相）；
 - `pnpm lint/typecheck/test/build`；
-- 相关 E2E（外观、战斗样板、多人）；
-- `docs/phase-reports/alpha-06/warrior-v4/`。
+- 相关 E2E（classes / equipment / combatSample）；
+- `docs/phase-reports/alpha-06/warrior-v5/`（v4 证据保留在
+  `warrior-v4/` 作为对照）。
 
 ## 阶段 4：验收与后续扩展（待阶段 3 完成）
 

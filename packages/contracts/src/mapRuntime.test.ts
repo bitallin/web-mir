@@ -278,7 +278,7 @@ describe('asset manifest', () => {
 
   it('maps a class to an override sheet and rejects dangling references', () => {
     const manifest = assetManifestSchema.parse(rawAssetManifest);
-    expect(manifest.classSheets?.warrior).toBe('hero_warrior_v4');
+    expect(manifest.classSheets?.warrior).toBe('hero_warrior_v5');
     expect(manifest.classSheets?.mage).toBe('hero_mage_v2');
     expect(manifest.classSheets?.taoist).toBe('hero_taoist_v2');
     const broken = {

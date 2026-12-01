@@ -132,7 +132,7 @@ for (const classId of ['warrior', 'mage', 'taoist'] as const) {
     const { page } = await registerWorld(browser, CHARACTER_PREFIX[classId], classId);
 
     const expectedTexture =
-      classId === 'warrior' ? 'appearance-hero_warrior_v4_body' : `character-${classId}`;
+      classId === 'warrior' ? 'appearance-hero_warrior_v5_body' : `character-${classId}`;
     await expect
       .poll(async () => (await appearance(page))?.textureKey, { timeout: 20_000 })
       .toBe(expectedTexture);

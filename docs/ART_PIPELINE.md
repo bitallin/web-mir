@@ -38,6 +38,16 @@
 原则：不为了使用 AI 工具而使用 AI 工具。当前质量瓶颈在几何、比例、动作与
 图层组织，不在「有没有生成模型」。
 
+### 2.1 AI 图像的边界（ADR-073，2026-12-01 实测）
+
+把 v4 合成帧交给 Qwen 2.1 参考图重绘：s 方向 idle 质量显著提升（可作设计
+目标），s 方向 attack 细节漂移，e 方向侧视被误读成 3/4 背视。本机无
+ControlNet/LoRA，无法约束姿势与身份，因此：
+
+- AI 只产出**单方向设计目标/材质参考**，进 `content/assets/concepts/`；
+- 正式帧一律 Blender 确定性烘焙，逐帧独立生成**禁止**；
+- 设计目标必须人工评审后再反哺几何/材质，不能直接当帧用。
+
 2026-12-01 复查：概念阶段**已解除阻塞并跑通**。模板库工作流仍因
 `ECONNRESET` 拉不下来（`generate_image` / `run_template` 不可用），但直连
 ComfyUI 的 HTTP API（`COMFYUI_URL=http://10.30.0.23:8783`）可以提交仓库内的
@@ -77,7 +87,7 @@ scripts/art/blender/render_warrior.py   CLI
 
 ### 3.3 构建（TypeScript，确定性）
 
-`content/assets/buildCharacterV4.ts`：
+`content/assets/buildCharacter.ts`（`--actor v5`，v4 保留）：
 
 1. 读取源图，校验 320×384；
 2. 4× 降采样（预乘 alpha）；
@@ -110,8 +120,10 @@ COMFYUI_URL=http://10.30.0.23:8783 pnpm art:concepts -- --only class-mage-v4 --f
 # 正式（8 方向 × 36 帧 × 6 图层 × 变体）
 /opt/blender/blender -b -P scripts/art/blender/render_warrior.py -- --all
 
-# 构建 + 校验
-pnpm exec tsx content/assets/buildCharacterV4.ts
+# 构建 + 校验（--actor 选择母版版本）
+pnpm exec tsx content/assets/buildCharacter.ts --actor v5
+pnpm art:qa                 # 比例/明度/运动/锚点/色相门禁
+pnpm art:sheet -- --scale 2 # 草地背景 contact sheet
 
 # manifest/图集变化后
 pnpm maps:compile
@@ -139,6 +151,8 @@ pnpm test
 | 3D 感       | 平滑法线 + 连续渐变 | 构建期分带 + 墨线；材质降噪                     |
 | 图集内存高  | 六图层 × 36 列      | 只加载当前外观；记录 TD-CLI-43；后续做紧裁/分片 |
 | AI 帧不一致 | 直接用生成图当帧    | AI 只做概念；正式帧由 3D 烘焙                   |
+| 钢甲发黑    | 世界环境光过暗，金属只反射环境 | 世界色 0.16/0.18/0.22、强度 0.9 + 正面补光 1.2 |
+| 动作发死    | 单一正弦采样出重复帧 | 关键姿势手写；`art:qa` 检查相邻帧差/唯一帧      |
 
 ## 7. 评审清单（真实游戏尺寸）
 

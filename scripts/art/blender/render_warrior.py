@@ -18,7 +18,7 @@ from studio.scene import DIRECTIONS, PREVIEW_SAMPLES, RENDER_SAMPLES  # noqa: E4
 from studio.warrior import build_character  # noqa: E402
 
 
-def parse_args() -> tuple[bool, int, set[str] | None, tuple[str, ...] | None, tuple[int, ...] | None]:
+def parse_args() -> tuple[bool, int, set[str] | None, tuple[str, ...] | None, tuple[int, ...] | None, str | None]:
     argv = sys.argv[sys.argv.index("--") + 1 :] if "--" in sys.argv else []
     preview = "--preview" in argv or "--all" not in argv
     samples = PREVIEW_SAMPLES if preview else RENDER_SAMPLES
@@ -36,15 +36,19 @@ def parse_args() -> tuple[bool, int, set[str] | None, tuple[str, ...] | None, tu
     frames = None
     if "--frames" in argv:
         frames = tuple(int(value) for value in argv[argv.index("--frames") + 1].split(","))
-    return preview, samples, only, directions, frames
+    source_dir = None
+    if "--out" in argv:
+        source_dir = os.path.abspath(argv[argv.index("--out") + 1])
+    return preview, samples, only, directions, frames, source_dir
 
 
 if __name__ == "__main__":
-    preview, samples, only, directions, frames = parse_args()
+    preview, samples, only, directions, frames, source_dir = parse_args()
     print(
-        f"warrior v4: preview={preview}, samples={samples}, "
+        f"warrior: preview={preview}, samples={samples}, "
         f"groups={sorted(only) if only else 'all'}, "
-        f"directions={directions or 'default'}, frames={frames or 'default'}",
+        f"directions={directions or 'default'}, frames={frames or 'default'}, "
+        f"out={source_dir or 'default (v4)'}",
         flush=True,
     )
     render_groups(
@@ -54,4 +58,5 @@ if __name__ == "__main__":
         only=only,
         directions=directions,
         frames=frames,
+        source_dir=source_dir,
     )

@@ -1,0 +1,454 @@
+{
+  "actor": "hero_warrior_v5",
+  "frame": [
+    80,
+    96
+  ],
+  "directions": {
+    "n": {
+      "height": 0.781,
+      "width": 0.625,
+      "luminance": {
+        "p5": 18,
+        "p50": 65,
+        "p95": 159
+      },
+      "colour": {
+        "clusters": 4,
+        "hues": [
+          0,
+          7,
+          11
+        ],
+        "neutral": 36
+      },
+      "clips": {
+        "idle": {
+          "unique": 4,
+          "minimumChange": 7,
+          "anchor": 95
+        },
+        "walk": {
+          "unique": 6,
+          "minimumChange": 38,
+          "anchor": 95
+        },
+        "run": {
+          "unique": 6,
+          "minimumChange": 35,
+          "anchor": 95
+        },
+        "attack": {
+          "unique": 6,
+          "minimumChange": 37,
+          "anchor": 95
+        },
+        "skill": {
+          "unique": 6,
+          "minimumChange": 42,
+          "anchor": 95
+        },
+        "hurt": {
+          "unique": 2,
+          "minimumChange": 61,
+          "anchor": 95
+        },
+        "death": {
+          "unique": 6,
+          "minimumChange": 25,
+          "anchor": 95
+        }
+      }
+    },
+    "e": {
+      "height": 0.813,
+      "width": 0.362,
+      "luminance": {
+        "p5": 18,
+        "p50": 76,
+        "p95": 213
+      },
+      "colour": {
+        "clusters": 5,
+        "hues": [
+          0,
+          1,
+          7,
+          11
+        ],
+        "neutral": 56
+      },
+      "clips": {
+        "idle": {
+          "unique": 4,
+          "minimumChange": 18,
+          "anchor": 95
+        },
+        "walk": {
+          "unique": 6,
+          "minimumChange": 79,
+          "anchor": 95
+        },
+        "run": {
+          "unique": 6,
+          "minimumChange": 88,
+          "anchor": 95
+        },
+        "attack": {
+          "unique": 6,
+          "minimumChange": 50,
+          "anchor": 95
+        },
+        "skill": {
+          "unique": 6,
+          "minimumChange": 58,
+          "anchor": 95
+        },
+        "hurt": {
+          "unique": 2,
+          "minimumChange": 72,
+          "anchor": 95
+        },
+        "death": {
+          "unique": 6,
+          "minimumChange": 36,
+          "anchor": 95
+        }
+      }
+    },
+    "s": {
+      "height": 0.792,
+      "width": 0.625,
+      "luminance": {
+        "p5": 18,
+        "p50": 73,
+        "p95": 178
+      },
+      "colour": {
+        "clusters": 5,
+        "hues": [
+          0,
+          1,
+          7,
+          11
+        ],
+        "neutral": 39
+      },
+      "clips": {
+        "idle": {
+          "unique": 4,
+          "minimumChange": 7,
+          "anchor": 95
+        },
+        "walk": {
+          "unique": 6,
+          "minimumChange": 40,
+          "anchor": 95
+        },
+        "run": {
+          "unique": 6,
+          "minimumChange": 39,
+          "anchor": 95
+        },
+        "attack": {
+          "unique": 6,
+          "minimumChange": 34,
+          "anchor": 95
+        },
+        "skill": {
+          "unique": 6,
+          "minimumChange": 37,
+          "anchor": 95
+        },
+        "hurt": {
+          "unique": 2,
+          "minimumChange": 76,
+          "anchor": 95
+        },
+        "death": {
+          "unique": 6,
+          "minimumChange": 38,
+          "anchor": 95
+        }
+      }
+    },
+    "w": {
+      "height": 0.802,
+      "width": 0.362,
+      "luminance": {
+        "p5": 18,
+        "p50": 76,
+        "p95": 179
+      },
+      "colour": {
+        "clusters": 5,
+        "hues": [
+          0,
+          1,
+          7,
+          11
+        ],
+        "neutral": 51
+      },
+      "clips": {
+        "idle": {
+          "unique": 4,
+          "minimumChange": 13,
+          "anchor": 95
+        },
+        "walk": {
+          "unique": 6,
+          "minimumChange": 71,
+          "anchor": 95
+        },
+        "run": {
+          "unique": 6,
+          "minimumChange": 80,
+          "anchor": 95
+        },
+        "attack": {
+          "unique": 6,
+          "minimumChange": 39,
+          "anchor": 95
+        },
+        "skill": {
+          "unique": 6,
+          "minimumChange": 51,
+          "anchor": 95
+        },
+        "hurt": {
+          "unique": 2,
+          "minimumChange": 74,
+          "anchor": 95
+        },
+        "death": {
+          "unique": 6,
+          "minimumChange": 35,
+          "anchor": 95
+        }
+      }
+    },
+    "ne": {
+      "height": 0.792,
+      "width": 0.65,
+      "luminance": {
+        "p5": 18,
+        "p50": 76,
+        "p95": 160
+      },
+      "colour": {
+        "clusters": 4,
+        "hues": [
+          0,
+          7,
+          11
+        ],
+        "neutral": 37
+      },
+      "clips": {
+        "idle": {
+          "unique": 4,
+          "minimumChange": 12,
+          "anchor": 95
+        },
+        "walk": {
+          "unique": 6,
+          "minimumChange": 56,
+          "anchor": 95
+        },
+        "run": {
+          "unique": 6,
+          "minimumChange": 68,
+          "anchor": 95
+        },
+        "attack": {
+          "unique": 6,
+          "minimumChange": 42,
+          "anchor": 95
+        },
+        "skill": {
+          "unique": 6,
+          "minimumChange": 42,
+          "anchor": 95
+        },
+        "hurt": {
+          "unique": 2,
+          "minimumChange": 88,
+          "anchor": 95
+        },
+        "death": {
+          "unique": 6,
+          "minimumChange": 37,
+          "anchor": 95
+        }
+      }
+    },
+    "se": {
+      "height": 0.823,
+      "width": 0.5,
+      "luminance": {
+        "p5": 18,
+        "p50": 75,
+        "p95": 179
+      },
+      "colour": {
+        "clusters": 5,
+        "hues": [
+          0,
+          1,
+          7,
+          11
+        ],
+        "neutral": 49
+      },
+      "clips": {
+        "idle": {
+          "unique": 4,
+          "minimumChange": 14,
+          "anchor": 95
+        },
+        "walk": {
+          "unique": 6,
+          "minimumChange": 58,
+          "anchor": 95
+        },
+        "run": {
+          "unique": 6,
+          "minimumChange": 60,
+          "anchor": 95
+        },
+        "attack": {
+          "unique": 6,
+          "minimumChange": 46,
+          "anchor": 95
+        },
+        "skill": {
+          "unique": 6,
+          "minimumChange": 53,
+          "anchor": 95
+        },
+        "hurt": {
+          "unique": 2,
+          "minimumChange": 67,
+          "anchor": 95
+        },
+        "death": {
+          "unique": 6,
+          "minimumChange": 35,
+          "anchor": 95
+        }
+      }
+    },
+    "sw": {
+      "height": 0.823,
+      "width": 0.65,
+      "luminance": {
+        "p5": 18,
+        "p50": 76,
+        "p95": 176
+      },
+      "colour": {
+        "clusters": 5,
+        "hues": [
+          0,
+          1,
+          7,
+          11
+        ],
+        "neutral": 45
+      },
+      "clips": {
+        "idle": {
+          "unique": 4,
+          "minimumChange": 14,
+          "anchor": 95
+        },
+        "walk": {
+          "unique": 6,
+          "minimumChange": 74,
+          "anchor": 95
+        },
+        "run": {
+          "unique": 6,
+          "minimumChange": 74,
+          "anchor": 95
+        },
+        "attack": {
+          "unique": 6,
+          "minimumChange": 44,
+          "anchor": 95
+        },
+        "skill": {
+          "unique": 6,
+          "minimumChange": 32,
+          "anchor": 95
+        },
+        "hurt": {
+          "unique": 2,
+          "minimumChange": 101,
+          "anchor": 95
+        },
+        "death": {
+          "unique": 6,
+          "minimumChange": 38,
+          "anchor": 95
+        }
+      }
+    },
+    "nw": {
+      "height": 0.781,
+      "width": 0.5,
+      "luminance": {
+        "p5": 18,
+        "p50": 66,
+        "p95": 158
+      },
+      "colour": {
+        "clusters": 4,
+        "hues": [
+          0,
+          7,
+          11
+        ],
+        "neutral": 40
+      },
+      "clips": {
+        "idle": {
+          "unique": 4,
+          "minimumChange": 9,
+          "anchor": 95
+        },
+        "walk": {
+          "unique": 6,
+          "minimumChange": 50,
+          "anchor": 95
+        },
+        "run": {
+          "unique": 6,
+          "minimumChange": 50,
+          "anchor": 95
+        },
+        "attack": {
+          "unique": 6,
+          "minimumChange": 42,
+          "anchor": 95
+        },
+        "skill": {
+          "unique": 6,
+          "minimumChange": 46,
+          "anchor": 95
+        },
+        "hurt": {
+          "unique": 2,
+          "minimumChange": 61,
+          "anchor": 95
+        },
+        "death": {
+          "unique": 6,
+          "minimumChange": 31,
+          "anchor": 95
+        }
+      }
+    }
+  }
+}

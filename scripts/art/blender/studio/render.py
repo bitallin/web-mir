@@ -33,8 +33,10 @@ def render_groups(
     only: set[str] | None = None,
     directions: tuple[str, ...] | None = None,
     frames: tuple[int, ...] | None = None,
+    source_dir: str | None = None,
 ) -> None:
     started = time.time()
+    target_dir = source_dir or SOURCE_DIR
     # Reset first: objects created before read_factory_settings lose their data.
     scene.reset_scene(samples)
     groups = build_groups()
@@ -58,7 +60,7 @@ def render_groups(
         if only is not None and name not in only:
             continue
         _show_only(groups, name)
-        output = os.path.join(SOURCE_DIR, name)
+        output = os.path.join(target_dir, name)
         os.makedirs(output, exist_ok=True)
         for direction in directions:
             angle = math.radians(scene.DIRECTION_ANGLE[direction])
@@ -76,4 +78,4 @@ def render_groups(
         for obj in objects:
             obj.hide_viewport = False
             obj.hide_render = False
-    print(f"done in {time.time() - started:.1f}s -> {SOURCE_DIR}", flush=True)
+    print(f"done in {time.time() - started:.1f}s -> {target_dir}", flush=True)

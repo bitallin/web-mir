@@ -79,3 +79,24 @@ COMFYUI_URL=http://10.30.0.23:8783 pnpm art:concepts
 COMFYUI_URL=http://10.30.0.23:8783 pnpm art:concepts -- --only <id> --force
 pnpm typecheck && pnpm lint
 ```
+
+## 6. 参考图重绘实验（2026-12-01，决定 AI 边界）
+
+用 `scripts/art/probe_repaint.ts` 把战士 v4 的 3D 合成帧交给同一个 Qwen 2.1
+参考图工作流，提示「保留姿势与布局，重绘为手绘 2D 精灵」：
+
+| 输入 | 产物 | 结果 |
+| --- | --- | --- |
+| s / idle | [guide](repaint-probe/guide-s-idle.png) → [repaint](repaint-probe/repaint-s-idle.png) | 质量跃升：钢肩/胫、金饰边、布料分层可读，姿势保留 |
+| s / attack | [repaint](repaint-probe/repaint-s-attack.png) | 躯干与盾粘连、细节漂移，不能当帧 |
+| e / idle | [repaint](repaint-probe/repaint-e-idle.png) | 侧视误读为 3/4 背视，剑穿头，盾变形 |
+
+结论：**AI 重绘是设计目标工具，不是帧工厂**（ADR-073）。正式帧仍由 Blender
+确定性烘焙；8 方向 × 36 帧的逐帧独立生成会产生闪烁与方向误读。
+
+复现：
+
+```bash
+COMFYUI_URL=http://10.30.0.23:8783 pnpm exec tsx scripts/art/probe_repaint.ts \
+  <in.png> <out.png> "<prompt>" 7 640 768
+```
