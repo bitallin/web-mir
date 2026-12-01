@@ -7449,3 +7449,48 @@ Alpha 0.4 的世界由「草地棋盘格 + 直路 + 网格撒树 + 蓝色方块�
 - 头盔/盾牌随护甲套装，不能独立更换。
 - 全量 E2E 未重跑（仅相关 3 个 spec）。
 - 死亡为紧凑蜷缩而非俯卧（TD-CLI-49 未关闭）。
+
+## 2026-12-01 接通 ComfyUI MCP：本地工作流出图并定位 Turbo 噪点
+
+### 目标
+
+接通 `qwen-comfy` MCP（HTTP，`http://10.30.0.23:8786/mcp`），验证端到端出图，
+为后续角色/概念图生产打通本地生成链路。
+
+### 改动
+
+- MCP 以 Local scope 注册在 `~/.claude.json`，`.mcp.json` 不含密钥，不提交密码。
+- 诊断出模板库 `raw.githubusercontent.com` 在本环境不可达（ECONNRESET），
+  `run_template` / `generate_image` 全部失败；改用主机上的本地 API 格式工作流
+  `/data/nlp/ligen/text2image/workflows/qwen_image_2_1_turbo_t2i_api.json`。
+- 噪点根因：`ManualSigmas` 只有 8 个值，缺末尾 `0`，采样停在 sigma 0.414568
+  就解码。补齐为 9 个（`..., 0.704534, 0.414568, 0`）后正常。Turbo 不加
+  `ModelSamplingAuraFlow`。
+
+### 命令与结果
+
+| 命令 | 结果 |
+| --- | --- |
+| `validate_workflow` | valid，0 error / 0 warning，不耗额度 |
+| `run_workflow(path, wait=True, 600)` | 6.4s，prompt_id `518385de…`，1024×1024 |
+| `fetch_outputs` | 回传 PNG（红苹果）1.33MB |
+| `curl 10.30.0.23:8783 /history/<id>` | 确认 sigmas 9 个、无 ModelSamplingAuraFlow |
+
+### 问题与处理
+
+1. 模板库不可达 → 只用本地工作流；不要用 `run_template` / `generate_image`。
+2. API 格式文件无法用 `set_workflow_slot` 改 `4.prompt` / `6.noise_seed`；
+   改提示词需运维在主机上编辑 JSON，或提供 UI 编辑格式导出。
+3. 首次出噪点 → `ManualSigmas` 缺末尾 `0`，已由运维修正。
+4. 直连 ComfyUI 用 `10.30.0.23:8783`；83 端口只对 MCP 主机本机开放。
+5. 当前实例非 `comfy launch` 启动，`get_logs` 无日志，排查走 history API。
+
+### 提交
+
+本轮仅文档改动。
+
+### 未验证 / 风险
+
+- 生成器尚未接入仓库美术生产流程，产出仍需美术评审。
+- prompt / seed 无法经 MCP 调整，缺少 UI 格式工作流。
+- 未在本机做批量出图与耗时基线。
