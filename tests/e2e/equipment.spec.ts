@@ -162,9 +162,8 @@ test('bag shows quality and stat comparison, sorts gear first, and equips it', a
   expect(layers.find((layer) => layer.slot === 'armor')?.textureKey).toContain('armor_azure');
   expect(layers.find((layer) => layer.slot === 'helm')?.textureKey).toContain('helm_azure');
   expect(layers.find((layer) => layer.slot === 'shield')?.textureKey).toContain('shield_azure');
-  expect(layers.find((layer) => layer.slot === 'weapon')?.textureKey).toContain(
-    'wpn_greatsword',
-  );
+  // Only armour was committed here; the base body must not grow a weapon.
+  expect(layers.find((layer) => layer.slot === 'weapon')).toBeUndefined();
   await page.screenshot({ path: join(v4Dir, 'equipment-1280.png') });
   await page.evaluate(() => {
     const id = 'audit-hide-hud';

@@ -278,9 +278,9 @@ describe('asset manifest', () => {
 
   it('maps a class to an override sheet and rejects dangling references', () => {
     const manifest = assetManifestSchema.parse(rawAssetManifest);
-    expect(manifest.classSheets?.warrior).toBe('hero_warrior_v5');
-    expect(manifest.classSheets?.mage).toBe('hero_mage_v2');
-    expect(manifest.classSheets?.taoist).toBe('hero_taoist_v2');
+    expect(manifest.classSheets?.warrior).toBe('hero_base_v1_body');
+    expect(manifest.classSheets?.mage).toBe('hero_base_v1_body');
+    expect(manifest.classSheets?.taoist).toBe('hero_base_v1_body');
     const broken = {
       ...manifest,
       classSheets: { warrior: 'hero_missing' },
@@ -384,9 +384,7 @@ describe('asset manifest', () => {
       },
       weapons: { test_weapon: 'hero_warrior_v3' },
     };
-    expect(
-      assetManifestSchema.safeParse({ ...manifest, appearance }).success,
-    ).toBe(true);
+    expect(assetManifestSchema.safeParse({ ...manifest, appearance }).success).toBe(true);
     expect(
       assetManifestSchema.safeParse({
         ...manifest,
@@ -401,7 +399,10 @@ describe('asset manifest', () => {
         ...manifest,
         appearance: {
           ...appearance,
-          layerOrder: { ...appearance.layerOrder, n: ['body', 'body', 'body', 'body', 'body', 'body'] },
+          layerOrder: {
+            ...appearance.layerOrder,
+            n: ['body', 'body', 'body', 'body', 'body', 'body'],
+          },
         },
       }).success,
     ).toBe(false);

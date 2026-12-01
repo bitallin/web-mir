@@ -540,11 +540,10 @@ describe.runIf(databaseUrl !== undefined)('world_map economy', () => {
       5_000,
       'starter armor in the bag',
     );
-    // The class default is public before any armour is committed.
-    expect(room.state.players.get(actor.character.id)?.appearanceSet).toBe('warrior_crimson');
-    expect(room.state.players.get(actor.character.id)?.weaponAppearance).toBe(
-      'warrior_greatsword',
-    );
+    // With nothing committed the shared base body is public: no armour set
+    // and no weapon, so every class starts from the same silhouette.
+    expect(room.state.players.get(actor.character.id)?.appearanceSet).toBe('');
+    expect(room.state.players.get(actor.character.id)?.weaponAppearance).toBe('');
 
     room.send('inventory.equip', {
       protocolVersion: PROTOCOL_VERSION,
@@ -559,9 +558,7 @@ describe.runIf(databaseUrl !== undefined)('world_map economy', () => {
       'public armor appearance update',
     );
     // Only appearance ids are public, never the item instance or its stats.
-    expect(room.state.players.get(actor.character.id)?.weaponAppearance).toBe(
-      'warrior_greatsword',
-    );
+    expect(room.state.players.get(actor.character.id)?.weaponAppearance).toBe('');
   });
 
   it('enhances an item over the socket and carries the level into equipped stats', async () => {

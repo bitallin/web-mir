@@ -158,7 +158,7 @@ test('the hero and the wolf render matching eight-direction sheets', async ({ br
   const self = await appearance(page);
   expect(wolf?.row).toBe(wolf?.facing);
   expect(wolf?.frame.split(':')[0]).toBe(String(wolf?.row));
-  expect(self?.textureKey).toBe('appearance-hero_warrior_v5_body');
+  expect(self?.textureKey).toBe('character-warrior');
   expect(self?.row).toBe(self?.facing);
 
   // One basic swing: the client must play the hero attack clip, the wolf hurt
@@ -217,7 +217,9 @@ test('the hero and the wolf render matching eight-direction sheets', async ({ br
 });
 
 for (const classId of ['mage', 'taoist'] as const) {
-  test(`the ${classId} wears its reviewed master without a client import`, async ({ browser }) => {
+  test(`the ${classId} wears the shared base sheet without a client import`, async ({
+    browser,
+  }) => {
     const page = await registerWorld(browser, classId);
     await expect
       .poll(async () => (await appearance(page))?.textureKey, { timeout: 20_000 })

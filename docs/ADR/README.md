@@ -68,5 +68,16 @@
 | [ADR-061](ADR-061-town-auction-house-escrow-and-settlement.md)                 | 主城拍卖行、托管容器与原子结算           | Accepted              |
 | [ADR-062](ADR-062-town-mailbox-and-offline-delivery.md)                        | 主城邮箱、离线投递与拍卖到期归还         | Accepted              |
 | [ADR-063](ADR-063-player-to-player-mail.md)                                    | 玩家对玩家邮件与异步资产投递             | Accepted              |
+| [ADR-064](ADR-064-auction-bids-and-settlement.md)                              | 拍卖行竞价、金币托管与到期自动结算       | Accepted              |
+| [ADR-065](ADR-065-eight-direction-character-animation.md)                      | 角色采用八方向动画与传奇式方向布局       | Accepted              |
+| [ADR-066](ADR-066-blender-to-2d-pipeline-and-higher-resolution-frames.md)      | Blender→2D 管线与更大帧尺寸              | Accepted              |
+| [ADR-067](ADR-067-classic-mir-modern-quality-and-layered-sprite-durability.md) | 美术方向与分层精灵合成                   | Accepted              |
+| [ADR-068](ADR-068-public-equipment-appearance-for-layered-sprites.md)          | 公开外观摘要驱动分层精灵                 | Accepted              |
+| [ADR-069](ADR-069-widen-character-atlas-to-32-columns.md)                      | 角色图集扩到 32 列                       | Accepted              |
+| [ADR-070](ADR-070-code-painted-world-art.md)                                   | 地表、道具与建筑改为代码绘制             | Accepted              |
+| [ADR-071](ADR-071-professional-art-production-system-and-warrior-v4.md)        | 专业美术生产体系与战士 v4                | Accepted              |
+| [ADR-072](ADR-072-public-appearance-projection-v1.md)                          | 公开外观投影 v1（护甲套装 + 武器）       | Accepted              |
+| [ADR-073](ADR-073-ai-image-boundary-in-art-production.md)                      | AI 图像边界：设计目标，不是帧工厂        | Accepted              |
+| [ADR-074](ADR-074-shared-base-body-appearance.md)                              | 所有职业共享基础裸身外观                 | Accepted              |
 
 模板：[ADR-000-template.md](ADR-000-template.md)

@@ -28,7 +28,7 @@ CLIPS = (
 )
 
 
-def set_pose(armature, clip: str, index: int, count: int) -> None:
+def set_pose(armature, clip: str, index: int, count: int, motion: float = 1.0) -> None:
     pose = armature.pose.bones
     armature.location = (0, 0, 0)
     armature.rotation_euler.x = 0.0
@@ -62,7 +62,10 @@ def set_pose(armature, clip: str, index: int, count: int) -> None:
         # A single sine gives 0, 1, 0, -1 across four frames: frames 0 and 2
         # ended up pixel-identical in v4. A quarter-phase companion keeps all
         # four poses distinct.
-        sway = math.sin(phase * math.tau + math.pi / 2)
+        # Bare bodies have no cloth or armour to add secondary motion, so the
+        # caller can scale the authored sway instead of faking extra geometry.
+        sway = math.sin(phase * math.tau + math.pi / 2) * motion
+        bob *= motion
         rot("spine", x=2.5 + 1.8 * bob)
         rot("chest", x=-1.2 * bob, z=1.8 * sway)
         rot("head", z=-2.2 * sway, x=0.9 * bob)

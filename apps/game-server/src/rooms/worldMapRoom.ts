@@ -4697,8 +4697,8 @@ export class WorldMapRoom extends Room<{ state: WorldStateInstance }> {
 
   /**
    * Public appearance follows the committed equipment, never the client
-   * (ADR-072). v1 only has warrior layer sheets; other classes keep the
-   * composed class sheet until their masters land.
+   * (ADR-072). With no equipment every class wears the shared base body; only
+   * the warrior has equipment layer sheets so far.
    */
   private appearanceFor(
     classId: CharacterClass,
@@ -4710,18 +4710,19 @@ export class WorldMapRoom extends Room<{ state: WorldStateInstance }> {
     }
     const armorTemplateId = snapshot.equipment.armor?.templateId;
     const weaponTemplateId = snapshot.equipment.weapon?.templateId;
+    // Armour without its own set still falls back to the class set; a lone
+    // weapon needs the base set so the layered renderer can mount it on the
+    // bare body instead of hiding it behind the composed class sheet.
     const set =
-      (armorTemplateId === undefined
-        ? undefined
-        : this.content.bundle.items[armorTemplateId]?.appearanceSet) ??
-      fallback?.set ??
-      '';
+      armorTemplateId !== undefined
+        ? (this.content.bundle.items[armorTemplateId]?.appearanceSet ?? fallback?.set ?? '')
+        : weaponTemplateId !== undefined
+          ? 'base_underwear'
+          : '';
     const weapon =
-      (weaponTemplateId === undefined
-        ? undefined
-        : this.content.bundle.items[weaponTemplateId]?.appearance) ??
-      fallback?.weapon ??
-      '';
+      weaponTemplateId === undefined
+        ? ''
+        : (this.content.bundle.items[weaponTemplateId]?.appearance ?? fallback?.weapon ?? '');
     return { set, weapon };
   }
 

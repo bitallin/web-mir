@@ -34,6 +34,7 @@ def render_groups(
     directions: tuple[str, ...] | None = None,
     frames: tuple[int, ...] | None = None,
     source_dir: str | None = None,
+    pose_motion: float = 1.0,
 ) -> None:
     started = time.time()
     target_dir = source_dir or SOURCE_DIR
@@ -68,7 +69,7 @@ def render_groups(
                 entry = index_by_frame[frame]
                 clip, position, count = entry
                 armature.rotation_euler = (0, 0, angle)
-                clips.set_pose(armature, clip, position, count)
+                clips.set_pose(armature, clip, position, count, motion=pose_motion)
                 bpy.context.view_layer.update()
                 bpy_scene.render.filepath = os.path.join(output, f"{direction}_{frame:02d}.png")
                 bpy.ops.render.render(write_still=True)

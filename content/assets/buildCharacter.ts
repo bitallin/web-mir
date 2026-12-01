@@ -26,11 +26,12 @@ import { Raster, encodePng } from './raster';
 const ROOT = resolve(fileURLToPath(new URL('.', import.meta.url)), '..', '..');
 const argv = process.argv.slice(2);
 const ACTOR = argv.includes('--actor') ? (argv[argv.indexOf('--actor') + 1] ?? '') : 'v5';
-if (!/^v\d+$/.test(ACTOR)) {
-  throw new Error(`unknown --actor ${ACTOR}; expected v4 or v5`);
+const BASE = ACTOR === 'base';
+if (!BASE && !/^v\d+$/.test(ACTOR)) {
+  throw new Error(`unknown --actor ${ACTOR}; expected v4, v5 or base`);
 }
-const PREFIX = `hero_warrior_${ACTOR}`;
-const MANIFEST_VERSION = ACTOR === 'v5' ? 'alpha0.13.0' : 'alpha0.12.0';
+const PREFIX = BASE ? 'hero_base_v1' : `hero_warrior_${ACTOR}`;
+const MANIFEST_VERSION = BASE ? 'alpha0.14.0' : ACTOR === 'v5' ? 'alpha0.13.0' : 'alpha0.12.0';
 const SOURCE = join(ROOT, 'content', 'assets', 'source', PREFIX);
 const GENERATED = join(ROOT, 'content', 'assets', 'generated');
 const MANIFEST = join(ROOT, 'content', 'assets', 'manifest.json');
@@ -67,84 +68,88 @@ type LayerSpec = {
 
 // v5 tones down the blanket saturation and uses five bands: v4's 1.28x and six
 // bands flattened the steel/gold/crimson separation the render now carries.
-const LEVELS = ACTOR === 'v5' ? 5 : 6;
-const SATURATION = ACTOR === 'v5' ? 1.1 : 1.28;
-const INK_WARM: [number, number, number] = ACTOR === 'v5' ? [22, 16, 18] : [14, 11, 12];
-const INK_COOL: [number, number, number] = ACTOR === 'v5' ? [16, 18, 26] : [10, 12, 18];
+// The base body follows v5: skin needs the same banding and soft ink.
+const MODERN = ACTOR === 'v5' || BASE;
+const LEVELS = MODERN ? 5 : 6;
+const SATURATION = MODERN ? 1.1 : 1.28;
+const INK_WARM: [number, number, number] = MODERN ? [22, 16, 18] : [14, 11, 12];
+const INK_COOL: [number, number, number] = MODERN ? [16, 18, 26] : [10, 12, 18];
 
-const LAYERS: readonly LayerSpec[] = [
-  { group: 'body', id: id('body'), ink: INK_WARM, levels: LEVELS, saturation: SATURATION },
-  {
-    group: 'cape_crimson',
-    id: id('cape_crimson'),
-    ink: INK_WARM,
-    levels: LEVELS,
-    saturation: SATURATION,
-  },
-  {
-    group: 'cape_azure',
-    id: id('cape_azure'),
-    ink: INK_COOL,
-    levels: LEVELS,
-    saturation: SATURATION,
-  },
-  {
-    group: 'armor_crimson',
-    id: id('armor_crimson'),
-    ink: INK_WARM,
-    levels: LEVELS,
-    saturation: SATURATION,
-  },
-  {
-    group: 'armor_azure',
-    id: id('armor_azure'),
-    ink: INK_COOL,
-    levels: LEVELS,
-    saturation: SATURATION,
-  },
-  {
-    group: 'helm_crimson',
-    id: id('helm_crimson'),
-    ink: INK_WARM,
-    levels: LEVELS,
-    saturation: SATURATION,
-  },
-  {
-    group: 'helm_azure',
-    id: id('helm_azure'),
-    ink: INK_COOL,
-    levels: LEVELS,
-    saturation: SATURATION,
-  },
-  {
-    group: 'weapon_greatsword',
-    id: id('wpn_greatsword'),
-    ink: INK_WARM,
-    levels: LEVELS,
-    saturation: SATURATION,
-  },
-  {
-    group: 'weapon_battleaxe',
-    id: id('wpn_battleaxe'),
-    ink: INK_WARM,
-    levels: LEVELS,
-    saturation: SATURATION,
-  },
-  {
-    group: 'shield_crimson',
-    id: id('shield_crimson'),
-    ink: INK_WARM,
-    levels: LEVELS,
-    saturation: SATURATION,
-  },
-  {
-    group: 'shield_azure',
-    id: id('shield_azure'),
-    ink: INK_COOL,
-    levels: LEVELS,
-    saturation: SATURATION,
-  },
-];
+const LAYERS: readonly LayerSpec[] = BASE
+  ? [{ group: 'body', id: id('body'), ink: INK_WARM, levels: LEVELS, saturation: SATURATION }]
+  : [
+      { group: 'body', id: id('body'), ink: INK_WARM, levels: LEVELS, saturation: SATURATION },
+      {
+        group: 'cape_crimson',
+        id: id('cape_crimson'),
+        ink: INK_WARM,
+        levels: LEVELS,
+        saturation: SATURATION,
+      },
+      {
+        group: 'cape_azure',
+        id: id('cape_azure'),
+        ink: INK_COOL,
+        levels: LEVELS,
+        saturation: SATURATION,
+      },
+      {
+        group: 'armor_crimson',
+        id: id('armor_crimson'),
+        ink: INK_WARM,
+        levels: LEVELS,
+        saturation: SATURATION,
+      },
+      {
+        group: 'armor_azure',
+        id: id('armor_azure'),
+        ink: INK_COOL,
+        levels: LEVELS,
+        saturation: SATURATION,
+      },
+      {
+        group: 'helm_crimson',
+        id: id('helm_crimson'),
+        ink: INK_WARM,
+        levels: LEVELS,
+        saturation: SATURATION,
+      },
+      {
+        group: 'helm_azure',
+        id: id('helm_azure'),
+        ink: INK_COOL,
+        levels: LEVELS,
+        saturation: SATURATION,
+      },
+      {
+        group: 'weapon_greatsword',
+        id: id('wpn_greatsword'),
+        ink: INK_WARM,
+        levels: LEVELS,
+        saturation: SATURATION,
+      },
+      {
+        group: 'weapon_battleaxe',
+        id: id('wpn_battleaxe'),
+        ink: INK_WARM,
+        levels: LEVELS,
+        saturation: SATURATION,
+      },
+      {
+        group: 'shield_crimson',
+        id: id('shield_crimson'),
+        ink: INK_WARM,
+        levels: LEVELS,
+        saturation: SATURATION,
+      },
+      {
+        group: 'shield_azure',
+        id: id('shield_azure'),
+        ink: INK_COOL,
+        levels: LEVELS,
+        saturation: SATURATION,
+      },
+    ];
 
 const LAYER_ORDER = {
   n: ['weapon', 'shield', 'body', 'armor', 'cape', 'helm'],
@@ -157,42 +162,54 @@ const LAYER_ORDER = {
   nw: ['weapon', 'body', 'armor', 'cape', 'shield', 'helm'],
 } as const;
 
-const APPEARANCE = {
-  layerOrder: LAYER_ORDER,
-  sets: {
-    warrior_crimson: {
-      body: id('body'),
-      cape: id('cape_crimson'),
-      armor: id('armor_crimson'),
-      helm: id('helm_crimson'),
-      shield: id('shield_crimson'),
-    },
-    warrior_azure: {
-      body: id('body'),
-      cape: id('cape_azure'),
-      armor: id('armor_azure'),
-      helm: id('helm_azure'),
-      shield: id('shield_azure'),
-    },
-  },
-  weapons: {
-    warrior_greatsword: id('wpn_greatsword'),
-    warrior_battleaxe: id('wpn_battleaxe'),
-  },
-} as const;
+const APPEARANCE = BASE
+  ? {
+      layerOrder: LAYER_ORDER,
+      sets: {
+        base_underwear: { body: id('body') },
+      },
+      weapons: {},
+    }
+  : {
+      layerOrder: LAYER_ORDER,
+      sets: {
+        warrior_crimson: {
+          body: id('body'),
+          cape: id('cape_crimson'),
+          armor: id('armor_crimson'),
+          helm: id('helm_crimson'),
+          shield: id('shield_crimson'),
+        },
+        warrior_azure: {
+          body: id('body'),
+          cape: id('cape_azure'),
+          armor: id('armor_azure'),
+          helm: id('helm_azure'),
+          shield: id('shield_azure'),
+        },
+      },
+      weapons: {
+        warrior_greatsword: id('wpn_greatsword'),
+        warrior_battleaxe: id('wpn_battleaxe'),
+      },
+    };
 
-const COMPOSED = [
-  {
-    id: PREFIX,
-    set: 'warrior_crimson',
-    weapon: id('wpn_greatsword'),
-  },
-  {
-    id: id('azure'),
-    set: 'warrior_azure',
-    weapon: id('wpn_battleaxe'),
-  },
-] as const;
+type ComposedSpec = { id: string; set: string; weapon: string };
+
+const COMPOSED: readonly ComposedSpec[] = BASE
+  ? []
+  : [
+      {
+        id: PREFIX,
+        set: 'warrior_crimson',
+        weapon: id('wpn_greatsword'),
+      },
+      {
+        id: id('azure'),
+        set: 'warrior_azure',
+        weapon: id('wpn_battleaxe'),
+      },
+    ];
 
 type Image = { width: number; height: number; data: Uint8Array };
 
@@ -421,7 +438,7 @@ function buildFrame(
 }
 
 /** Feet reference: body and both greaves, never a swinging weapon or cape. */
-const ANCHOR_GROUPS = ['body', 'armor_crimson', 'armor_azure'] as const;
+const ANCHOR_GROUPS: readonly string[] = BASE ? ['body'] : ['body', 'armor_crimson', 'armor_azure'];
 
 /**
  * One shift per frame, shared by every layer. Anchoring on idle alone clipped
@@ -507,11 +524,16 @@ function extractFrame(atlas: Image, row: number, column: number): Image {
 }
 
 function compose(id: string, set: string, weaponId: string): void {
-  const definition = APPEARANCE.sets[set as keyof typeof APPEARANCE.sets];
+  const definition = APPEARANCE.sets[set as keyof typeof APPEARANCE.sets] as
+    { body: string; cape?: string; armor?: string; shield?: string; helm?: string } | undefined;
+  if (definition === undefined) {
+    throw new Error(`unknown appearance set ${set}`);
+  }
   const sheets: Partial<Record<string, string>> = { body: definition.body, weapon: weaponId };
   for (const slot of ['cape', 'armor', 'shield', 'helm'] as const) {
-    if (slot in definition) {
-      sheets[slot] = definition[slot];
+    const sheetId = definition[slot];
+    if (sheetId !== undefined) {
+      sheets[slot] = sheetId;
     }
   }
   const atlasImages = new Map<string, Image>();
@@ -547,6 +569,15 @@ function compose(id: string, set: string, weaponId: string): void {
   writeFileSync(atlasPath(id), encodePng(composed));
 }
 
+// The mage and taoist still request the legacy `cast` clip. The shared base
+// sheet reuses the skill frames under that name until their own masters land.
+const BASE_ANIMATIONS = BASE
+  ? {
+      ...ANIMATIONS,
+      cast: { frames: [22, 23, 24, 25, 26, 27], frameMs: 110, loop: false },
+    }
+  : ANIMATIONS;
+
 function characterEntry(id: string): Record<string, unknown> {
   return {
     id,
@@ -556,7 +587,7 @@ function characterEntry(id: string): Record<string, unknown> {
     directions: DIRECTIONS,
     frames: COLUMNS,
     kind: 'hand-authored',
-    animations: ANIMATIONS,
+    animations: BASE_ANIMATIONS,
   };
 }
 
@@ -581,12 +612,31 @@ function updateManifest(): void {
     characters[composed.id] = characterEntry(composed.id);
   }
   manifest.version = MANIFEST_VERSION;
-  manifest.appearance = APPEARANCE;
-  manifest.classSheets = {
-    warrior: PREFIX,
-    mage: 'hero_mage_v2',
-    taoist: 'hero_taoist_v2',
-  };
+  if (BASE) {
+    // Keep the armour sets a later v5 build wrote; the base body only adds its
+    // own set and becomes the no-equipment sheet for every class.
+    const appearance = (manifest.appearance ?? {}) as {
+      layerOrder: unknown;
+      sets: Record<string, unknown>;
+      weapons: Record<string, unknown>;
+    };
+    appearance.layerOrder = LAYER_ORDER;
+    appearance.sets = { ...appearance.sets, ...APPEARANCE.sets };
+    appearance.weapons = { ...appearance.weapons, ...APPEARANCE.weapons };
+    manifest.appearance = appearance;
+    manifest.classSheets = {
+      warrior: id('body'),
+      mage: id('body'),
+      taoist: id('body'),
+    };
+  } else {
+    manifest.appearance = APPEARANCE;
+    manifest.classSheets = {
+      warrior: PREFIX,
+      mage: 'hero_mage_v2',
+      taoist: 'hero_taoist_v2',
+    };
+  }
   writeFileSync(MANIFEST, `${JSON.stringify(manifest, null, 2)}\n`);
 }
 

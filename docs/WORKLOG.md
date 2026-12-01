@@ -7806,3 +7806,64 @@ Phaser 4.2.1、Blender 母版 → 确定性构建、80×96 运行时帧与 `art:
 
 - 以战士 v5 与 `art:qa` 为试点，试用八方向与像素工艺检查表；
 - 若试点有效，再把剪影一致性/alpha/调色板指标移植进项目脚本。
+
+## 2026-12-01 · 共享基础裸身与三职业默认外观
+
+### 目标
+
+按产品要求交付一个所有职业共用的基础角色：只有基础内衣，无盔甲、武器、
+披风或头盔；未来职业差异只来自装备与武器图层（ADR-074）。
+
+### 实际改动
+
+- 新增 `scripts/art/blender/studio/base.py`：皮肤 + 基础短裤/腰带 + 中性短发，
+  去掉胡须、皮手套与皮靴；骨架、比例、36 帧姿势与 v5 一致；
+- 新增 `scripts/art/blender/render_base.py`；`render_groups` 增加
+  `pose_motion`，base idle 用 2× 摆幅补足无布料/盔甲时的次级运动；
+- `buildCharacter.ts` 支持 `--actor base`：单 body 图层、5 级明度、base 专属
+  `base_underwear` 外观集、`cast` 别名（复用 skill 帧），并把 `classSheets`
+  三职业统一指向 `hero_base_v1_body`；
+- 服务端 `appearanceFor`：无装备返回空外观（默认裸身）；只装武器返回
+  `base_underwear` + 武器；护甲仍按套装投影；
+- 新增 `assets:build:base`、`art:qa:base`；`verify` 同时跑两套 QA；
+- manifest `alpha0.14.0`，四张编译地图同步重编译；
+- 更新 ART_ASSET_SPEC / ART_DIRECTION / ART_PIPELINE / STYLE / ADR-074 与
+  阶段报告 `docs/phase-reports/alpha-06/base-body/`；
+- 测试：classes/combatSample/equipment 断言改为共享 base；economy 集成测试
+  改为无装备时为空外观。
+
+### 命令与结果
+
+| 命令 | 结果 |
+| --- | --- |
+| `blender -b -P scripts/art/blender/render_base.py -- --all` | 8×36，94.4 秒，288 帧 |
+| `tsx content/assets/buildCharacter.ts --actor base` | 36×8 图集，empty=0 |
+| `pnpm art:qa` / `pnpm art:qa:base` | 均 PASS |
+| `pnpm test` | 880/880 |
+| `pnpm typecheck` / `pnpm lint` / `pnpm build` | 全部通过 |
+| `pnpm maps:compile` | 4 张地图更新 |
+| `playwright classes/equipment/combatSample` | 相关 10/10 |
+
+### 问题与处理
+
+- 初版胸肌球体在 80×96 下像女性胸部，删除；
+- 初版肤色过曝发白，`0.72→0.47`，实机对比度恢复；
+- 正面发量不足导致色相簇 2，扩大发帽/刘海/鬓角后恢复 3；
+- base 无头盔与披风，南向高度下限与北向死亡运动阈值按测量放宽并在
+  `qaAtlas.ts` 注释；其余比例/明度/锚点阈值不放宽；
+- taoist 旧逻辑回退 `cast`，base 同时有 `skill`/`cast` 时优先 `skill`，
+  E2E 改名并断言 `skill`；
+- 只装备护甲不再凭空出现武器层，equipment E2E 改为断言无 weapon 层。
+
+### 未验证 / 风险
+
+- 只装备武器（无护甲）的服务端投影没有独立 E2E；
+- 旧 `warrior_crimson/azure` 仍绑定 `hero_warrior_v5_body`，尚未切到 base；
+- 法师/道士装备层未建，无装备时三职业完全相同是预期；
+- base 侧向体深偏薄，人类美术评审未做；
+- 未跑全量 E2E，只跑相关 3 个 spec。
+
+### 下一步
+
+- 产品负责人评审 base 的 1×/3× contact sheet 与实机截图；
+- 把旧战士套装 body 切到 `hero_base_v1_body`，再建法师/道士装备层。

@@ -123,16 +123,15 @@ test.afterEach(async () => {
 });
 
 for (const classId of ['warrior', 'mage', 'taoist'] as const) {
-  test(`the ${classId} renders its own sheet and walks with its own frames`, async ({
-    browser,
-  }) => {
+  test(`the ${classId} renders the shared base sheet and walks`, async ({ browser }) => {
     mkdirSync(ARTIFACT_DIR, { recursive: true });
     // Character names are capped at 12 characters; keep the prefix short so
     // the random token survives.
     const { page } = await registerWorld(browser, CHARACTER_PREFIX[classId], classId);
 
-    const expectedTexture =
-      classId === 'warrior' ? 'appearance-hero_warrior_v5_body' : `character-${classId}`;
+    // Every class starts on the shared base body; equipment is what changes
+    // the layered appearance from here on.
+    const expectedTexture = `character-${classId}`;
     await expect
       .poll(async () => (await appearance(page))?.textureKey, { timeout: 20_000 })
       .toBe(expectedTexture);
@@ -214,7 +213,7 @@ test('a warrior swings the basic attack clip at a slime', async ({ browser }) =>
   await screenshotWorld(page, 'warrior-attack.png');
 });
 
-test('a taoist casts the heal skill with the cast clip', async ({ browser }) => {
+test('a taoist casts the heal skill with the shared skill clip', async ({ browser }) => {
   mkdirSync(ARTIFACT_DIR, { recursive: true });
   const { page } = await registerWorld(browser, 'Cast', 'taoist');
 
@@ -231,6 +230,6 @@ test('a taoist casts the heal skill with the cast clip', async ({ browser }) => 
       timeout: 10_000,
       intervals: [50, 100, 200],
     })
-    .toBe('cast');
+    .toBe('skill');
   await screenshotWorld(page, 'taoist-cast.png');
 });

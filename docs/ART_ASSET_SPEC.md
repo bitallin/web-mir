@@ -77,7 +77,7 @@ cape → body → armor → shield → weapon → helm（按方向重排）
 | 图层 | 内容 | 绑定 | 允许为空 |
 | --- | --- | --- | --- |
 | `cape` | 披风、肩披 | `cape` + `chest` | 是 |
-| `body` | 皮肤、内衬、脸/胡须、手 | 全身分段 | 否 |
+| `body` | 共享基础身体：皮肤、基础内衣、短发、五官、手/脚；不含职业服装 | 全身分段 | 否 |
 | `armor` | 胸甲、肩甲、臂甲、腿甲、战裙 | 胸/腰/四肢 | 是 |
 | `shield` | 盾 | `forearm.L` | 是 |
 | `weapon` | 武器 | `hand.R` | 是 |
@@ -104,6 +104,26 @@ cape → body → armor → shield → weapon → helm（按方向重排）
 - 头盔在最高层附近；武器盖住身体时也在头盔之上（过顶攻击可读）；
 - 头盔不得遮住脚底/朝向；武器/披风不得把脚底锚点盖没；
 - 同一装备在不同方向的轮廓、光位、脚底位置一致。
+
+### 4.1 共享 base body（ADR-074）
+
+所有职业共用 `hero_base_v1_body`，职业差异只来自 `armor` / `shield` /
+`weapon` / `helm` / `cape` 图层。
+
+- 内容：皮肤、基础短裤与腰带、中性短发、五官、裸手/裸脚；无盔甲、武器、
+  披风、头盔、靴子或手套；
+- 尺寸：8 方向 × 36 帧，运行时 `80×96`，源渲染 `320×384`；
+- 骨架、相机、帧表与脚底锚点必须与 `hero_warrior_v5_body` 一致，旧装备层
+  才能继续绑定；
+- `classSheets` 的 `warrior` / `mage` / `taoist` 全部指向
+  `hero_base_v1_body`；无装备时服务端投影空外观，客户端落到该图集；
+- 只装备武器时使用 manifest 的 `base_underwear` 外观集（仅 `body`），让武器
+  挂在裸身上；
+- 旧 `hero_warrior_v5_body`、`hero_mage_v2`、`hero_taoist_v2` 保留用于回滚，
+  不再被 `classSheets` 引用；
+- 源工程 `scripts/art/blender/studio/base.py`，渲染
+  `blender -b -P scripts/art/blender/render_base.py -- --all`，构建
+  `pnpm assets:build:base`，门禁 `pnpm art:qa:base`。
 
 ## 5. Manifest 契约
 

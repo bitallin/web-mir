@@ -8,17 +8,24 @@
 
 ### 当前状态
 
-- **版本/阶段**：Alpha 0.6「美术生产体系」切片 2——战士 v5 与可测量质量门禁
-  已交付（`pnpm art:qa` PASS；**人类美术评审仍未完成**）。方向仍为
-  **Classic Mir · Modern Quality**（ADR-067/071/073）。
-- **最新切片（2026-12-01，战士 v5）**：钢/绯红/金/皮革材质分区、头 + 盔缩放
+- **版本/阶段**：Alpha 0.6「美术生产体系」切片 3——共享基础裸身已交付
+  （ADR-074；`pnpm art:qa:base` PASS；**人类美术评审仍未完成**）。方向仍为
+  **Classic Mir · Modern Quality**（ADR-067/071/073/074）。
+- **最新切片（2026-12-01，共享基础裸身）**：新增 `hero_base_v1_body`
+  （8 方向 × 36 帧，`80×96`，仅皮肤 + 基础短裤/腰带 + 中性短发；无盔甲、
+  武器、披风、头盔、靴子或手套）；`classSheets` 三职业统一切到 base，无装备
+  默认裸身；新增 `base_underwear` 外观集、`--actor base` 构建与
+  `art:qa:base` 门禁；服务端无装备不再回退职业套装，武器可单独挂在裸身。
+  manifest `alpha0.14.0`；单测 880/880、相关 E2E 10/10；证据
+  `docs/phase-reports/alpha-06/base-body/`、ADR-074。
+- **上一新切片（2026-12-01，战士 v5）**：钢/绯红/金/皮革材质分区、头 + 盔缩放
   0.9、手写 walk/run 关键姿势、矢状面过顶下劈、世界光修正；`buildCharacter.ts
   --actor v4|v5` 与逐方向脚底锚点；新增 `pnpm art:qa`（比例/明度/色相/运动/
   锚点）与 `pnpm art:sheet`。门禁：s 方向亮度中值 49→73、色相簇 3→5、walk
   唯一帧 3/6→6/6、walk 最小块级运动 0→84；全量 3168 帧 968 秒；单测
   880/880、E2E classes/equipment/combatSample 11/11。manifest `alpha0.13.0`
   （v4 保留回滚）。证据：`docs/phase-reports/alpha-06/warrior-v5/`、ADR-073。
-- **上一新切片（2026-12-01，AI 美术设施实测）**：ComfyUI 概念阶段打通并固化。
+- **更早切片（2026-12-01，AI 美术设施实测）**：ComfyUI 概念阶段打通并固化。
   直连 HTTP（`COMFYUI_URL=http://10.30.0.23:8783`）提交仓库内工作流，7–11 秒
   产出 1024² 概念图；新增 `content/assets/comfy/`（客户端、图变换、两份已验证
   工作流）、`pnpm art:concepts`、`content/assets/concepts/`（6 张概念 +
@@ -45,14 +52,19 @@
   attack 6 / skill 6 / hurt 2 / death 6；含盔约 1:5.1。
 - **下一步最高优先级**：① 产品负责人评审战士 v5 与 1×/3× contact sheet
   （**未评审前不批量扩展**）；② 决定 1280×720 下角色约 60px 是否偏小（相机
-  缩放是产品决策）；③ 用 `class-mage-v4`、`monster-forest-wolf-v3` 概念驱动
-  法师/森林狼母版，沿用 `art:qa` 与逐方向锚点；④ 纹理内存（11×2880×768 ≈
+  缩放是产品决策）；③ 用 `class-mage-v4` 概念驱动法师装备层、
+  `monster-forest-wolf-v3` 驱动森林狼母版，沿用 `art:qa` 与逐方向锚点；
+  ④ 纹理内存（11×2880×768 ≈
   97MB）与低端设备实测；⑤ 双人换装真实浏览器用例（当前由服务端投影测试覆盖）；
   ⑥ 怪物母版（slime/wolf/guard，攻击 10 帧前摇）；⑦ 头盔/盾牌独立装备槽与
   技能级特效；⑧ 以战士 v5 与 `art:qa` 为试点，试用已安装的 17 个第三方
-  2D 资产 Skills（来源与边界见 `.claude/skills/THIRD_PARTY.md`）。
-- **已知缺口**：头盔/盾牌随护甲套装，不能单独更换（ADR-072 §2.4）；法师/道士/
-  怪物仍为 v2 母版（概念图已就位，尚未驱动母版）；树冠程序化（TD-CLI-51）；
+  2D 资产 Skills（来源与边界见 `.claude/skills/THIRD_PARTY.md`）；⑨ 产品负责人
+  评审 base body 的 1×/3× contact sheet 与实机截图，确认肤色、体深与短裤形制；
+  ⑩ 把旧 `warrior_crimson/azure` 的 body 引用切到 `hero_base_v1_body`，再建
+  法师/道士装备层。
+- **已知缺口**：头盔/盾牌随护甲套装，不能单独更换（ADR-072 §2.4）；法师/道士
+  无装备层，怪物部分仍为 v2 母版；旧战士套装仍绑定 `hero_warrior_v5_body`；
+  base 侧向体深较薄；树冠程序化（TD-CLI-51）；
   建筑无内部；死亡为紧凑跪倒/蜷缩而非俯卧（TD-CLI-49）；ComfyUI 只有
   Qwen 2.1 Turbo 一个模型，无分层/ControlNet/放大/LoRA（TD-CLI-59）；
   概念图尚未走人类评审（TD-CLI-60）；全量 E2E 未重跑（仅相关 3 个 spec）。

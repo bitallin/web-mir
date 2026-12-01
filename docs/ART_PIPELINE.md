@@ -73,8 +73,10 @@ scripts/art/blender/studio/
 ├─ rig.py         标准骨架、刚性绑定、挂点
 ├─ clips.py       36 帧姿势库与缓动
 ├─ warrior.py     战士 body/cape/armor/helm/weapon/shield 分件
+├─ base.py        共享裸身 base body（皮肤 + 基础内衣，无装备）
 └─ render.py      按图层/变体/方向/帧渲染，输出 source/
-scripts/art/blender/render_warrior.py   CLI
+scripts/art/blender/render_warrior.py   CLI（v4/v5）
+scripts/art/blender/render_base.py      CLI（hero_base_v1）
 ```
 
 规则：
@@ -87,17 +89,18 @@ scripts/art/blender/render_warrior.py   CLI
 
 ### 3.3 构建（TypeScript，确定性）
 
-`content/assets/buildCharacter.ts`（`--actor v5`，v4 保留）：
+`content/assets/buildCharacter.ts`（`--actor v5|base`，v4 保留）：
 
 1. 读取源图，校验 320×384；
 2. 4× 降采样（预乘 alpha）；
-3. 饱和度 ×1.28、6 级明度分带、金属高光爆点；
+3. v5/base：饱和度 ×1.10、5 级明度分带；v4：×1.28、6 级；
 4. 1px 墨线勾边；
 5. 打包 36×8 图集；
-6. 生成合成回退图集；
+6. 生成合成回退图集（base 无合成层）；
 7. 写 `build-report.json`（哈希、空帧、脚底偏移）；
 8. 校验帧表/manifest 引用；
-9. 更新 manifest（或输出 manifest 片段由人工合并）。
+9. 更新 manifest。base 额外写入 `base_underwear` 外观集，并把
+   `classSheets` 三职业全部指向 `hero_base_v1_body`；旧套装外观保留。
 
 ### 3.4 运行时
 
@@ -120,10 +123,16 @@ COMFYUI_URL=http://10.30.0.23:8783 pnpm art:concepts -- --only class-mage-v4 --f
 # 正式（8 方向 × 36 帧 × 6 图层 × 变体）
 /opt/blender/blender -b -P scripts/art/blender/render_warrior.py -- --all
 
+# 共享基础裸身（body 单层）
+/opt/blender/blender -b -P scripts/art/blender/render_base.py -- --preview
+/opt/blender/blender -b -P scripts/art/blender/render_base.py -- --all
+
 # 构建 + 校验（--actor 选择母版版本）
 pnpm exec tsx content/assets/buildCharacter.ts --actor v5
-pnpm art:qa                 # 比例/明度/运动/锚点/色相门禁
-pnpm art:sheet -- --scale 2 # 草地背景 contact sheet
+pnpm exec tsx content/assets/buildCharacter.ts --actor base
+pnpm art:qa                 # 英雄 v5 门禁
+pnpm art:qa:base            # 共享裸身门禁
+pnpm art:sheet -- --actor hero_base_v1_body --scale 2 # 草地背景 contact sheet
 
 # manifest/图集变化后
 pnpm maps:compile

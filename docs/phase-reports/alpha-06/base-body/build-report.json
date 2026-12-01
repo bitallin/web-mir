@@ -1,0 +1,63 @@
+{
+  "actor": "hero_base_v1",
+  "frame": [
+    80,
+    96
+  ],
+  "columns": 36,
+  "source": [
+    320,
+    384
+  ],
+  "anchor": {
+    "n": {
+      "idle": 42,
+      "min": 0,
+      "max": 53
+    },
+    "e": {
+      "idle": 42,
+      "min": 33,
+      "max": 66
+    },
+    "s": {
+      "idle": 37,
+      "min": 26,
+      "max": 99
+    },
+    "w": {
+      "idle": 43,
+      "min": 25,
+      "max": 65
+    },
+    "ne": {
+      "idle": 41,
+      "min": 6,
+      "max": 60
+    },
+    "se": {
+      "idle": 39,
+      "min": 26,
+      "max": 90
+    },
+    "sw": {
+      "idle": 37,
+      "min": 26,
+      "max": 85
+    },
+    "nw": {
+      "idle": 44,
+      "min": 4,
+      "max": 60
+    }
+  },
+  "layers": [
+    {
+      "id": "hero_base_v1_body",
+      "empty": 0,
+      "lowest": 95,
+      "clipped": 0
+    }
+  ],
+  "composed": []
+}
