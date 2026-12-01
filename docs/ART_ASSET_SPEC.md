@@ -2,7 +2,7 @@
 
 > 版本：v1.1（2026-12-01，战士 v5 起；v4 保留用于对比与回滚）
 > 适用：角色、怪物、装备、技能特效、地图、UI 图标
-> 关联：`docs/ART_DIRECTION.md`、`docs/ART_PIPELINE.md`、ADR-071/072
+> 关联：`docs/ART_DIRECTION.md`、`docs/ART_PIPELINE.md`、`/STYLE.md`、ADR-071/072
 > 原则：规范服务于生产；只约束会破坏运行时的东西，不制造无意义配置。
 
 ## 1. 资产分类与 ID

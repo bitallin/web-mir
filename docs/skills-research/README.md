@@ -57,3 +57,35 @@
 - 服务端权威、tick/IO 分离、内容发布、资产事务、协议边界全部保持不变。
 - 本次交付只新增 `docs/skills-research/` 文档，不新增 `.claude/skills/` 实现，
   不修改 `apps/`、`packages/`、`content/` 或任何 migration。
+
+## 2026-12-01 · 第二批候选复核与决定
+
+用户提出接入 6 个仓库：`arjun988/blender-skills`、`asaeed/sprite-animation-skill`、
+`0x0funky/agent-sprite-forge`、`aldegad/sprite-gen`、`mankidev/codixel`、
+`patch-gg/pixelfx`。已逐一核实存在，但**决定不整仓克隆进 `.claude/skills/`**，
+只借鉴方法论，改由根目录 `STYLE.md` 约束生成管线。
+
+复核事实：
+
+| 仓库                   | 体积   | 许可证              | 既往评估                                       |
+| ---------------------- | ------ | ------------------- | ---------------------------------------------- |
+| blender-skills         | 729 KB | MIT                 | 未评估                                         |
+| sprite-animation-skill | 13 MB  | **无 LICENSE 文件** | 未评估                                         |
+| agent-sprite-forge     | 105 MB | MIT                 | 已评估，不建议默认链路                         |
+| sprite-gen             | 81 MB  | Apache-2.0          | 未评估                                         |
+| codixel                | 71 MB  | MIT                 | 未评估                                         |
+| pixelfx                | 25 MB  | MIT                 | 作为 agent-sprite-forge 的 vendored 依赖被提及 |
+
+不安装的理由：
+
+1. 第三方 `SKILL.md` 会进入 Agent 的指令上下文，等于把未审计的流程强加给
+   本项目；无许可证仓库还没有使用授权。
+2. 其中 4 个仓库未做过源码级评估；本次只核对了体积、许可证与根目录结构，
+   不能作为"可安全启用"的证据。
+3. 项目已具备同职责的项目级 Skills 与可复现管线（Blender 源工程 → 确定性
+   构建 → `art:qa` 门禁），再叠加一套外部位图流程会造成两套规范并存。
+4. 付费模型 API、非确定性输出与仓库体积不符合 `AGENTS.md` 的复现要求。
+
+后续若确需其中某项能力，先按 `03_THIRD_PARTY_COMPATIBILITY_AND_RISKS.md`
+做隔离审计（克隆到仓库外、只读源码），再决定是否把具体步骤改写成
+`scripts/art/` 下的项目脚本。
