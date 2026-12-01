@@ -7754,3 +7754,55 @@ Phaser 4.2.1、Blender 母版 → 确定性构建、80×96 运行时帧与 `art:
 
 - 若用户确认，先把跨方向剪影一致性与 alpha/调色板锁定加入 `art:qa`
   候选指标，再决定是否复制任何第三方文本。
+
+## 2026-12-01 · 安装第三方 2D 资产 Skills（17 个）
+
+### 目标
+
+按用户“安装合适的 skills、不要重复造轮子”的要求，从第三批候选中安装高相关
+子集；不装整仓、不引入 hooks/commands/MCP、不执行第三方脚本。
+
+### 实际改动
+
+- 在仓库外 `/tmp/wl-skills-audit/` 浅克隆 4 个仓库并做只读审计；
+- 复制 17 个技能目录到 `.claude/skills/`：
+  - `0xheycat/isometric-game-skills` 9 个（`using-isometric-skills`、
+    `isometric-art-direction`、`isometric-character-sprites`、
+    `isometric-object-sprites`、`isometric-building-sprites`、
+    `animated-sprite-generation`、`transparent-cutout-cleanup`、
+    `spritesheet-atlas-packing`、`asset-pipeline-automation`）；
+  - `gamedev-skills/awesome-gamedev-agent-skills` 2 个（`create-game-assets`、
+    `phaser-core`）；
+  - `claude-dev-suite` 5 个（`pixel-art-fundamentals`、`animation-frames`、
+    `character-design`、`tile-design`、`palettes`）；
+  - `Gamezxz/pixel-art-studio` 1 个（`pixel-art-studio`）；
+- 新增 `.claude/skills/THIRD_PARTY.md`：来源、提交号、许可证、优先级与脚本边界；
+- 各目录保留原始 LICENSE（Apache-2.0 另含 NOTICE）。
+
+### 命令与结果
+
+| 命令 | 结果 |
+| --- | --- |
+| `git clone --depth 1` × 4 | 成功；提交 `df3d9a9` / `93d39af` / `7b8512a` / `f8c2466` |
+| 静态扫描选中目录 | 无 hooks/commands/symlink；脚本无网络、`exec`、`subprocess` 调用 |
+| 21 个 SKILL.md frontmatter 检查 | 无缺失、无重名 |
+| `pnpm exec prettier --check docs/skills-research/README.md` | 通过 |
+| 技能加载 | 17 个新技能已被 Claude Code 识别 |
+
+### 问题与处理
+
+- 第三方技能与 `wl-*` 职责重叠：在 `THIRD_PARTY.md` 明确 `AGENTS.md`、`STYLE.md`
+  与 `wl-*` 优先，第三方只作参考流程；
+- `pixel-art-studio` 依赖 Python/Pillow 且会写 `pixel-art/`：不自动执行，不替代
+  `content/assets/generate*.ts` 的确定性构建。
+
+### 未验证 / 风险
+
+- 未实测触发准确率与上下文占用；技能描述增多可能挤压 listing 预算；
+- 未逐行审计脚本，只做了静态扫描；
+- 未运行任何第三方脚本或依赖安装，未跑游戏/E2E。
+
+### 下一步
+
+- 以战士 v5 与 `art:qa` 为试点，试用八方向与像素工艺检查表；
+- 若试点有效，再把剪影一致性/alpha/调色板指标移植进项目脚本。

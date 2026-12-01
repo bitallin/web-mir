@@ -122,8 +122,8 @@
 
 ### 采纳建议
 
-1. **不整仓安装。** 第三批仍遵守前两批结论：第三方 `SKILL.md` 是未审计指令，
-   先隔离审计，再把具体步骤改写进 `wl-*` 技能或 `scripts/art/`。
+1. **不整仓安装。** 只复制经只读审计的高相关子集（见下），其余仍只读参考；
+   来源、提交号与许可证记录在 `.claude/skills/THIRD_PARTY.md`。
 2. **真正的缺口是度量，不是流程。** `wl-game-asset-pipeline` 已覆盖两阶段、
    八方向、manifest、来源与浏览器验收；第三批最值得吸收的是：
    - 八方向一致性：逐方向剪影 IoU、包围盒漂移、脚底锚点抖动；
@@ -133,9 +133,26 @@
 3. **引擎层只读官方对齐来源。** `phaser-core`/`phaser-arcade-physics` 与本地
    `phaser@4.2.1` 对齐，可作为 Scene/资源加载问题的第一方参考。
 
+### 已安装子集（2026-12-01）
+
+只复制到 `.claude/skills/`，共 17 个；未装整仓、未添加 hooks/commands/MCP，
+未执行第三方脚本。
+
+| 来源                                          | 提交      | 已安装                                                                                                                                                                                                                                                             |
+| --------------------------------------------- | --------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `0xheycat/isometric-game-skills`              | `df3d9a9` | `using-isometric-skills`、`isometric-art-direction`、`isometric-character-sprites`、`isometric-object-sprites`、`isometric-building-sprites`、`animated-sprite-generation`、`transparent-cutout-cleanup`、`spritesheet-atlas-packing`、`asset-pipeline-automation` |
+| `gamedev-skills/awesome-gamedev-agent-skills` | `93d39af` | `create-game-assets`、`phaser-core`                                                                                                                                                                                                                                |
+| `claude-dev-suite/claude-dev-suite`           | `7b8512a` | `pixel-art-fundamentals`、`animation-frames`、`character-design`、`tile-design`、`palettes`                                                                                                                                                                        |
+| `Gamezxz/pixel-art-studio`                    | `f8c2466` | `pixel-art-studio`                                                                                                                                                                                                                                                 |
+
+未安装：地形/网格/深度排序等按 Phaser 与 Tiled 既有实现处理的技能；
+`aseprite-ai-artist`、`guizang-game-skill`、`lattice`、`Jibaru/skills` 维持不采用。
+
 ### 未验证 / 风险
 
 - 未实测这些 Skills 在本项目任务集上的触发准确率；
-- 未审计任何第三方脚本（尤其 `pixelpipe`、`asset_report.py`）；
-- 各仓库 star/许可证会变化，采纳前需复核 LICENSE 与最近提交；
-- 与本项目同名职责的 `wl-*` 技能重复度高，再装一套流程会造成两套规范并存。
+- 只对选中目录做了静态扫描（未发现 hooks/commands、网络或执行调用），未逐行
+  审计全部脚本；
+- 各仓库 star/许可证会变化，升级前需复核 LICENSE 与最近提交；
+- 与本项目同名职责的 `wl-*` 技能存在重叠；`AGENTS.md` 与 `wl-*` 优先，
+  `THIRD_PARTY.md` 记录边界。
