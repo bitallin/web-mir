@@ -7709,3 +7709,48 @@ Alpha 0.4 的世界由「草地棋盘格 + 直路 + 网格撒树 + 蓝色方块�
 
 - 收到用户缺失的第 3、4 步后继续；
 - 若确认，将 alpha 二值化与调色板锁定纳入 `art:qa` 候选检查。
+
+## 2026-12-01 · 2D 资产创建 Skills 第三批定向检索
+
+### 目标
+
+回答“GitHub 上最匹配的 2D 游戏资产创建 Skills”，以 2:1 等距、八方向、
+Phaser 4.2.1、Blender 母版 → 确定性构建、80×96 运行时帧与 `art:qa` 为筛选
+基准；只做调研，不改代码、协议、内容或架构。
+
+### 实际改动
+
+- `docs/skills-research/README.md` 追加“第三批”章节：12 个仓库的 star/
+  许可证快照、匹配点、梯队结论与不采用理由；
+- 本 WORKLOG 追加本轮记录；
+- 未克隆、未安装、未执行任何第三方脚本。
+
+### 命令与结果
+
+| 命令 | 结果 |
+| --- | --- |
+| GitHub API `repos/*` + `search/repositories` | 读取 star、许可证、默认分支、最近推送 |
+| 读取 `SKILL.md` / README（jsDelivr 原始文件） | 覆盖八方向、图集、alpha、动画、QA 指标 |
+| 既有 `docs/skills-research/`、`wl-*` 技能与 `ART_PIPELINE.md` 对照 | 确认缺口在度量而非流程 |
+| 文档改动 | 仅 Markdown，未跑代码测试 |
+
+### 关键结论
+
+- 第一梯队：`awesome-gamedev-agent-skills`（Phaser 4.2 + 资产纪律）、
+  `isometric-game-skills`（2:1 + 八方向 + 图集/alpha）、
+  `claude-dev-suite/2d-art`（像素工艺与动画检查表）。
+- 最值得移植的是 QA 指标：跨方向剪影 IoU/包围盒漂移、alpha 二值化、
+  ≤24 色锁定、图集 anchor 一致性；对应 TD-CLI-68。
+- 维持“不整仓安装”的既有决定；`aseprite-ai-artist` 因 Aseprite 未安装排除，
+  `Jibaru/skills` 因无 LICENSE 排除。
+
+### 未验证 / 风险
+
+- 未实测第三方 Skills 的触发准确率，也未审计其脚本；
+- star/许可证为 2026-12-01 快照，采纳前需复核；
+- 第三批与 `wl-game-asset-pipeline` 职责重叠，直接安装会造成两套规范并存。
+
+### 下一步
+
+- 若用户确认，先把跨方向剪影一致性与 alpha/调色板锁定加入 `art:qa`
+  候选指标，再决定是否复制任何第三方文本。

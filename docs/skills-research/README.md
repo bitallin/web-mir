@@ -89,3 +89,53 @@
 后续若确需其中某项能力，先按 `03_THIRD_PARTY_COMPATIBILITY_AND_RISKS.md`
 做隔离审计（克隆到仓库外、只读源码），再决定是否把具体步骤改写成
 `scripts/art/` 下的项目脚本。
+
+## 2026-12-01 · 第三批：2D 资产创建 Skills 定向检索
+
+### 检索目标
+
+只回答一个问题：**哪些开源 Agent Skills 最匹配 Web Legend 的 2D 资产生产**——
+2:1 等距、八方向、Phaser 4.2.1、Blender 母版 → 确定性构建、80×96 运行时帧、
+11 分件纸娃娃、`art:qa` 门禁。
+
+检索方式：GitHub API 按 star/描述检索 + 直接读取 `SKILL.md`/README 源码；star
+与许可证为 2026-12-01 快照。未克隆、未安装、未执行第三方脚本。
+
+### 候选与结论
+
+| 仓库                                                                                                            | ★     | 许可证     | 与本项目的匹配点                                                                                                                                  | 结论                                                                                                  |
+| --------------------------------------------------------------------------------------------------------------- | ----- | ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------- |
+| [awesome-gamedev-agent-skills](https://github.com/gamedev-skills/awesome-gamedev-agent-skills)                  | 12.5k | Apache-2.0 | `create-game-assets` 的 11 步生产纪律、manifest、确定性归一化、来源记录与两个 QA 脚本；`phaser-core` 明确按 **Phaser 4.2** 编写                   | **第一梯队（引擎 + 纪律）**；只装 router + web-engines 或只读，79 个全装会挤占技能目录                |
+| [isometric-game-skills](https://github.com/0xheycat/isometric-game-skills)                                      | 56    | MIT        | 2:1 等距风格锁定；**八方向 S/SW/W/NW/N/NE/E/SE + 脚底锚点**；图集 1–2px padding 与 anchor JSON；alpha 去边；本地 ComfyUI 地形；一条命令的资产管线 | **第一梯队（投影与八方向最贴近）**；单作者小仓，先隔离审计；地形部分不适用（地图走 ADR-070 代码绘制） |
+| [claude-dev-suite 2d-art](https://github.com/claude-dev-suite/claude-dev-suite/tree/main/skills/gamedev/2d-art) | 51    | MIT        | 像素工艺（AA/抖动/描边）、动画帧数与节拍、剪影优先、角色与 tile 比例、Wang/等距 tile 数学、受限调色板、无缝纹理、2D VFX                           | **第一梯队（检查表）**；引擎无关，直接补 `STYLE.md` 与逐帧评审；不装整仓                              |
+| [ai-game-art-pipeline-skill](https://github.com/ybuild-ai/ai-game-art-pipeline-skill)                           | 311   | MIT        | 按运行时职责选管线；锚点、身份稳定的动画帧、压缩与运行时检查                                                                                      | 第二梯队（方法）                                                                                      |
+| [h3-game-sprites](https://github.com/gary149/h3-game-sprites)                                                   | 153   | MIT        | 视频转精灵：idle pin、色键去溢色、按运动弧长选关键帧、走路循环检测、脚踝质心锚点、全局缩放、图集偏移                                              | 第二梯队（锚点/循环/图集数学可借用）                                                                  |
+| [pixel-art-studio](https://github.com/Gamezxz/pixel-art-studio)                                                 | 131   | MIT        | `pixelpipe`：恢复真实网格、去棋盘背景、alpha 硬化、去孤立噪点、收敛色数并锁定共享调色板                                                           | 第二梯队（对应 TD-CLI-68 的算法参考；Python/Pillow，需移植）                                          |
+| [ai-pixel-art-image-generation](https://github.com/ianlintner/ai-pixel-art-image-generation)                    | 27    | MIT        | 确定性 QA 指标：调色板保真、alpha 锐度、tile 接缝差、剪影 IoU、包围盒漂移；Tiled TSX/TMJ 导出                                                     | 第二梯队（只借指标定义；依赖付费 API，不用于正式帧）                                                  |
+| [blender-game-skills](https://github.com/majidmanzarpour/blender-game-skills)                                   | 215   | MIT        | Blender 图转 3D，分阶段门禁、渲染与测量证据                                                                                                       | 第三梯队（3D 资产；本项目 Blender studio 已更深）                                                     |
+| [game-asset-generator-sprites-and-tiles](https://github.com/Kevin-Herr/game-asset-generator-sprites-and-tiles)  | 0     | MIT        | `compass-8` 一次产出 41 张独立 PNG（8 方向 × idle + 4 walk + 参考），stdlib 确定性校验尺寸/背景/接缝/居中                                         | 仅作生成器契约参考；无社区验证                                                                        |
+| [agent-sprite-forge](https://github.com/0x0funky/agent-sprite-forge)                                            | 6.3k  | MIT        | 精灵生成母版审批与确定性后处理                                                                                                                    | 维持既有结论：不采用默认链路（付费 API、非确定性、体积大）                                            |
+
+未纳入：`aseprite-ai-artist`（Aseprite 未安装且 `ART_PIPELINE.md` 已排除为主工具）、
+`guizang-game-skill`（3D + AGPL-3.0）、`lattice`（无资产程序化路线）、
+`Jibaru/skills game-assets`（无 LICENSE 文件，不可复制）。
+
+### 采纳建议
+
+1. **不整仓安装。** 第三批仍遵守前两批结论：第三方 `SKILL.md` 是未审计指令，
+   先隔离审计，再把具体步骤改写进 `wl-*` 技能或 `scripts/art/`。
+2. **真正的缺口是度量，不是流程。** `wl-game-asset-pipeline` 已覆盖两阶段、
+   八方向、manifest、来源与浏览器验收；第三批最值得吸收的是：
+   - 八方向一致性：逐方向剪影 IoU、包围盒漂移、脚底锚点抖动；
+   - 动画节拍：idle 2–4 / walk 6–8 / attack 4–6 的帧数与 anticipation–impact–recovery；
+   - 像素工艺门禁：alpha 二值化、≤24 色锁定、抖动（TD-CLI-68）；
+   - 图集：padding、命名与 anchor JSON 的一致性校验（现有 `qaAtlas.ts` 可扩展）。
+3. **引擎层只读官方对齐来源。** `phaser-core`/`phaser-arcade-physics` 与本地
+   `phaser@4.2.1` 对齐，可作为 Scene/资源加载问题的第一方参考。
+
+### 未验证 / 风险
+
+- 未实测这些 Skills 在本项目任务集上的触发准确率；
+- 未审计任何第三方脚本（尤其 `pixelpipe`、`asset_report.py`）；
+- 各仓库 star/许可证会变化，采纳前需复核 LICENSE 与最近提交；
+- 与本项目同名职责的 `wl-*` 技能重复度高，再装一套流程会造成两套规范并存。
