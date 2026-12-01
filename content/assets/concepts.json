@@ -1,0 +1,40 @@
+{
+  "concepts": [
+    {
+      "id": "town-gate-day",
+      "workflow": "t2i",
+      "seed": 7,
+      "prompt": "Classic Mir 2 style game world concept: a walled medieval Chinese town, stone gate, tiled roofs, dirt plaza, viewed from a high three-quarter top-down angle, hand-painted 2D game art, warm daylight, clean readable silhouettes, no text",
+      "use": "主城外观与配色参考（城门、屋脊、地面）"
+    },
+    {
+      "id": "wilds-ruins-dusk",
+      "workflow": "t2i",
+      "seed": 21,
+      "prompt": "Classic Mir 2 style wilderness game background: broken stone ruins and dead trees on dry grassland at dusk, high three-quarter top-down angle, hand-painted 2D game art, muted palette with warm rim light, readable shapes, no characters, no text",
+      "use": "荒野地图地表与道具参考（断柱、枯树、草色）"
+    },
+    {
+      "id": "class-mage-v4",
+      "workflow": "t2i",
+      "seed": 33,
+      "prompt": "Character concept for a classic Mir style mage: lean robed figure with layered silk robe, wide sleeves, jade talisman at the waist, holding a wooden staff with a hanging charm, standing front view, full body, painterly 2D game art, clean silhouette, neutral background, no text",
+      "use": "法师 v4 母版外观参考（袍型、法器、配色）"
+    },
+    {
+      "id": "monster-forest-wolf-v3",
+      "workflow": "t2i",
+      "seed": 41,
+      "prompt": "Character concept for a classic Mir style forest wolf monster: lean grey wolf with raised hackles, glowing amber eyes, scarred shoulder, side three-quarter view facing right, painterly 2D game art, strong readable silhouette, neutral background, no text",
+      "use": "森林狼 v3 怪物母版参考（体态、毛色、剪影）"
+    },
+    {
+      "id": "town-gate-dusk-variant",
+      "workflow": "ref",
+      "reference": "town-gate-day",
+      "seed": 9,
+      "prompt": "Same town gate and plaza at dusk, warmer low light, lantern glow beginning, keep the exact layout and camera",
+      "use": "验证参考图构图保持能力与时段变体（同一布局的黄昏版）"
+    }
+  ]
+}

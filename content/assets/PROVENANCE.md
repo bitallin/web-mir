@@ -3,10 +3,27 @@
 > 生成阶段与构建阶段分离：Blender 脚本产出 `source/`，TypeScript 构建脚本
 > 产出 `generated/` 与 manifest 数据。所有资源均为项目原创，无第三方素材。
 
+## AI 概念图（2026-12-01 起）
+
+`content/assets/concepts/` 下是**参考用概念图**，不被运行时引用。
+
+- 工具：本机 ComfyUI 0.46.0（A100 80GB），模型
+  `qwen_image_2.1_turbo_bf16` + `qwen3vl_8b_bf16` + `qwen_image_2.1_vae_bf16`；
+- 生成：`pnpm art:concepts`（`content/assets/generateConcepts.ts`，工作流在
+  `content/assets/comfy/workflows/`），直连 HTTP，本地推理，零外部付费 API；
+- 溯源：每张图的 prompt、seed、模型、工作流 SHA-256、耗时与图像 SHA-256 见
+  `content/assets/concepts/manifest.json`；
+- 使用边界：概念图只用于剪影/主色/材质语言参考，正式像素仍由 Blender 母版
+  经确定性构建产出。
+
+```bash
+COMFYUI_URL=http://10.30.0.23:8783 pnpm art:concepts
+```
+
 ## Alpha 0.6 美术生产体系：战士 v4（2026-12-01）
 
 - 生成：`scripts/art/blender/studio/`（scene/geometry/rig/clips/warrior/render）
-  + `scripts/art/blender/render_warrior.py`；
+  - `scripts/art/blender/render_warrior.py`；
 - 工具：Blender 4.5.17 LTS，Cycles CUDA（RTX 4090），脚本建模 + 分段刚性
   骨骼 + 36 帧姿势库；零外部付费 API；
 - 构建：`content/assets/buildCharacterV4.ts`（4× 降采样 + 饱和度 ×1.28 +
@@ -34,11 +51,11 @@ pnpm maps:compile
 Blender 继续只负责角色与怪物。所有像素由 `content/assets/paint*.ts` 里的
 种子函数生成，无第三方素材。
 
-| 资源 | 生成 | 构建 | 运行时 |
-| --- | --- | --- | --- |
-| `starter_terrain.png` | `paintTerrain.ts`（66 张 64×32：草/土/石/水/四向路缘/水岸/贴花） | `buildWorldArt.ts` | 512×288，8 列 |
-| `props.png` | `paintProps.ts`（14 张 128×192：树/灌木/岩/桩/断柱/墙段/栅栏/火把/路牌） | 同上 | 768×576，6 列 |
-| `structures.png` | `paintStructures.ts`（6 张 192×256：民居×2/商店/哨塔/水井/城门） | 同上 | 576×512，3 列 |
+| 资源                  | 生成                                                                     | 构建               | 运行时        |
+| --------------------- | ------------------------------------------------------------------------ | ------------------ | ------------- |
+| `starter_terrain.png` | `paintTerrain.ts`（66 张 64×32：草/土/石/水/四向路缘/水岸/贴花）         | `buildWorldArt.ts` | 512×288，8 列 |
+| `props.png`           | `paintProps.ts`（14 张 128×192：树/灌木/岩/桩/断柱/墙段/栅栏/火把/路牌） | 同上               | 768×576，6 列 |
+| `structures.png`      | `paintStructures.ts`（6 张 192×256：民居×2/商店/哨塔/水井/城门）         | 同上               | 576×512，3 列 |
 
 地图来源：
 
@@ -64,15 +81,15 @@ pnpm maps:compile    # 生成运行时地图与校验和
 「Classic Mir · Modern Quality」方向纠偏（ADR-067）。战士母版 v3 重做，
 装备拆为独立图层，构建阶段加入分带/勾边。
 
-| 资源 | 源 | 工具/模型 | 构建 | 运行时图集 |
-| --- | --- | --- | --- | --- |
+| 资源                          | 源                                | 工具/模型                                               | 构建                                                                                  | 运行时图集            |
+| ----------------------------- | --------------------------------- | ------------------------------------------------------- | ------------------------------------------------------------------------------------- | --------------------- |
 | `hero_warrior_v3.png`（合成） | `source/hero_warrior_v3/<layer>/` | Blender 4.5.17 LTS，Cycles GPU，脚本建模 + 分段刚性骨骼 | `buildSpritesV3.ts`（3× 降采样 + 饱和度 ×1.28 + 6 级明度分带 + 1px 墨线 + 16×8 打包） | 64×96，16 帧 × 8 方向 |
-| `hero_warrior_v3_cape.png` | 同上 | 同上 | 同上（单层图集） | 64×96，16×8 |
-| `hero_warrior_v3_body.png` | 同上 | 同上 | 同上 | 64×96，16×8 |
-| `hero_warrior_v3_armor.png` | 同上 | 同上 | 同上 | 64×96，16×8 |
-| `hero_warrior_v3_helm.png` | 同上 | 同上 | 同上 | 64×96，16×8 |
-| `hero_warrior_v3_weapon.png` | 同上 | 同上 | 同上 | 64×96，16×8 |
-| `hero_warrior_v3_azure.*` | `source/hero_warrior_v3_azure/` | 同上（第二套外观：钢蓝甲 + 银边 + 军刀） | 同上 | 同上 |
+| `hero_warrior_v3_cape.png`    | 同上                              | 同上                                                    | 同上（单层图集）                                                                      | 64×96，16×8           |
+| `hero_warrior_v3_body.png`    | 同上                              | 同上                                                    | 同上                                                                                  | 64×96，16×8           |
+| `hero_warrior_v3_armor.png`   | 同上                              | 同上                                                    | 同上                                                                                  | 64×96，16×8           |
+| `hero_warrior_v3_helm.png`    | 同上                              | 同上                                                    | 同上                                                                                  | 64×96，16×8           |
+| `hero_warrior_v3_weapon.png`  | 同上                              | 同上                                                    | 同上                                                                                  | 64×96，16×8           |
+| `hero_warrior_v3_azure.*`     | `source/hero_warrior_v3_azure/`   | 同上（第二套外观：钢蓝甲 + 银边 + 军刀）                | 同上                                                                                  | 同上                  |
 
 脚本与命令：
 
@@ -92,15 +109,15 @@ pnpm exec tsx content/assets/buildSpritesV3.ts
 
 ## Alpha 0.4 体验切片（2026-11-30）
 
-| 资源 | 源 | 工具/模型 | 构建 | 运行时图集 |
-| --- | --- | --- | --- | --- |
-| `hero_warrior_v2.png` | `source/hero_warrior_v2/` | Blender 4.5.17 LTS，Cycles GPU，本项目脚本建模与骨骼动画 | `buildSprites.ts`（2× 降采样 + 描边 + 16×8 打包） | 64×96，16 帧 × 8 方向 |
-| `hero_mage_v2.png` | `source/hero_mage_v2/` | 同上 | `buildSprites.ts` | 64×96，16 帧 × 8 方向 |
-| `hero_taoist_v2.png` | `source/hero_taoist_v2/` | 同上 | `buildSprites.ts` | 64×96，16 帧 × 8 方向 |
-| `monster_forest_wolf_v2.png` | `source/monster_forest_wolf_v2/` | 同上 | `buildSprites.ts` | 96×80，12 帧 × 8 方向 |
-| `monster_wild_slime.png` | `source/monster_wild_slime/` | 同上（缩放/挤压动画） | `buildSprites.ts` | 64×64，10 帧 × 8 方向 |
-| `starter_terrain.png` | `source/terrain/*.png` | Blender 程序化材质渲染的连续地面，2:1 相机 | `buildTiles.ts`（菱形裁切 + 2× 降采样 + 4×2 图集） | 64×32 × 8 |
-| `props.png` | `source/props/*.png` | Blender 建模（树/灌木/岩石/断柱） | `buildProps.ts`（3× 降采样 + 接触阴影 + 2×2 图集） | 128×192 × 4 |
+| 资源                         | 源                               | 工具/模型                                                | 构建                                               | 运行时图集            |
+| ---------------------------- | -------------------------------- | -------------------------------------------------------- | -------------------------------------------------- | --------------------- |
+| `hero_warrior_v2.png`        | `source/hero_warrior_v2/`        | Blender 4.5.17 LTS，Cycles GPU，本项目脚本建模与骨骼动画 | `buildSprites.ts`（2× 降采样 + 描边 + 16×8 打包）  | 64×96，16 帧 × 8 方向 |
+| `hero_mage_v2.png`           | `source/hero_mage_v2/`           | 同上                                                     | `buildSprites.ts`                                  | 64×96，16 帧 × 8 方向 |
+| `hero_taoist_v2.png`         | `source/hero_taoist_v2/`         | 同上                                                     | `buildSprites.ts`                                  | 64×96，16 帧 × 8 方向 |
+| `monster_forest_wolf_v2.png` | `source/monster_forest_wolf_v2/` | 同上                                                     | `buildSprites.ts`                                  | 96×80，12 帧 × 8 方向 |
+| `monster_wild_slime.png`     | `source/monster_wild_slime/`     | 同上（缩放/挤压动画）                                    | `buildSprites.ts`                                  | 64×64，10 帧 × 8 方向 |
+| `starter_terrain.png`        | `source/terrain/*.png`           | Blender 程序化材质渲染的连续地面，2:1 相机               | `buildTiles.ts`（菱形裁切 + 2× 降采样 + 4×2 图集） | 64×32 × 8             |
+| `props.png`                  | `source/props/*.png`             | Blender 建模（树/灌木/岩石/断柱）                        | `buildProps.ts`（3× 降采样 + 接触阴影 + 2×2 图集） | 128×192 × 4           |
 
 脚本：
 

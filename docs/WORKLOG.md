@@ -7029,13 +7029,13 @@ Skills”，本轮只做研究与设计，不修改核心代码、协议、内�
 
 ### 命令与结果
 
-| 命令 | 结果 |
-| --- | --- |
-| `blender -b --version` | Blender 4.5.17 LTS |
-| `claude mcp list` | `blender ... ✔ Connected` |
+| 命令                                               | 结果                                                 |
+| -------------------------------------------------- | ---------------------------------------------------- |
+| `blender -b --version`                             | Blender 4.5.17 LTS                                   |
+| `claude mcp list`                                  | `blender ... ✔ Connected`                            |
 | MCP 探针 `get_scene_info` + `execute_blender_code` | 返回真实场景 3 个对象；`PROBE 4.5.17 LTS`，12 个工具 |
-| `scripts/blender-mcp/start-blender.sh` 后复测 | `127.0.0.1:9876` 就绪，版本 4.5.17 LTS |
-| Cycles CPU 128×128 测试渲染 | 正常出图；CUDA 单卡/双卡可用，全选 8 卡 OOM |
+| `scripts/blender-mcp/start-blender.sh` 后复测      | `127.0.0.1:9876` 就绪，版本 4.5.17 LTS               |
+| Cycles CPU 128×128 测试渲染                        | 正常出图；CUDA 单卡/双卡可用，全选 8 卡 OOM          |
 
 ### 问题与处理
 
@@ -7076,11 +7076,11 @@ scope 里存在。
 
 ### 命令与结果
 
-| 命令 | 结果 |
-| --- | --- |
-| `claude mcp list` | `blender: ./scripts/blender-mcp/mcp-server.sh - ✔ Connected` |
-| stdio `initialize` 探针（项目根目录） | 返回 `MCP for Blender 1.30.0` 与工具能力 |
-| MCP SDK 探针 | `PROBE 4.5.17 LTS`，12 个工具 |
+| 命令                                  | 结果                                                         |
+| ------------------------------------- | ------------------------------------------------------------ |
+| `claude mcp list`                     | `blender: ./scripts/blender-mcp/mcp-server.sh - ✔ Connected` |
+| stdio `initialize` 探针（项目根目录） | 返回 `MCP for Blender 1.30.0` 与工具能力                     |
+| MCP SDK 探针                          | `PROBE 4.5.17 LTS`，12 个工具                                |
 
 ### 未验证 / 风险
 
@@ -7118,22 +7118,22 @@ scope 里存在。
 
 ### 命令与结果
 
-| 命令 | 结果 |
-| --- | --- |
-| `/opt/blender/blender -b -P scripts/art/blender/render_hero.py -- warrior` | 8 方向 × 16 帧，约 30 秒（Cycles GPU） |
-| `render_monsters.py -- wolf` / `-- slime` | 8 方向 × 12 / 10 帧 |
-| `render_terrain.py` | 6 种材质，1024×1024 @1x |
-| `render_props.py` | 4 个道具，384×576 @3x |
-| `pnpm assets:build` | 5 个图集/贴图，重复执行字节一致 |
-| `pnpm maps:compile` | 四张地图随 `alpha0.8.0` 重新生成 |
-| `pnpm lint` | 通过 |
-| `pnpm typecheck` | 通过 |
-| `pnpm test` | 871/874；2 个 manifest 断言已随新资源更新；1 个拍卖集成超时为已知 TD-QA-13，单跑 5/5 |
-| `pnpm exec playwright test tests/e2e/hud.spec.ts` | 4/4 |
-| `pnpm exec playwright test tests/e2e/combatSample.spec.ts` | 4/4 |
-| `pnpm exec playwright test tests/e2e/classes.spec.ts` | 6/6 |
-| `pnpm test:e2e`（全量，2 worker，9.3 分钟） | 72/73；`combat.spec.ts` 单跑通过 |
-| `pnpm build` | 通过（exit 0） |
+| 命令                                                                       | 结果                                                                                 |
+| -------------------------------------------------------------------------- | ------------------------------------------------------------------------------------ |
+| `/opt/blender/blender -b -P scripts/art/blender/render_hero.py -- warrior` | 8 方向 × 16 帧，约 30 秒（Cycles GPU）                                               |
+| `render_monsters.py -- wolf` / `-- slime`                                  | 8 方向 × 12 / 10 帧                                                                  |
+| `render_terrain.py`                                                        | 6 种材质，1024×1024 @1x                                                              |
+| `render_props.py`                                                          | 4 个道具，384×576 @3x                                                                |
+| `pnpm assets:build`                                                        | 5 个图集/贴图，重复执行字节一致                                                      |
+| `pnpm maps:compile`                                                        | 四张地图随 `alpha0.8.0` 重新生成                                                     |
+| `pnpm lint`                                                                | 通过                                                                                 |
+| `pnpm typecheck`                                                           | 通过                                                                                 |
+| `pnpm test`                                                                | 871/874；2 个 manifest 断言已随新资源更新；1 个拍卖集成超时为已知 TD-QA-13，单跑 5/5 |
+| `pnpm exec playwright test tests/e2e/hud.spec.ts`                          | 4/4                                                                                  |
+| `pnpm exec playwright test tests/e2e/combatSample.spec.ts`                 | 4/4                                                                                  |
+| `pnpm exec playwright test tests/e2e/classes.spec.ts`                      | 6/6                                                                                  |
+| `pnpm test:e2e`（全量，2 worker，9.3 分钟）                                | 72/73；`combat.spec.ts` 单跑通过                                                     |
+| `pnpm build`                                                               | 通过（exit 0）                                                                       |
 
 ### 问题与处理
 
@@ -7201,16 +7201,16 @@ scope 里存在。
 
 ### 命令与结果
 
-| 命令 | 结果 |
-| --- | --- |
-| `/opt/blender/blender -b -P scripts/art/blender/render_hero_v3.py -- {crimson,azure}` | 2/2 完成，每层 128 帧 |
-| `pnpm exec tsx content/assets/buildSpritesV3.ts` | 12 张图集，1024×768 |
-| `pnpm maps:compile` | 4 张地图重编译 |
-| `pnpm lint` | 通过 |
-| `pnpm typecheck` | 通过 |
-| `pnpm build` | 通过 |
-| `pnpm exec vitest run packages/contracts apps/game-web/src/game` | 205/205 |
-| `node scripts/visual-audit/capture-art-rework.mjs` | crimson/azure 各 5 张实拍 |
+| 命令                                                                                  | 结果                      |
+| ------------------------------------------------------------------------------------- | ------------------------- |
+| `/opt/blender/blender -b -P scripts/art/blender/render_hero_v3.py -- {crimson,azure}` | 2/2 完成，每层 128 帧     |
+| `pnpm exec tsx content/assets/buildSpritesV3.ts`                                      | 12 张图集，1024×768       |
+| `pnpm maps:compile`                                                                   | 4 张地图重编译            |
+| `pnpm lint`                                                                           | 通过                      |
+| `pnpm typecheck`                                                                      | 通过                      |
+| `pnpm build`                                                                          | 通过                      |
+| `pnpm exec vitest run packages/contracts apps/game-web/src/game`                      | 205/205                   |
+| `node scripts/visual-audit/capture-art-rework.mjs`                                    | crimson/azure 各 5 张实拍 |
 
 ### 证据
 
@@ -7296,12 +7296,12 @@ scope 里存在。
 
 ### 命令与结果
 
-| 命令 | 结果 |
-| --- | --- |
-| `render_hero_v3.py -- {crimson,azure}` | 各 5 层 × 256 帧，共 2560 帧 |
-| `pnpm exec tsx content/assets/buildSpritesV3.ts` | 12 张 2048×768 图集 |
-| `pnpm exec vitest run packages/contracts/src/mapRuntime.test.ts` | 24/24 |
-| `pnpm maps:compile` | 4 张地图重编译 |
+| 命令                                                             | 结果                         |
+| ---------------------------------------------------------------- | ---------------------------- |
+| `render_hero_v3.py -- {crimson,azure}`                           | 各 5 层 × 256 帧，共 2560 帧 |
+| `pnpm exec tsx content/assets/buildSpritesV3.ts`                 | 12 张 2048×768 图集          |
+| `pnpm exec vitest run packages/contracts/src/mapRuntime.test.ts` | 24/24                        |
+| `pnpm maps:compile`                                              | 4 张地图重编译               |
 
 ### 问题与处理
 
@@ -7350,16 +7350,16 @@ Alpha 0.4 的世界由「草地棋盘格 + 直路 + 网格撒树 + 蓝色方块�
 
 ### 命令与结果
 
-| 命令 | 结果 |
-| --- | --- |
-| `pnpm world:build` | 地表 512×288、道具 768×576、建筑 576×512 |
-| `pnpm maps:compose` | 荒野 187 阻挡格 / 主城 245 阻挡格 + 4 建筑（连续两次结果一致） |
-| `pnpm maps:compile` | 4 张地图重编译 |
-| `pnpm lint` | 通过 |
-| `pnpm typecheck` | 全部包通过 |
-| `pnpm test` | **876/876**（111 文件） |
-| `pnpm build` | 通过 |
-| `capture-art-rework.mjs` | 1280×720 与 1600×1000 真机截图 |
+| 命令                     | 结果                                                           |
+| ------------------------ | -------------------------------------------------------------- |
+| `pnpm world:build`       | 地表 512×288、道具 768×576、建筑 576×512                       |
+| `pnpm maps:compose`      | 荒野 187 阻挡格 / 主城 245 阻挡格 + 4 建筑（连续两次结果一致） |
+| `pnpm maps:compile`      | 4 张地图重编译                                                 |
+| `pnpm lint`              | 通过                                                           |
+| `pnpm typecheck`         | 全部包通过                                                     |
+| `pnpm test`              | **876/876**（111 文件）                                        |
+| `pnpm build`             | 通过                                                           |
+| `capture-art-rework.mjs` | 1280×720 与 1600×1000 真机截图                                 |
 
 ### 问题与处理
 
@@ -7397,8 +7397,8 @@ Alpha 0.4 的世界由「草地棋盘格 + 直路 + 网格撒树 + 蓝色方块�
   `ART_PRODUCTION_STATUS.md`；更新 `ART_DIRECTION.md` v1.1、`ART_BASELINE.md`
   （源码常量核对与 80×96 帧）。
 - Blender studio：`scripts/art/blender/studio/{scene,geometry,rig,clips,warrior,render}.py`
-  + `render_warrior.py`；单一相机/灯光/骨架、36 帧姿势库、11 个分件；
-  death 改紧凑接地蜷缩；巨剑/战斧缩短以适配画格。
+  - `render_warrior.py`；单一相机/灯光/骨架、36 帧姿势库、11 个分件；
+    death 改紧凑接地蜷缩；巨剑/战斧缩短以适配画格。
 - 构建：`content/assets/buildCharacterV4.ts`（4× 降采样、6 级明度分带、
   1px 墨线、2880×768 图集、脚底/死亡锚点校准、`build-report.json`、
   manifest 更新并清理陈旧条目）。
@@ -7414,17 +7414,17 @@ Alpha 0.4 的世界由「草地棋盘格 + 直路 + 网格撒树 + 蓝色方块�
 
 ### 命令与结果
 
-| 命令 | 结果 |
-| --- | --- |
-| `/opt/blender/blender -b -P scripts/art/blender/render_warrior.py -- --all --samples 12` | 3168 帧（11×8×36），全部 320×384，937s |
-| `pnpm assets:build:hero` | 11 张 2880×768 图集 + 2 张合成回退，`empty=0` |
-| `pnpm maps:compile` | 4 张地图重编译 |
-| `pnpm lint` / `pnpm typecheck` | 通过 |
-| `pnpm test` | **880/880**（111 文件） |
-| `pnpm build` | 通过 |
-| `pnpm test:e2e tests/e2e/equipment.spec.ts` | 1/1（布甲→azure 六图层） |
-| `pnpm test:e2e tests/e2e/classes.spec.ts tests/e2e/combatSample.spec.ts` | 10/10 |
-| 服务端外观集成测试 | 1/1 |
+| 命令                                                                                     | 结果                                          |
+| ---------------------------------------------------------------------------------------- | --------------------------------------------- |
+| `/opt/blender/blender -b -P scripts/art/blender/render_warrior.py -- --all --samples 12` | 3168 帧（11×8×36），全部 320×384，937s        |
+| `pnpm assets:build:hero`                                                                 | 11 张 2880×768 图集 + 2 张合成回退，`empty=0` |
+| `pnpm maps:compile`                                                                      | 4 张地图重编译                                |
+| `pnpm lint` / `pnpm typecheck`                                                           | 通过                                          |
+| `pnpm test`                                                                              | **880/880**（111 文件）                       |
+| `pnpm build`                                                                             | 通过                                          |
+| `pnpm test:e2e tests/e2e/equipment.spec.ts`                                              | 1/1（布甲→azure 六图层）                      |
+| `pnpm test:e2e tests/e2e/classes.spec.ts tests/e2e/combatSample.spec.ts`                 | 10/10                                         |
+| 服务端外观集成测试                                                                       | 1/1                                           |
 
 ### 问题与处理
 
@@ -7469,11 +7469,11 @@ Alpha 0.4 的世界由「草地棋盘格 + 直路 + 网格撒树 + 蓝色方块�
 
 ### 命令与结果
 
-| 命令 | 结果 |
-| --- | --- |
-| `validate_workflow` | valid，0 error / 0 warning，不耗额度 |
-| `run_workflow(path, wait=True, 600)` | 6.4s，prompt_id `518385de…`，1024×1024 |
-| `fetch_outputs` | 回传 PNG（红苹果）1.33MB |
+| 命令                                 | 结果                                       |
+| ------------------------------------ | ------------------------------------------ |
+| `validate_workflow`                  | valid，0 error / 0 warning，不耗额度       |
+| `run_workflow(path, wait=True, 600)` | 6.4s，prompt_id `518385de…`，1024×1024     |
+| `fetch_outputs`                      | 回传 PNG（红苹果）1.33MB                   |
 | `curl 10.30.0.23:8783 /history/<id>` | 确认 sigmas 9 个、无 ModelSamplingAuraFlow |
 
 ### 问题与处理
@@ -7494,3 +7494,64 @@ Alpha 0.4 的世界由「草地棋盘格 + 直路 + 网格撒树 + 蓝色方块�
 - 生成器尚未接入仓库美术生产流程，产出仍需美术评审。
 - prompt / seed 无法经 MCP 调整，缺少 UI 格式工作流。
 - 未在本机做批量出图与耗时基线。
+
+## 2026-12-01 AI 美术设施实测：ComfyUI 概念阶段打通
+
+### 目标
+
+先确认已部署的 ComfyUI、图像模型、Blender MCP 实际能做什么，再决定 Web Legend
+的 AI 美术生产体系，而不是重复搭建已有设施。
+
+### 改动
+
+- 新增 `docs/AI_ART_PIPELINE.md`：能力矩阵、已验证配方、失败配方、分工边界、
+  质量门禁、成本基线与缺口路线。
+- 新增 `content/assets/comfy/`：`client.ts`（ComfyUI HTTP 客户端）、
+  `graph.ts`（纯图变换）、`workflows/qwen21-turbo-t2i.json`、
+  `workflows/qwen21-turbo-ref.json`（两份实测可跑的工作流）。
+- 新增 `content/assets/generateConcepts.ts` + `pnpm art:concepts` +
+  `content/assets/concepts.json`：按清单出图，自动写溯源 `manifest.json`。
+- 新增概念产物 `content/assets/concepts/`（5 张 1024²）与 `manifest.json`。
+- 文档同步：`ART_PIPELINE.md`（工具评估、概念位置、命令、耗时）、
+  `PROVENANCE.md`、`PROJECT_STATUS.md`、`TECHNICAL_DEBT.md`、
+  `docs/phase-reports/alpha-06/ai-art-pipeline/README.md`。
+
+### 命令与结果
+
+| 命令                                                   | 结果                                                                           |
+| ------------------------------------------------------ | ------------------------------------------------------------------------------ |
+| `curl 10.30.0.23:8783/system_stats`                    | 200，ComfyUI 0.46.0 / A100 80GB                                                |
+| `search_models`（各目录）                              | diffusion 1、vae 1、text_encoders 1；checkpoints/loras/controlnet/upscale 全空 |
+| `/object_info`                                         | 1091 个节点类；`TextEncodeQwenImage21` 支持多参考图                            |
+| 直连 `POST /prompt`（t2i）                             | 1024²，8–11 秒/张                                                              |
+| 直连 `POST /prompt`（img2img 0.85）                    | 5.1 秒，构图保持                                                               |
+| 直连 `POST /prompt`（参考图）                          | 15 秒；点号键 `images.image_1` 后参考图生效                                    |
+| `COMFYUI_URL=http://10.30.0.23:8783 pnpm art:concepts` | 5/5 成功，manifest 5 条                                                        |
+| `pnpm typecheck` / `pnpm lint`                         | 通过                                                                           |
+| Blender MCP `execute_blender_code` 渲染                | 320×384/16spp：单 GPU 0.81s、CPU 0.53s；8 卡全开 OOM                           |
+| Blender MCP `get_addon_status`                         | 4.5.17 LTS，协议 17，addon 2.0 最新                                            |
+
+### 问题与处理
+
+1. MCP `generate_image`/`run_template` 仍失败（模板 JSON 从 GitHub 拉取
+   `ECONNRESET`）。改为直连 ComfyUI HTTP，仓库内保存工作流，不再依赖模板库。
+2. Qwen 2.1 的多参考图输入是 `COMFY_AUTOGROW_V3`：API 格式必须用点号键
+   `images.image_1`。嵌套 `{"images":{…}}` 与裸 `image_1` 都会被 `/prompt`
+   接受但静默丢弃参考图——三种写法都实测过，只有点号键生效。
+3. `TextEncodeQwenImageEdit`/`EditPlus` 对 2.1 Turbo 无效（输出≈输入），
+   改用 `TextEncodeQwenImage21` 的 `images` 输入。
+4. Blender MCP 实例默认 8 卡全开，Cycles 直接 CUDA OOM；固定单卡后正常。
+   `scene.render.engine` 枚举少报 CYCLES，按 MCP 提示 try/except 赋值。
+5. 参考图「保布局按指令改内容」仍不稳定：cfg 1/2.5/4 都近似重建原图。
+   如实记录为限制，不宣称能力。
+
+### 提交
+
+见本轮 `docs(art): ...` 提交。
+
+### 未验证 / 风险
+
+- 概念图未经人类美术评审；尚未驱动任何 Blender 母版。
+- 透明背景、分层输出、ControlNet、放大、LoRA 均无模型，未验证。
+- 概念 PNG 1024² 每张 1–2.5MB 进 Git，批量生成会膨胀仓库（TD-CLI-62）。
+- 本轮只跑 typecheck/lint，未跑全量 `pnpm test`/`build`（未改运行时代码）。
