@@ -7438,6 +7438,10 @@ Alpha 0.4 的世界由「草地棋盘格 + 直路 + 网格撒树 + 蓝色方块�
 5. ComfyUI 模板库网络重置、MCP 文件系统隔离，未生成概念图；正式像素
    全部来自 Blender 脚本。
 
+### 提交
+
+`6056d35` `feat(art): build the layered warrior v4 production pipeline`。
+
 ### 未验证 / 风险
 
 - 人类美术评审未完成；v4 仍是程序化几何母版，不宣称商业成品。

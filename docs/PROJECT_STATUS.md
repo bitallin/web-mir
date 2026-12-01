@@ -19,7 +19,7 @@
   `pnpm lint/typecheck/test/build` 全绿（**880/880** 测试）；E2E
   `equipment` 1/1、`classes` 5/5、`combatSample` 5/5。
   证据：`docs/phase-reports/alpha-06/warrior-v4/`、ADR-071/072、
-  `docs/ART_PIPELINE.md`、`docs/ART_ASSET_SPEC.md`。
+  `docs/ART_PIPELINE.md`、`docs/ART_ASSET_SPEC.md`；提交 `6056d35`。
 - **上一里程碑（2026-11-30）**：Alpha 0.5 世界美术重做（66 地表/14 道具/
   6 建筑，manifest alpha0.11.0）与战士 v3 分层母版。
 - **美术基准**：`docs/ART_BASELINE.md` 用 Mir 1.5/3.0 源码常量确认普攻 6 帧、
