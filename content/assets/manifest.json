@@ -1,5 +1,5 @@
 {
-  "version": "alpha0.14.0",
+  "version": "alpha0.15.0",
   "tilesets": {
     "terrain": {
       "id": "terrain",
@@ -4426,6 +4426,446 @@
           "loop": false
         }
       }
+    },
+    "hero_mage_v4_armor_robe": {
+      "id": "hero_mage_v4_armor_robe",
+      "image": "hero_mage_v4_armor_robe.png",
+      "frameWidth": 80,
+      "frameHeight": 96,
+      "directions": [
+        "n",
+        "e",
+        "s",
+        "w",
+        "ne",
+        "se",
+        "sw",
+        "nw"
+      ],
+      "frames": 36,
+      "kind": "hand-authored",
+      "animations": {
+        "idle": {
+          "frames": [
+            0,
+            1,
+            2,
+            3
+          ],
+          "frameMs": 190,
+          "loop": true
+        },
+        "walk": {
+          "frames": [
+            4,
+            5,
+            6,
+            7,
+            8,
+            9
+          ],
+          "frameMs": 110,
+          "loop": true
+        },
+        "run": {
+          "frames": [
+            10,
+            11,
+            12,
+            13,
+            14,
+            15
+          ],
+          "frameMs": 85,
+          "loop": true
+        },
+        "attack": {
+          "frames": [
+            16,
+            17,
+            18,
+            19,
+            20,
+            21
+          ],
+          "frameMs": 90,
+          "loop": false
+        },
+        "skill": {
+          "frames": [
+            22,
+            23,
+            24,
+            25,
+            26,
+            27
+          ],
+          "frameMs": 110,
+          "loop": false
+        },
+        "hurt": {
+          "frames": [
+            28,
+            29
+          ],
+          "frameMs": 140,
+          "loop": false
+        },
+        "death": {
+          "frames": [
+            30,
+            31,
+            32,
+            33,
+            34,
+            35
+          ],
+          "frameMs": 140,
+          "loop": false
+        },
+        "cast": {
+          "frames": [
+            22,
+            23,
+            24,
+            25,
+            26,
+            27
+          ],
+          "frameMs": 110,
+          "loop": false
+        }
+      }
+    },
+    "hero_mage_v4_helm_hat": {
+      "id": "hero_mage_v4_helm_hat",
+      "image": "hero_mage_v4_helm_hat.png",
+      "frameWidth": 80,
+      "frameHeight": 96,
+      "directions": [
+        "n",
+        "e",
+        "s",
+        "w",
+        "ne",
+        "se",
+        "sw",
+        "nw"
+      ],
+      "frames": 36,
+      "kind": "hand-authored",
+      "animations": {
+        "idle": {
+          "frames": [
+            0,
+            1,
+            2,
+            3
+          ],
+          "frameMs": 190,
+          "loop": true
+        },
+        "walk": {
+          "frames": [
+            4,
+            5,
+            6,
+            7,
+            8,
+            9
+          ],
+          "frameMs": 110,
+          "loop": true
+        },
+        "run": {
+          "frames": [
+            10,
+            11,
+            12,
+            13,
+            14,
+            15
+          ],
+          "frameMs": 85,
+          "loop": true
+        },
+        "attack": {
+          "frames": [
+            16,
+            17,
+            18,
+            19,
+            20,
+            21
+          ],
+          "frameMs": 90,
+          "loop": false
+        },
+        "skill": {
+          "frames": [
+            22,
+            23,
+            24,
+            25,
+            26,
+            27
+          ],
+          "frameMs": 110,
+          "loop": false
+        },
+        "hurt": {
+          "frames": [
+            28,
+            29
+          ],
+          "frameMs": 140,
+          "loop": false
+        },
+        "death": {
+          "frames": [
+            30,
+            31,
+            32,
+            33,
+            34,
+            35
+          ],
+          "frameMs": 140,
+          "loop": false
+        },
+        "cast": {
+          "frames": [
+            22,
+            23,
+            24,
+            25,
+            26,
+            27
+          ],
+          "frameMs": 110,
+          "loop": false
+        }
+      }
+    },
+    "hero_mage_v4_weapon_staff": {
+      "id": "hero_mage_v4_weapon_staff",
+      "image": "hero_mage_v4_weapon_staff.png",
+      "frameWidth": 80,
+      "frameHeight": 96,
+      "directions": [
+        "n",
+        "e",
+        "s",
+        "w",
+        "ne",
+        "se",
+        "sw",
+        "nw"
+      ],
+      "frames": 36,
+      "kind": "hand-authored",
+      "animations": {
+        "idle": {
+          "frames": [
+            0,
+            1,
+            2,
+            3
+          ],
+          "frameMs": 190,
+          "loop": true
+        },
+        "walk": {
+          "frames": [
+            4,
+            5,
+            6,
+            7,
+            8,
+            9
+          ],
+          "frameMs": 110,
+          "loop": true
+        },
+        "run": {
+          "frames": [
+            10,
+            11,
+            12,
+            13,
+            14,
+            15
+          ],
+          "frameMs": 85,
+          "loop": true
+        },
+        "attack": {
+          "frames": [
+            16,
+            17,
+            18,
+            19,
+            20,
+            21
+          ],
+          "frameMs": 90,
+          "loop": false
+        },
+        "skill": {
+          "frames": [
+            22,
+            23,
+            24,
+            25,
+            26,
+            27
+          ],
+          "frameMs": 110,
+          "loop": false
+        },
+        "hurt": {
+          "frames": [
+            28,
+            29
+          ],
+          "frameMs": 140,
+          "loop": false
+        },
+        "death": {
+          "frames": [
+            30,
+            31,
+            32,
+            33,
+            34,
+            35
+          ],
+          "frameMs": 140,
+          "loop": false
+        },
+        "cast": {
+          "frames": [
+            22,
+            23,
+            24,
+            25,
+            26,
+            27
+          ],
+          "frameMs": 110,
+          "loop": false
+        }
+      }
+    },
+    "hero_mage_v4": {
+      "id": "hero_mage_v4",
+      "image": "hero_mage_v4.png",
+      "frameWidth": 80,
+      "frameHeight": 96,
+      "directions": [
+        "n",
+        "e",
+        "s",
+        "w",
+        "ne",
+        "se",
+        "sw",
+        "nw"
+      ],
+      "frames": 36,
+      "kind": "hand-authored",
+      "animations": {
+        "idle": {
+          "frames": [
+            0,
+            1,
+            2,
+            3
+          ],
+          "frameMs": 190,
+          "loop": true
+        },
+        "walk": {
+          "frames": [
+            4,
+            5,
+            6,
+            7,
+            8,
+            9
+          ],
+          "frameMs": 110,
+          "loop": true
+        },
+        "run": {
+          "frames": [
+            10,
+            11,
+            12,
+            13,
+            14,
+            15
+          ],
+          "frameMs": 85,
+          "loop": true
+        },
+        "attack": {
+          "frames": [
+            16,
+            17,
+            18,
+            19,
+            20,
+            21
+          ],
+          "frameMs": 90,
+          "loop": false
+        },
+        "skill": {
+          "frames": [
+            22,
+            23,
+            24,
+            25,
+            26,
+            27
+          ],
+          "frameMs": 110,
+          "loop": false
+        },
+        "hurt": {
+          "frames": [
+            28,
+            29
+          ],
+          "frameMs": 140,
+          "loop": false
+        },
+        "death": {
+          "frames": [
+            30,
+            31,
+            32,
+            33,
+            34,
+            35
+          ],
+          "frameMs": 140,
+          "loop": false
+        },
+        "cast": {
+          "frames": [
+            22,
+            23,
+            24,
+            25,
+            26,
+            27
+          ],
+          "frameMs": 110,
+          "loop": false
+        }
+      }
     }
   },
   "itemIcons": {
@@ -4604,11 +5044,17 @@
       },
       "base_underwear": {
         "body": "hero_base_v1_body"
+      },
+      "mage_robe": {
+        "body": "hero_base_v1_body",
+        "armor": "hero_mage_v4_armor_robe",
+        "helm": "hero_mage_v4_helm_hat"
       }
     },
     "weapons": {
       "warrior_greatsword": "hero_warrior_v5_wpn_greatsword",
-      "warrior_battleaxe": "hero_warrior_v5_wpn_battleaxe"
+      "warrior_battleaxe": "hero_warrior_v5_wpn_battleaxe",
+      "mage_staff": "hero_mage_v4_weapon_staff"
     }
   }
 }

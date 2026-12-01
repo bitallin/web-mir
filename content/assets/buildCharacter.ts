@@ -33,12 +33,25 @@ if (VARIANT !== '' && !/^[a-z0-9-]+$/.test(VARIANT)) {
 const NO_MANIFEST = argv.includes('--no-manifest');
 const CANDIDATE = VARIANT !== '' || NO_MANIFEST;
 const BASE = ACTOR === 'base' || VARIANT !== '';
-if (!BASE && !/^v\d+$/.test(ACTOR)) {
-  throw new Error(`unknown --actor ${ACTOR}; expected v4, v5, base or --variant <name>`);
+const MAGE = ACTOR === 'mage' && VARIANT === '';
+if (!BASE && !MAGE && !/^v\d+$/.test(ACTOR)) {
+  throw new Error(`unknown --actor ${ACTOR}; expected v4, v5, base, mage or --variant <name>`);
 }
 const PREFIX =
-  VARIANT !== '' ? `hero_base_${VARIANT}` : BASE ? 'hero_base_v1' : `hero_warrior_${ACTOR}`;
-const MANIFEST_VERSION = BASE ? 'alpha0.14.0' : ACTOR === 'v5' ? 'alpha0.13.0' : 'alpha0.12.0';
+  VARIANT !== ''
+    ? `hero_base_${VARIANT}`
+    : BASE
+      ? 'hero_base_v1'
+      : MAGE
+        ? 'hero_mage_v4'
+        : `hero_warrior_${ACTOR}`;
+const MANIFEST_VERSION = MAGE
+  ? 'alpha0.15.0'
+  : BASE
+    ? 'alpha0.14.0'
+    : ACTOR === 'v5'
+      ? 'alpha0.13.0'
+      : 'alpha0.12.0';
 const SOURCE = join(ROOT, 'content', 'assets', 'source', PREFIX);
 const GENERATED = join(ROOT, 'content', 'assets', 'generated');
 const MANIFEST = join(ROOT, 'content', 'assets', 'manifest.json');
@@ -115,102 +128,176 @@ const BASE_PALETTE: readonly Rgb[] = [
   [210, 170, 130],
 ];
 
+/**
+ * Mage equipment palette: the same locked, hard-alpha treatment as the base
+ * body, so a robed mage and a bare body share one pixel idiom. Indigo cloth
+ * carries four values; trim, gold, jade, wood and the cold orb are the only
+ * hue exceptions, and each is capped at two tones.
+ */
+const MAGE_PALETTE: readonly Rgb[] = [
+  // ink and hair
+  [22, 16, 18],
+  [18, 22, 34],
+  // indigo robe, four values
+  [62, 82, 118],
+  [86, 112, 154],
+  [118, 146, 192],
+  [152, 178, 218],
+  // silver trim
+  [150, 162, 180],
+  [196, 206, 220],
+  // gold
+  [128, 96, 40],
+  [184, 146, 64],
+  // jade pendant and hat stud
+  [40, 110, 80],
+  [86, 166, 126],
+  // staff wood and leather
+  [64, 42, 24],
+  [100, 68, 38],
+  [46, 30, 22],
+  // charm tassel
+  [150, 50, 40],
+  // cold blue orb
+  [60, 140, 220],
+  [150, 210, 255],
+  [220, 235, 255],
+];
+
 // v5 tones down the blanket saturation and uses five bands: v4's 1.28x and six
 // bands flattened the steel/gold/crimson separation the render now carries.
 // The base body follows v5: skin needs the same banding and soft ink.
-const MODERN = ACTOR === 'v5' || BASE;
+const MODERN = ACTOR === 'v5' || BASE || MAGE;
 const LEVELS = MODERN ? 5 : 6;
 const SATURATION = MODERN ? 1.1 : 1.28;
 const INK_WARM: [number, number, number] = MODERN ? [22, 16, 18] : [14, 11, 12];
 const INK_COOL: [number, number, number] = MODERN ? [16, 18, 26] : [10, 12, 18];
 
-const LAYERS: readonly LayerSpec[] = BASE
-  ? [
-      {
-        group: 'body',
-        id: id('body'),
-        ink: INK_WARM,
-        levels: LEVELS,
-        saturation: SATURATION,
-        palette: BASE_PALETTE,
-        hardAlpha: true,
-        dither: 0,
-        median: true,
-      },
-    ]
-  : [
-      { group: 'body', id: id('body'), ink: INK_WARM, levels: LEVELS, saturation: SATURATION },
-      {
-        group: 'cape_crimson',
-        id: id('cape_crimson'),
-        ink: INK_WARM,
-        levels: LEVELS,
-        saturation: SATURATION,
-      },
-      {
-        group: 'cape_azure',
-        id: id('cape_azure'),
-        ink: INK_COOL,
-        levels: LEVELS,
-        saturation: SATURATION,
-      },
-      {
-        group: 'armor_crimson',
-        id: id('armor_crimson'),
-        ink: INK_WARM,
-        levels: LEVELS,
-        saturation: SATURATION,
-      },
-      {
-        group: 'armor_azure',
-        id: id('armor_azure'),
-        ink: INK_COOL,
-        levels: LEVELS,
-        saturation: SATURATION,
-      },
-      {
-        group: 'helm_crimson',
-        id: id('helm_crimson'),
-        ink: INK_WARM,
-        levels: LEVELS,
-        saturation: SATURATION,
-      },
-      {
-        group: 'helm_azure',
-        id: id('helm_azure'),
-        ink: INK_COOL,
-        levels: LEVELS,
-        saturation: SATURATION,
-      },
-      {
-        group: 'weapon_greatsword',
-        id: id('wpn_greatsword'),
-        ink: INK_WARM,
-        levels: LEVELS,
-        saturation: SATURATION,
-      },
-      {
-        group: 'weapon_battleaxe',
-        id: id('wpn_battleaxe'),
-        ink: INK_WARM,
-        levels: LEVELS,
-        saturation: SATURATION,
-      },
-      {
-        group: 'shield_crimson',
-        id: id('shield_crimson'),
-        ink: INK_WARM,
-        levels: LEVELS,
-        saturation: SATURATION,
-      },
-      {
-        group: 'shield_azure',
-        id: id('shield_azure'),
-        ink: INK_COOL,
-        levels: LEVELS,
-        saturation: SATURATION,
-      },
-    ];
+const MAGE_LAYERS: readonly LayerSpec[] = [
+  {
+    group: 'armor_robe',
+    id: id('armor_robe'),
+    ink: INK_COOL,
+    levels: LEVELS,
+    saturation: SATURATION,
+    palette: MAGE_PALETTE,
+    hardAlpha: true,
+    dither: 0,
+    median: true,
+  },
+  {
+    group: 'helm_hat',
+    id: id('helm_hat'),
+    ink: INK_COOL,
+    levels: LEVELS,
+    saturation: SATURATION,
+    palette: MAGE_PALETTE,
+    hardAlpha: true,
+    dither: 0,
+    median: true,
+  },
+  {
+    group: 'weapon_staff',
+    id: id('weapon_staff'),
+    ink: INK_COOL,
+    levels: LEVELS,
+    saturation: SATURATION,
+    palette: MAGE_PALETTE,
+    hardAlpha: true,
+    dither: 0,
+    median: true,
+  },
+];
+
+const LAYERS: readonly LayerSpec[] = MAGE
+  ? MAGE_LAYERS
+  : BASE
+    ? [
+        {
+          group: 'body',
+          id: id('body'),
+          ink: INK_WARM,
+          levels: LEVELS,
+          saturation: SATURATION,
+          palette: BASE_PALETTE,
+          hardAlpha: true,
+          dither: 0,
+          median: true,
+        },
+      ]
+    : [
+        { group: 'body', id: id('body'), ink: INK_WARM, levels: LEVELS, saturation: SATURATION },
+        {
+          group: 'cape_crimson',
+          id: id('cape_crimson'),
+          ink: INK_WARM,
+          levels: LEVELS,
+          saturation: SATURATION,
+        },
+        {
+          group: 'cape_azure',
+          id: id('cape_azure'),
+          ink: INK_COOL,
+          levels: LEVELS,
+          saturation: SATURATION,
+        },
+        {
+          group: 'armor_crimson',
+          id: id('armor_crimson'),
+          ink: INK_WARM,
+          levels: LEVELS,
+          saturation: SATURATION,
+        },
+        {
+          group: 'armor_azure',
+          id: id('armor_azure'),
+          ink: INK_COOL,
+          levels: LEVELS,
+          saturation: SATURATION,
+        },
+        {
+          group: 'helm_crimson',
+          id: id('helm_crimson'),
+          ink: INK_WARM,
+          levels: LEVELS,
+          saturation: SATURATION,
+        },
+        {
+          group: 'helm_azure',
+          id: id('helm_azure'),
+          ink: INK_COOL,
+          levels: LEVELS,
+          saturation: SATURATION,
+        },
+        {
+          group: 'weapon_greatsword',
+          id: id('wpn_greatsword'),
+          ink: INK_WARM,
+          levels: LEVELS,
+          saturation: SATURATION,
+        },
+        {
+          group: 'weapon_battleaxe',
+          id: id('wpn_battleaxe'),
+          ink: INK_WARM,
+          levels: LEVELS,
+          saturation: SATURATION,
+        },
+        {
+          group: 'shield_crimson',
+          id: id('shield_crimson'),
+          ink: INK_WARM,
+          levels: LEVELS,
+          saturation: SATURATION,
+        },
+        {
+          group: 'shield_azure',
+          id: id('shield_azure'),
+          ink: INK_COOL,
+          levels: LEVELS,
+          saturation: SATURATION,
+        },
+      ];
 
 const LAYER_ORDER = {
   n: ['weapon', 'shield', 'body', 'armor', 'cape', 'helm'],
@@ -223,54 +310,78 @@ const LAYER_ORDER = {
   nw: ['weapon', 'body', 'armor', 'cape', 'shield', 'helm'],
 } as const;
 
-const APPEARANCE = BASE
+const APPEARANCE = MAGE
   ? {
       layerOrder: LAYER_ORDER,
       sets: {
-        base_underwear: { body: id('body') },
-      },
-      weapons: {},
-    }
-  : {
-      layerOrder: LAYER_ORDER,
-      sets: {
-        warrior_crimson: {
-          body: id('body'),
-          cape: id('cape_crimson'),
-          armor: id('armor_crimson'),
-          helm: id('helm_crimson'),
-          shield: id('shield_crimson'),
-        },
-        warrior_azure: {
-          body: id('body'),
-          cape: id('cape_azure'),
-          armor: id('armor_azure'),
-          helm: id('helm_azure'),
-          shield: id('shield_azure'),
+        // The body slot points at the shared base sheet, never a mage body:
+        // class identity comes from the robe, hat and staff only (ADR-074).
+        mage_robe: {
+          body: 'hero_base_v1_body',
+          armor: id('armor_robe'),
+          helm: id('helm_hat'),
         },
       },
       weapons: {
-        warrior_greatsword: id('wpn_greatsword'),
-        warrior_battleaxe: id('wpn_battleaxe'),
+        mage_staff: id('weapon_staff'),
       },
-    };
+    }
+  : BASE
+    ? {
+        layerOrder: LAYER_ORDER,
+        sets: {
+          base_underwear: { body: id('body') },
+        },
+        weapons: {},
+      }
+    : {
+        layerOrder: LAYER_ORDER,
+        sets: {
+          warrior_crimson: {
+            body: id('body'),
+            cape: id('cape_crimson'),
+            armor: id('armor_crimson'),
+            helm: id('helm_crimson'),
+            shield: id('shield_crimson'),
+          },
+          warrior_azure: {
+            body: id('body'),
+            cape: id('cape_azure'),
+            armor: id('armor_azure'),
+            helm: id('helm_azure'),
+            shield: id('shield_azure'),
+          },
+        },
+        weapons: {
+          warrior_greatsword: id('wpn_greatsword'),
+          warrior_battleaxe: id('wpn_battleaxe'),
+        },
+      };
 
 type ComposedSpec = { id: string; set: string; weapon: string };
 
-const COMPOSED: readonly ComposedSpec[] = BASE
-  ? []
-  : [
+const COMPOSED: readonly ComposedSpec[] = MAGE
+  ? [
       {
         id: PREFIX,
-        set: 'warrior_crimson',
-        weapon: id('wpn_greatsword'),
+        set: 'mage_robe',
+        weapon: id('weapon_staff'),
       },
-      {
-        id: id('azure'),
-        set: 'warrior_azure',
-        weapon: id('wpn_battleaxe'),
-      },
-    ];
+    ]
+  : BASE
+    ? []
+    : [
+        {
+          id: PREFIX,
+          set: 'warrior_crimson',
+          weapon: id('wpn_greatsword'),
+        },
+        {
+          id: id('azure'),
+          set: 'warrior_azure',
+          weapon: id('wpn_battleaxe'),
+        },
+      ];
 
 type Image = { width: number; height: number; data: Uint8Array };
 
@@ -616,7 +727,15 @@ function buildFrame(
 }
 
 /** Feet reference: body and both greaves, never a swinging weapon or cape. */
-const ANCHOR_GROUPS: readonly string[] = BASE ? ['body'] : ['body', 'armor_crimson', 'armor_azure'];
+const ANCHOR_GROUPS: readonly string[] =
+  BASE || MAGE ? ['body'] : ['body', 'armor_crimson', 'armor_azure'];
+
+/**
+ * Mage layers are rendered separately from the base body but must shift by the
+ * exact same per-frame foot offset, or the robe would float against the shared
+ * body sheet. The base body source is the anchor for both.
+ */
+const ANCHOR_SOURCE = MAGE ? join(ROOT, 'content', 'assets', 'source', 'hero_base_v1') : SOURCE;
 
 /**
  * One shift per frame, shared by every layer. Anchoring on idle alone clipped
@@ -631,7 +750,13 @@ function computeShifts(): Record<string, number[]> {
     for (let column = 0; column < COLUMNS; column += 1) {
       const lowest = Math.max(
         ...ANCHOR_GROUPS.map((group) =>
-          lowestOpaqueRow(decodePng(readFileSync(framePath(group, direction, column)))),
+          lowestOpaqueRow(
+            decodePng(
+              readFileSync(
+                join(ANCHOR_SOURCE, group, `${direction}_${String(column).padStart(2, '0')}.png`),
+              ),
+            ),
+          ),
         ),
       );
       if (lowest < 0) {
@@ -749,12 +874,13 @@ function compose(id: string, set: string, weaponId: string): void {
 
 // The mage and taoist still request the legacy `cast` clip. The shared base
 // sheet reuses the skill frames under that name until their own masters land.
-const BASE_ANIMATIONS = BASE
-  ? {
-      ...ANIMATIONS,
-      cast: { frames: [22, 23, 24, 25, 26, 27], frameMs: 110, loop: false },
-    }
-  : ANIMATIONS;
+const BASE_ANIMATIONS =
+  BASE || MAGE
+    ? {
+        ...ANIMATIONS,
+        cast: { frames: [22, 23, 24, 25, 26, 27], frameMs: 110, loop: false },
+      }
+    : ANIMATIONS;
 
 function characterEntry(id: string): Record<string, unknown> {
   return {
@@ -795,25 +921,26 @@ function updateManifest(): void {
     characters[composed.id] = characterEntry(composed.id);
   }
   manifest.version = MANIFEST_VERSION;
+  // Every actor merges its own appearance entries: a later v5 build must not
+  // drop the base/mage sets, and the base/mage builds must not drop the warrior
+  // armour sets (ADR-074/075). Replacing the whole block silently broke the
+  // mage robe whenever the warrior was rebuilt.
+  const appearance = (manifest.appearance ?? {}) as {
+    layerOrder: unknown;
+    sets: Record<string, unknown>;
+    weapons: Record<string, unknown>;
+  };
+  appearance.layerOrder = LAYER_ORDER;
+  appearance.sets = { ...appearance.sets, ...APPEARANCE.sets };
+  appearance.weapons = { ...appearance.weapons, ...APPEARANCE.weapons };
+  manifest.appearance = appearance;
   if (BASE) {
-    // Keep the armour sets a later v5 build wrote; the base body only adds its
-    // own set and becomes the no-equipment sheet for every class.
-    const appearance = (manifest.appearance ?? {}) as {
-      layerOrder: unknown;
-      sets: Record<string, unknown>;
-      weapons: Record<string, unknown>;
-    };
-    appearance.layerOrder = LAYER_ORDER;
-    appearance.sets = { ...appearance.sets, ...APPEARANCE.sets };
-    appearance.weapons = { ...appearance.weapons, ...APPEARANCE.weapons };
-    manifest.appearance = appearance;
     manifest.classSheets = {
       warrior: id('body'),
       mage: id('body'),
       taoist: id('body'),
     };
-  } else {
-    manifest.appearance = APPEARANCE;
+  } else if (!MAGE) {
     manifest.classSheets = {
       warrior: PREFIX,
       mage: 'hero_mage_v2',

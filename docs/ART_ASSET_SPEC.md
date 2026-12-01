@@ -130,6 +130,22 @@ cape → body → armor → shield → weapon → helm（按方向重排）
   `render_base.py -- --variant <name>` 可重渲；它们不是正式资产，不进入
   manifest，选择记录见 `docs/phase-reports/alpha-06/base-variants/`。
 
+### 4.2 法师装备层（ADR-075）
+
+- 资产：`hero_mage_v4_armor_robe`（长袍 + 宽袖 + 布鞋 + 内衬裤）、
+  `hero_mage_v4_helm_hat`（尖帽）、`hero_mage_v4_weapon_staff`（木杖 +
+  冷蓝法球 + 符坠），另有一张合成回退 `hero_mage_v4`；
+- 外观集 `mage_robe` 的 `body` 槽指向 `hero_base_v1_body`，**没有法师身体
+  层**；武器集键为 `mage_staff`，九件法师武器共用该杖型；
+- 构建与 base 相同：4× 降采样、5 级明度、`MAGE_PALETTE` 锁定调色板、硬
+  alpha、3×3 中值、1px 冷墨线；渲染 `pose_motion=2.0` 与 base 的待机摆幅
+  一致；脚底锚点直接读 `content/assets/source/hero_base_v1/body`，保证与
+  共享身体逐帧对齐；
+- 源工程 `scripts/art/blender/studio/mage.py`，渲染
+  `blender -b -P scripts/art/blender/render_mage.py -- --all`，构建
+  `pnpm assets:build:mage`，门禁 `pnpm art:qa:mage`；
+- v1 限制：所有护甲等级共用一套袍型，尖帽不可单独更换，道士装备层未建。
+
 ## 5. Manifest 契约
 
 角色图集沿用 `characters`：
@@ -190,6 +206,9 @@ cape → body → armor → shield → weapon → helm（按方向重排）
 
 - 服务端只把外观 id 放进公开 `PlayerState`：`appearanceSet`、
   `weaponAppearance`；
+- 护甲模板由职业共用：战士读取物品的 `appearanceSet`（crimson / azure），
+  其余职业使用 `classes[classId].appearance.set`（ADR-075）；武器仍按物品
+  `appearance` 解析，缺省回退职业 `weapon`；
 - 头盔/盾牌/披风当前由 `appearanceSet` 决定（ADR-072 §2.4）；
 - 客户端不得从背包推断他人外观，也不得把外观写回服务端。
 

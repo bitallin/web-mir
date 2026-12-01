@@ -5,9 +5,40 @@
 > `ART_PRODUCTION_ROADMAP.md`
 > 原则：只记录真实产物与验证；未验证的标为“进行中/未验证”。
 
-## 0. 最新切片：战士 v5 与质量门禁（2026-12-01）
+## 0. 最新切片：法师袍与法杖 v1（2026-12-01）
 
-### 0.1 审查发现（实测）
+### 0.0.1 问题
+
+`appearanceFor` 对 `mage` / `taoist` 直接返回空外观：法师穿上任何护甲、拿起
+任何武器都不会改变外观。共享护甲模板又只带战士套装 id，照搬会让法师穿成
+钢甲。结果是 2/3 职业的装备成长没有任何可见回报，与“装备驱动的传奇”冲突。
+
+### 0.0.2 本轮变更
+
+- 新增 `studio/mage.py`：长袍 + 宽袖 + 布鞋 + 内衬裤、尖帽、木杖 + 冷蓝法球；
+  同一骨架、相机、帧表与 base body 一致；
+- `render_mage.py` 全量渲染 8×36×3 组（279 秒），`pose_motion=2.0` 与 base
+  待机摆幅一致；
+- `buildCharacter.ts --actor mage`：`MAGE_PALETTE` 锁定调色板、硬 alpha、
+  3×3 中值、冷墨线；脚底锚点读 base body 源图；外观集 `mage_robe` 的
+  `body` 指向 `hero_base_v1_body`；九件法师武器共用 `mage_staff` 杖型；
+- 服务端 `appearanceFor`（ADR-075）：战士读物品套装，其余职业读
+  `classes[classId].appearance.set`；只装备武器仍回退 `base_underwear`；
+- manifest `alpha0.15.0`，四图重编译；新增 `pnpm assets:build:mage` 与
+  `pnpm art:qa:mage`（已加入 `pnpm verify`）。
+
+### 0.0.3 验证
+
+- `pnpm art:qa:mage` PASS：南向高 83%、宽 64%、亮度中值 80、色相簇 3；
+- `pnpm art:qa` / `pnpm art:qa:base` 继续 PASS；
+- 单测 **881/881**（新增法师投影集成用例）；
+- E2E `equipment.spec.ts` 2/2：战士换甲既有用例 + 法师法杖/布甲四图层；
+- 真实浏览器 1280×720：蓝袍、尖帽、法杖与法球可读；证据
+  `docs/phase-reports/alpha-06/mage-gear/`。
+
+## 0.1 上一轮：战士 v5 与质量门禁（2026-12-01）
+
+### 0.1.1 审查发现（实测）
 
 - v4 在 `pnpm art:qa` 下 **26 项失败**：idle 第 0/2 帧逐像素相同、walk 仅
   3/6 唯一帧、run 相邻帧差 2px、合成帧亮度 p50=49、侧向脚底漂移 1px；
@@ -15,7 +46,7 @@
 - AI 参考图重绘实测（ADR-073）：正面可作设计目标，侧面被误读为 3/4 背视，
   **不能逐帧生产**。
 
-### 0.2 本轮变更
+### 0.1.2 本轮变更
 
 - 母版：钢制肩/臂/胫/铁靴 + 绯红主体 + 粗金边 + 胸口纹章；头 + 盔缩放
   0.90；角/盾/剑加大；idle 相位错开；walk/run 手写 6 关键姿势；attack
@@ -27,7 +58,7 @@
 - 集成：manifest `alpha0.13.0`、`classSheets.warrior = hero_warrior_v5`；
   v4 保留回滚。
 
-### 0.3 验证（已回填）
+### 0.1.3 验证（已回填）
 
 - `pnpm art:qa`：v5 **PASS**（s 方向亮度中值 49→73、色相簇 3→5、walk 最小
   块级运动 0→84、walk 唯一帧 3/6→6/6）；v4 基线 32 项失败；
@@ -127,12 +158,13 @@ pnpm maps:compile
 
 ## 5. 下一步
 
-1. 产品负责人评审战士 v5 的真实游戏画面（80×96、1280/1600），并与 v4
-   1× contact sheet 对照；
-2. 用同一门禁把法师/道士升级到 v5 规格（复用骨架，换 body/armor/helm/
-   weapon 分件；先预览再全量）；
-3. 怪物母版（slime/wolf/guard，攻击 10 帧前摇），沿用 `art:qa` 与逐方向锚点；
-4. 纹理内存与低端设备实测（TD-CLI-43）；
-5. 头盔/盾牌独立装备槽（ADR-072 §2.4）；技能级特效序列帧；
-6. 地图/特效/UI 各自立切片：Tiles/SmTiles/Objects 分层、技能序列帧、
+1. 产品负责人评审战士 v5、base body 与法师袍的真实游戏画面（80×96、
+   1280/1600），并与 v4 1× contact sheet 对照；
+2. 道士装备层（窄身道袍、头带/飘带、细长直剑 + 符纸），复用
+   `studio/mage.py` 的图层/调色板/锚点写法，补 `art:qa:taoist`；
+3. 法师护甲分等级：同一袍型按品质换色，或为 7/10 级另建母版；
+4. 怪物母版（slime/wolf/guard，攻击 10 帧前摇），沿用 `art:qa` 与逐方向锚点；
+5. 纹理内存与低端设备实测（TD-CLI-43）；
+6. 头盔/盾牌独立装备槽（ADR-072 §2.4）；技能级特效序列帧；
+7. 地图/特效/UI 各自立切片：Tiles/SmTiles/Objects 分层、技能序列帧、
    动态称号与纸娃娃面板（不与角色改造混做）。

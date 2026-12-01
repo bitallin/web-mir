@@ -79,5 +79,6 @@
 | [ADR-072](ADR-072-public-appearance-projection-v1.md)                          | 公开外观投影 v1（护甲套装 + 武器）       | Accepted              |
 | [ADR-073](ADR-073-ai-image-boundary-in-art-production.md)                      | AI 图像边界：设计目标，不是帧工厂        | Accepted              |
 | [ADR-074](ADR-074-shared-base-body-appearance.md)                              | 所有职业共享基础裸身外观                 | Accepted              |
+| [ADR-075](ADR-075-class-equipment-appearance-projection.md)                    | 按职业投影装备外观（法师袍与法杖 v1）    | Accepted              |
 
 模板：[ADR-000-template.md](ADR-000-template.md)

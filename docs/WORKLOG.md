@@ -7924,3 +7924,72 @@ CLASSIC / HEAVY / LEAN / RETRO 四个可渲染方向，渲染 8 方向全集后�
 - 用 CLASSIC 与 `warrior_crimson/azure` 做装备叠加评审，确认领口/手腕/脚踝；
 - 把旧战士套装 body 切到 `hero_base_v1_body`；
 - 再建法师/道士装备层。
+
+## 2026-12-01 · 法师装备层与按职业外观投影
+
+### 目标
+
+修复“法师/道士穿装备仍永远裸身”的可见缺口。共享护甲模板只带战士套装 id，
+直接复用会让法师穿成钢甲，因此按职业投影外观，并先为法师交付一套正式的
+袍/帽/杖（ADR-075）。
+
+### 实际改动
+
+- 新增 `scripts/art/blender/studio/mage.py`：长袍 + 宽袖 + 布鞋 + 内衬裤、
+  尖帽、木杖 + 冷蓝法球 + 符坠；与 base body 同骨架、同相机、同帧表；
+- 新增 `scripts/art/blender/render_mage.py`：只渲装备层，`pose_motion=2.0`
+  与 base 待机摆幅一致；
+- `content/assets/buildCharacter.ts` 支持 `--actor mage`：`MAGE_PALETTE`、
+  硬 alpha、3×3 中值、冷墨线、脚底锚点读 `hero_base_v1/body`；外观集
+  `mage_robe` 的 body 指向 `hero_base_v1_body`；新增 `assets:build:mage`、
+  `art:qa:mage` 并加入 `pnpm verify`；
+- `packages/content-schema/src/baseContent.ts`：`classes.mage.appearance =
+  { set: 'mage_robe', weapon: 'mage_staff' }`；九件法师武器统一
+  `appearance: 'mage_staff'`；
+- `apps/game-server/src/rooms/worldMapRoom.ts`：`appearanceFor` 改为职业感知
+  ——战士读物品 `appearanceSet`，其余职业读职业 set；只装备武器仍回退
+  `base_underwear`；道士继续空外观（未建层）；
+- manifest `alpha0.15.0`，四张地图重编译；
+- 新增服务端集成用例（法杖→裸身挂杖→布甲→mage_robe）与 E2E（注册法师→
+  法杖→买布甲→四图层断言 + 截图）；
+- ADR-075、ART_DIRECTION/ART_ASSET_SPEC/ART_PRODUCTION_STATUS/阶段报告。
+
+### 命令与结果
+
+| 命令 | 结果 |
+| --- | --- |
+| `render_mage.py -- --all` | 8×36×3 组，279 秒，2880×768 |
+| `pnpm assets:build:mage` | 三张图集 + 合成回退，`empty=0` |
+| `pnpm art:qa:mage` | PASS：南向 83%/64%，亮度中值 80，色相簇 3 |
+| `pnpm art:qa` / `pnpm art:qa:base` | 继续 PASS |
+| `pnpm test` | 881/881 |
+| `pnpm lint` / `pnpm typecheck` / `pnpm build` | 通过 |
+| `pnpm exec playwright test tests/e2e/equipment.spec.ts` | 2/2 |
+| `pnpm maps:compile` | 4 张地图更新 |
+
+### 问题与处理
+
+- 首版帽檐 0.32、低于眉线，俯视相机把整张脸挡住；改为 0.225 窄檐、抬到
+  z=1.932 以上，并删除包住头的兜帽；
+- 袖子绑在上臂/前臂，裙摆绑 hips，走路时裸腿会从裙摆后露出；加深蓝内衬裤
+  与布鞋，让露出部分读成衣料；
+- 初版靛蓝整体过暗（s 亮度中值 57），`art:qa:mage` 拒绝；两次上调锁定
+  调色板后中值 80；
+- 法师 idle 相邻帧变化 2 < 3：base body 当初用 `pose_motion=2.0` 渲染，袍层
+  用 1.0 会与身体错位；改为 2.0 后同时解决错位与门禁；
+- 集成测试一度 `INVALID_PAYLOAD`：测试把 DB 行的 `id` 写成了 `itemId`，
+  与消息 schema 不符；修正后通过。
+
+### 未验证 / 风险
+
+- 人类美术评审未完成；长袍所有等级共用一套，尖帽不可单独更换；
+- 死亡姿态仍是缩成一团；袍摆刚性蒙皮，不是布料模拟（TD-CLI-70）；
+- 道士装备层未建（TD-CLI-71）；纹理内存继续上升（TD-CLI-43）；
+- `pnpm format:check` 仍有 106 个既有文件失败（TD-CLI-66），本切片文件已通过。
+
+### 下一步
+
+- 道士装备层（窄身道袍、头带 + 飘带、细长直剑 + 符纸），复用法师的图层与
+  门禁写法；
+- 法师护甲/武器按品质换色或另建母版；
+- 产品负责人评审 base/法师/战士的 1×/3× 与实机画面。

@@ -24,7 +24,10 @@ async function openPage(browser: Browser): Promise<{ context: BrowserContext; pa
   return entry;
 }
 
-async function registerWorld(browser: Browser): Promise<{ page: Page; characterName: string }> {
+async function registerWorld(
+  browser: Browser,
+  classId: 'warrior' | 'mage' | 'taoist' = 'warrior',
+): Promise<{ page: Page; characterName: string }> {
   const { page } = await openPage(browser);
   const username = `gear_${token()}`;
   const characterName = `Gear${token()}`;
@@ -36,6 +39,7 @@ async function registerWorld(browser: Browser): Promise<{ page: Page; characterN
   await page.getByTestId('auth-submit').click();
   await expect(page.getByTestId('account-name')).toHaveText(username, { timeout: 20_000 });
 
+  await page.getByTestId(`class-${classId}`).click();
   await page.getByTestId('character-name').fill(characterName);
   await page.getByTestId('character-create').click();
   await page
@@ -179,4 +183,96 @@ test('bag shows quality and stat comparison, sorts gear first, and equips it', a
   await page.waitForTimeout(600);
   await page.screenshot({ path: join(v4Dir, 'equipment-1600.png') });
   await page.setViewportSize({ width: 1280, height: 720 });
+});
+
+test('a mage mounts its staff on the base body, then wears the class robe', async ({ browser }) => {
+  const artifactDir = join(process.cwd(), 'docs', 'phase-reports', 'alpha-06', 'mage-gear');
+  mkdirSync(artifactDir, { recursive: true });
+  const { page } = await registerWorld(browser, 'mage');
+
+  await expect
+    .poll(async () => page.getByTestId('gold').innerText(), { timeout: 15_000 })
+    .toBe('金币 50');
+
+  await page.getByTestId('inventory-toggle').click();
+  const staff = page.locator('[data-testid="inventory-item"][data-template-id="mage_staff"]');
+  await expect(staff).toHaveCount(1);
+  await staff.getByTestId('equip-item').click();
+  await expect(page.getByTestId('equipment-weapon')).toHaveAttribute(
+    'data-template-id',
+    'mage_staff',
+    { timeout: 10_000 },
+  );
+
+  // A lone weapon needs the base set so the staff mounts on the bare body.
+  await expect
+    .poll(
+      async () =>
+        page.evaluate(() => window.__webLegendDebug?.selfAppearance().appearanceSet ?? ''),
+      { timeout: 10_000 },
+    )
+    .toBe('base_underwear');
+  await expect
+    .poll(
+      async () =>
+        page.evaluate(() => window.__webLegendDebug?.selfAppearance().weaponAppearance ?? ''),
+      { timeout: 10_000 },
+    )
+    .toBe('mage_staff');
+  const staffLayers =
+    (await page.evaluate(() => window.__webLegendDebug?.selfAppearance()))?.layers ?? [];
+  expect(staffLayers.find((layer) => layer.slot === 'weapon')?.textureKey).toContain(
+    'weapon_staff',
+  );
+
+  // Cloth armour is a shared template, so the class set — not cloth_armor's
+  // azure warrior set — decides the robe.
+  await moveTo(page, 12, 9);
+  await expect(page.getByTestId('shop-toggle')).toBeVisible({ timeout: 15_000 });
+  await page.getByTestId('shop-toggle').click();
+  const armorOffer = page.locator('[data-testid="shop-offer"][data-template-id="cloth_armor"]');
+  await expect(armorOffer).toBeVisible();
+  await armorOffer.getByTestId('shop-buy').click();
+  await expect(page.getByTestId('shop-gold')).toHaveText('金币 10', { timeout: 10_000 });
+
+  await page.getByTestId('inventory-toggle').click();
+  const armor = page.locator('[data-testid="inventory-item"][data-template-id="cloth_armor"]');
+  await expect(armor).toHaveCount(1);
+  await armor.getByTestId('equip-item').click();
+  await expect(page.getByTestId('equipment-armor')).toHaveAttribute(
+    'data-template-id',
+    'cloth_armor',
+    { timeout: 10_000 },
+  );
+  await expect
+    .poll(
+      async () =>
+        page.evaluate(() => window.__webLegendDebug?.selfAppearance().appearanceSet ?? ''),
+      { timeout: 10_000 },
+    )
+    .toBe('mage_robe');
+
+  const layers =
+    (await page.evaluate(() => window.__webLegendDebug?.selfAppearance()))?.layers ?? [];
+  expect(layers.map((layer) => layer.slot)).toEqual(
+    expect.arrayContaining(['body', 'armor', 'helm', 'weapon']),
+  );
+  expect(layers.find((layer) => layer.slot === 'body')?.textureKey).toContain('base_v1_body');
+  expect(layers.find((layer) => layer.slot === 'armor')?.textureKey).toContain('armor_robe');
+  expect(layers.find((layer) => layer.slot === 'helm')?.textureKey).toContain('helm_hat');
+  expect(layers.find((layer) => layer.slot === 'weapon')?.textureKey).toContain('weapon_staff');
+
+  await page.getByTestId('inventory-toggle').click();
+  await expect(page.getByTestId('inventory-panel')).toBeHidden();
+  await page.screenshot({ path: join(artifactDir, 'mage-armored-1280.png') });
+  await page.evaluate(() => {
+    const id = 'audit-hide-hud';
+    if (document.getElementById(id)) return;
+    const style = document.createElement('style');
+    style.id = id;
+    style.textContent = '.shell > *:not(.canvas-layer) { visibility: hidden !important; }';
+    document.head.appendChild(style);
+  });
+  await page.screenshot({ path: join(artifactDir, 'mage-armored-canvas-1280.png') });
+  await page.evaluate(() => document.getElementById('audit-hide-hud')?.remove());
 });

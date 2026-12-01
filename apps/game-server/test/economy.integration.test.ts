@@ -561,6 +561,77 @@ describe.runIf(databaseUrl !== undefined)('world_map economy', () => {
     expect(room.state.players.get(actor.character.id)?.weaponAppearance).toBe('');
   });
 
+  it('projects the class robe and staff for a mage', async () => {
+    const actor = await wildsActor({ classId: 'mage' });
+    const [armor, staff] = await db
+      .insert(itemInstances)
+      .values([
+        {
+          templateId: 'cloth_armor',
+          characterId: actor.character.id,
+          container: 'inventory',
+          slotIndex: 6,
+          quantity: 1,
+        },
+        {
+          templateId: 'mage_staff',
+          characterId: actor.character.id,
+          container: 'inventory',
+          slotIndex: 5,
+          quantity: 1,
+        },
+      ])
+      .returning();
+    expect(armor).toBeDefined();
+    expect(staff).toBeDefined();
+
+    const room = await createWorld(actor.ticket);
+    const inventories: InventorySnapshot[] = [];
+    room.onMessage('inventory.snapshot', (payload: unknown) => {
+      inventories.push(inventorySnapshotSchema.parse(payload));
+    });
+    const state = (): { appearanceSet?: string; weaponAppearance?: string } | undefined =>
+      room.state.players.get(actor.character.id);
+
+    await waitUntil(
+      () =>
+        inventories.some((snapshot) => snapshot.items.some((item) => item.itemId === armor!.id)),
+      5_000,
+      'starter armor in the bag',
+    );
+    // Shared armour templates cannot carry a per-class sheet id, so the mage
+    // robe comes from the class appearance, not from cloth_armor's azure set.
+    expect(state()?.appearanceSet).toBe('');
+    expect(state()?.weaponAppearance).toBe('');
+
+    await waitUntil(
+      () =>
+        inventories.some((snapshot) =>
+          snapshot.items.some((item) => item.templateId === 'mage_staff'),
+        ),
+      5_000,
+      'staff in the bag',
+    );
+    room.send('inventory.equip', {
+      protocolVersion: PROTOCOL_VERSION,
+      commandId: randomUUID(),
+      clientSequence: 0,
+      itemId: staff!.id,
+    });
+    // A lone weapon mounts on the shared base body, never on another class set.
+    await waitUntil(() => state()?.weaponAppearance === 'mage_staff', 5_000, 'staff appearance');
+    expect(state()?.appearanceSet).toBe('base_underwear');
+
+    room.send('inventory.equip', {
+      protocolVersion: PROTOCOL_VERSION,
+      commandId: randomUUID(),
+      clientSequence: 1,
+      itemId: armor!.id,
+    });
+    await waitUntil(() => state()?.appearanceSet === 'mage_robe', 5_000, 'mage robe appearance');
+    expect(state()?.weaponAppearance).toBe('mage_staff');
+  });
+
   it('enhances an item over the socket and carries the level into equipped stats', async () => {
     const actor = await wildsActor({ gold: 500 });
     const [sword] = await db

@@ -4697,25 +4697,32 @@ export class WorldMapRoom extends Room<{ state: WorldStateInstance }> {
 
   /**
    * Public appearance follows the committed equipment, never the client
-   * (ADR-072). With no equipment every class wears the shared base body; only
-   * the warrior has equipment layer sheets so far.
+   * (ADR-072/075). With no equipment every class wears the shared base body.
+   *
+   * Armour templates are shared across classes, so only the warrior reads the
+   * item's own `appearanceSet` (crimson/azure silhouettes). Every other class
+   * wears its class set while any armour is equipped; its weapons still carry
+   * per-item sheet ids. A class without a set yet (taoist) stays on the base
+   * body rather than borrowing another class's armour.
    */
   private appearanceFor(
     classId: CharacterClass,
     snapshot: InventorySnapshot,
   ): { set: string; weapon: string } {
     const fallback = this.content.bundle.classes[classId]?.appearance;
-    if (classId !== 'warrior') {
-      return { set: '', weapon: '' };
-    }
     const armorTemplateId = snapshot.equipment.armor?.templateId;
     const weaponTemplateId = snapshot.equipment.weapon?.templateId;
-    // Armour without its own set still falls back to the class set; a lone
-    // weapon needs the base set so the layered renderer can mount it on the
-    // bare body instead of hiding it behind the composed class sheet.
+    const itemSet =
+      armorTemplateId === undefined
+        ? undefined
+        : this.content.bundle.items[armorTemplateId]?.appearanceSet;
+    // A lone weapon needs the base set so the layered renderer can mount it on
+    // the bare body instead of hiding it behind the composed class sheet.
     const set =
       armorTemplateId !== undefined
-        ? (this.content.bundle.items[armorTemplateId]?.appearanceSet ?? fallback?.set ?? '')
+        ? classId === 'warrior'
+          ? (itemSet ?? fallback?.set ?? '')
+          : (fallback?.set ?? '')
         : weaponTemplateId !== undefined
           ? 'base_underwear'
           : '';

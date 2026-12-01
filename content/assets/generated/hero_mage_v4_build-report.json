@@ -1,0 +1,77 @@
+{
+  "actor": "hero_mage_v4",
+  "frame": [
+    80,
+    96
+  ],
+  "columns": 36,
+  "source": [
+    320,
+    384
+  ],
+  "anchor": {
+    "n": {
+      "idle": 41,
+      "min": 0,
+      "max": 53
+    },
+    "e": {
+      "idle": 40,
+      "min": 27,
+      "max": 64
+    },
+    "s": {
+      "idle": 33,
+      "min": 21,
+      "max": 98
+    },
+    "w": {
+      "idle": 41,
+      "min": 19,
+      "max": 61
+    },
+    "ne": {
+      "idle": 39,
+      "min": 2,
+      "max": 59
+    },
+    "se": {
+      "idle": 35,
+      "min": 22,
+      "max": 88
+    },
+    "sw": {
+      "idle": 33,
+      "min": 22,
+      "max": 83
+    },
+    "nw": {
+      "idle": 42,
+      "min": 0,
+      "max": 59
+    }
+  },
+  "layers": [
+    {
+      "id": "hero_mage_v4_armor_robe",
+      "empty": 0,
+      "lowest": 95,
+      "clipped": 160
+    },
+    {
+      "id": "hero_mage_v4_helm_hat",
+      "empty": 0,
+      "lowest": 84,
+      "clipped": 0
+    },
+    {
+      "id": "hero_mage_v4_weapon_staff",
+      "empty": 0,
+      "lowest": 95,
+      "clipped": 16
+    }
+  ],
+  "composed": [
+    "hero_mage_v4"
+  ]
+}
