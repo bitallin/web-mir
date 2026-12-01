@@ -131,9 +131,11 @@ for (const classId of ['warrior', 'mage', 'taoist'] as const) {
     // the random token survives.
     const { page } = await registerWorld(browser, CHARACTER_PREFIX[classId], classId);
 
+    const expectedTexture =
+      classId === 'warrior' ? 'appearance-hero_warrior_v4_body' : `character-${classId}`;
     await expect
       .poll(async () => (await appearance(page))?.textureKey, { timeout: 20_000 })
-      .toBe(`character-${classId}`);
+      .toBe(expectedTexture);
     await expect.poll(async () => (await appearance(page))?.clip, { timeout: 10_000 }).toBe('idle');
     await page.screenshot({ path: join(ARTIFACT_DIR, `${classId}.png`) });
 

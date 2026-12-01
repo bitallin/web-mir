@@ -251,7 +251,7 @@ export class MonsterVisual {
     };
   }
 
-  playAttack(_kind: 'attack' | 'cast' = 'attack'): void {
+  playAttack(_kind: 'attack' | 'cast' | 'skill' = 'attack'): void {
     if (this.sprite !== null) {
       this.startOneShot('attack');
       return;

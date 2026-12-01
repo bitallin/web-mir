@@ -34,6 +34,15 @@ describe('player animation clips', () => {
     expect(resolveClip({ alive: true, moving: false, oneShot: null }, 0)).toBe('idle');
   });
 
+  it('breaks into run only after the caller meets the sprint threshold', () => {
+    expect(resolveClip({ alive: true, moving: true, running: true, oneShot: null }, 0)).toBe(
+      'run',
+    );
+    expect(resolveClip({ alive: true, moving: true, running: false, oneShot: null }, 0)).toBe(
+      'walk',
+    );
+  });
+
   it('recovers from death when the snapshot reports the player alive again', () => {
     // Respawn events are private to the revived player, so onlookers only see
     // the authoritative snapshot flip back to alive.

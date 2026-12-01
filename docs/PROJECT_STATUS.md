@@ -8,31 +8,32 @@
 
 ### 当前状态
 
-- **版本/阶段**：Alpha 0.5「视觉重构」切片 2（世界美术重做）已交付。方向
-  仍为 **Classic Mir · Modern Quality**（ADR-067）；地表/道具/建筑的生产路线
-  改为确定性代码绘制（ADR-070）。
-- **本轮里程碑（2026-11-30，切片 2）**：地表图集 8 → **66 张**、道具 4 → **14 张**、
-  新增 **6 张建筑**（192×256）；`sprite` 引用让 tile 指定绘制图集；
-  荒野与主城地图改为显式布局 + 确定性生成（`pnpm maps:compose` 幂等），
-  保留全部对象层。manifest `alpha0.11.0`，四张地图重编译。
-  `pnpm lint/typecheck/test/build` 全绿（**876/876** 测试）。
-  证据：`docs/phase-reports/alpha-05/world-rework/`。
-- **上一里程碑（2026-11-30，切片 1）**：战士母版 v3——胶囊躯干 + 分段刚性绑定，
-  护甲独立图层（`cape/body/armor/helm/weapon`），构建期 3× 降采样、饱和度
-  提升、6 级明度分带与 1px 墨线；两套外观在真实浏览器验证。
-  证据：`docs/phase-reports/alpha-05/art-rework/`。
-- **美术基准已落地**：`docs/ART_BASELINE.md` 量出原作动作帧数；
-  ADR-069 把角色图集从 16 列扩到 **32 列（2048×768）**，战士两套外观为
-  idle 4 / walk 6 / attack 6 / cast 6 / hurt 2 / death 6（帧号 0–29）。
-- **下一步最高优先级**：① 产品负责人评审切片 1 + 2 的画面（**未评审前不批量
-  扩展**）；② 怪物母版重做（slime/wolf/guard，攻击 10 帧前摇，ADR-070 同法
-  仍用 Blender + 构建期分带）；③ 战士/法师/道士与怪物尺寸、光位、调色板对齐；
-  ④ 分层运行时合成 + ADR-068 公开外观摘要；⑤ 战斗特效与 HUD 统一语言；
-  ⑥ 试玩校准 `frameMs`（TD-CLI-50）与死亡姿态（TD-CLI-49）。
-- **已知缺口**：运行时仍是单张合成图集，装备不改变他人看到的外观；法师/道士/
-  怪物仍为 v2 母版，与新地景有落差；树冠仍是程序化团块（TD-CLI-51）；建筑无
-  内部；E2E 子集 13/13 通过（foundation/combat/classes/combatSample），全量
-  E2E 未重跑。
+- **版本/阶段**：Alpha 0.6「美术生产体系」切片 1——战士 v4 分层母版、装备
+  外观投影与运行时六图层合成已交付（**人类美术评审未完成**）。方向仍为
+  **Classic Mir · Modern Quality**（ADR-067/071）。
+- **本轮里程碑（2026-12-01，战士 v4）**：Blender 4.5 studio（单一相机/骨架/
+  36 帧姿势库）+ 11 个分件（body、cape×2、armor×2、helm×2、weapon×2、
+  shield×2）；运行时帧加宽到 **80×96**（源 320×384，图集 2880×768）；
+  `run`/`skill` 片段；服务端公开 `appearanceSet`/`weaponAppearance`，
+  换装后他人可见；manifest `alpha0.12.0`，四张地图重编译。
+  `pnpm lint/typecheck/test/build` 全绿（**880/880** 测试）；E2E
+  `equipment` 1/1、`classes` 5/5、`combatSample` 5/5。
+  证据：`docs/phase-reports/alpha-06/warrior-v4/`、ADR-071/072、
+  `docs/ART_PIPELINE.md`、`docs/ART_ASSET_SPEC.md`。
+- **上一里程碑（2026-11-30）**：Alpha 0.5 世界美术重做（66 地表/14 道具/
+  6 建筑，manifest alpha0.11.0）与战士 v3 分层母版。
+- **美术基准**：`docs/ART_BASELINE.md` 用 Mir 1.5/3.0 源码常量确认普攻 6 帧、
+  死亡 4 帧、方向枚举与武器前后规则；v4 帧表 idle 4 / walk 6 / run 6 /
+  attack 6 / skill 6 / hurt 2 / death 6；含盔约 1:5.1。
+- **下一步最高优先级**：① 产品负责人评审战士 v4 与 80×96 画面（**未评审前不
+  批量扩展**）；② 纹理内存（11×2880×768 ≈ 97MB）与低端设备实测；
+  ③ 双人换装真实浏览器用例（当前由服务端投影测试覆盖）；④ 怪物母版
+  （slime/wolf/guard，攻击 10 帧前摇）；⑤ 法师/道士 v4；
+  ⑥ 头盔/盾牌独立装备槽与技能级特效。
+- **已知缺口**：头盔/盾牌随护甲套装，不能单独更换（ADR-072 §2.4）；法师/道士/
+  怪物仍为 v2 母版；树冠程序化（TD-CLI-51）；建筑无内部；死亡为紧凑跪倒/
+  蜷缩而非俯卧（TD-CLI-49）；ComfyUI 模板库网络被重置，本轮未生成概念图；
+  全量 E2E 未重跑（仅相关 3 个 spec）。
 - **上一切片（Alpha 0.4 体验切片 1）**：世界/角色/HUD 品质基线 + Blender→2D
   资产管线已完成。Alpha 0.3 S15-A“拍卖行竞价与到期自动
   结算”及以下功能切片已完成。S1 组队、

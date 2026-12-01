@@ -78,6 +78,18 @@ export const classContentSchema = z
     attackIntervalMs: z.number().int().min(100).max(60_000),
     attackRangeTiles: z.number().positive().max(20),
     starterKit: z.array(starterKitEntrySchema).min(1).max(8),
+    /**
+     * Default layered appearance for this class (ADR-072). Optional so older
+     * releases keep their checksum; absent means the client uses the composed
+     * class sheet.
+     */
+    appearance: z
+      .object({
+        set: contentIdSchema,
+        weapon: contentIdSchema,
+      })
+      .strict()
+      .optional(),
   })
   .strict();
 
@@ -250,6 +262,13 @@ export const itemContentSchema = z
      * back for gold, so they stay out of the gold economy.
      */
     honorPrice: z.number().int().min(1).max(1_000_000).optional(),
+    /**
+     * Layered appearance ids (ADR-072). `appearance` names a weapon sheet;
+     * `appearanceSet` names an armour set. Both optional so historical
+     * releases keep their checksum.
+     */
+    appearance: contentIdSchema.optional(),
+    appearanceSet: contentIdSchema.optional(),
   })
   .strict();
 

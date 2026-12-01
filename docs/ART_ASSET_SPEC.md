@@ -1,0 +1,206 @@
+# Web Legend 美术资产规范
+
+> 版本：v1.0（2026-12-01，战士 v4 起）
+> 适用：角色、怪物、装备、技能特效、地图、UI 图标
+> 关联：`docs/ART_DIRECTION.md`、`docs/ART_PIPELINE.md`、ADR-071/072
+> 原则：规范服务于生产；只约束会破坏运行时的东西，不制造无意义配置。
+
+## 1. 资产分类与 ID
+
+| 类别 | ID 格式 | 示例 |
+| --- | --- | --- |
+| 角色/怪物图层图集 | `<actor>_<slot>` / `<actor>_<slot>_<variant>` | `hero_warrior_v4_body`、`hero_warrior_v4_armor_crimson` |
+| 合成回退图集 | `<actor>` | `hero_warrior_v4` |
+| 装备外观套装 | `<class>_<set>` | `warrior_crimson`、`warrior_azure` |
+| 武器外观 | `<class>_<weapon>` | `warrior_greatsword`、`warrior_battleaxe` |
+| 地图图集 | `<map>_<layer>` | `starter_terrain`、`props`、`structures` |
+| 特效 | `<family>_<variant>` | `vfx_slash_crescent` |
+| UI 图标 | `icon_<templateId>` 或图集帧 | `icon_warrior_sword` |
+
+约束：
+
+- 小写 snake_case，只用 `a-z0-9_`；不以数字开头；
+- 一个 ID 只对应一张图集/一个语义；改名必须同时改 manifest 与内容；
+- 运行时不得出现裸文件名；一律通过 manifest 解析。
+
+## 2. 目录与两阶段
+
+```text
+content/assets/source/<actor>/<slot>[_<variant>]/<direction>_<frame>.png
+content/assets/generated/<actor>_<slot>[_<variant>].png
+content/assets/generated/<actor>.png                  # 合成回退
+content/assets/manifest.json                          # 唯一运行时入口
+```
+
+- `source/` 是生成阶段产物，允许非确定性；**不得被运行时引用**；
+- `generated/` 是构建阶段产物，确定性、可重复；**不手改**；
+- 构建脚本与源脚本都进 Git；源 PNG 体积大时按目录分层提交，但必须可复现。
+
+## 3. 技术帧
+
+| 项 | 值 |
+| --- | --- |
+| 投影 | 2:1 pseudo-isometric，正交相机 |
+| 逻辑格 | 32×32；tile 64×32 |
+| 运行时角色帧 | 英雄 v4 80×96；旧职业/怪物 64×96；狼 96×80、史莱姆 64×64 |
+| 源渲染 | 320×384（4× 降采样，英雄 v4） |
+| 方向 | `n,e,s,w,ne,se,sw,nw`（ADR-065，顺序固定） |
+| 图集 | 36 列 × 8 行 = 2880×768（每图层，英雄 v4） |
+| 锚点 | 脚底中心；运行时 `setOrigin(0.5, 1)` |
+| 透明 | RGBA，背景 alpha=0 |
+| 描边 | 构建期 1px 墨线，不进入源渲染 |
+| 分带 | 构建期 6 级明度带；金属保留高光爆点 |
+
+### 3.1 动作帧表（36 列）
+
+| 片段 | 帧号 | 帧数 | 循环 | 备注 |
+| --- | --- | --- | --- | --- |
+| idle | 0–3 | 4 | 是 | 呼吸/重心 |
+| walk | 4–9 | 6 | 是 | 两拍步态 |
+| run | 10–15 | 6 | 是 | 前倾/腾空 |
+| attack | 16–21 | 6 | 否 | 普攻 |
+| skill | 22–27 | 6 | 否 | 职业技能攻击 |
+| hurt | 28–29 | 2 | 否 | 受击 |
+| death | 30–35 | 6 | 否 | 倒地 |
+
+`cast` 仍保留在契约中供旧图集使用；新图集用 `skill`。所有图层必须使用同一
+帧表与同一片段边界，禁止某层自定义帧数。
+
+## 4. 角色图层
+
+顺序固定为：
+
+```text
+cape → body → armor → shield → weapon → helm（按方向重排）
+```
+
+| 图层 | 内容 | 绑定 | 允许为空 |
+| --- | --- | --- | --- |
+| `cape` | 披风、肩披 | `cape` + `chest` | 是 |
+| `body` | 皮肤、内衬、脸/胡须、手 | 全身分段 | 否 |
+| `armor` | 胸甲、肩甲、臂甲、腿甲、战裙 | 胸/腰/四肢 | 是 |
+| `shield` | 盾 | `forearm.L` | 是 |
+| `weapon` | 武器 | `hand.R` | 是 |
+| `helm` | 头盔 | `head` | 是 |
+
+方向绘制顺序（manifest 声明，客户端查表）：
+
+| 朝向 | 从后到前 |
+| --- | --- |
+| `n` | weapon, shield, body, armor, cape, helm |
+| `ne` | shield, body, armor, cape, helm, weapon |
+| `e` | shield, cape, body, armor, helm, weapon |
+| `se` | cape, body, armor, shield, helm, weapon |
+| `s` | cape, body, armor, shield, helm, weapon |
+| `sw` | weapon, cape, body, armor, shield, helm |
+| `w` | weapon, cape, body, armor, shield, helm |
+| `nw` | weapon, body, armor, cape, shield, helm |
+
+规则（依据 Mir 1.5/3.0 源码常量，见 `ART_BASELINE.md` §1.1）：
+
+- 武器在 `w/n/nw/sw` 被身体遮挡，在 `e/s/ne/se` 盖住身体；
+- 盾在左臂，前后关系与右手武器相反；
+- 背面朝相机时披风盖住躯干，正面时在身后；
+- 头盔在最高层附近；武器盖住身体时也在头盔之上（过顶攻击可读）；
+- 头盔不得遮住脚底/朝向；武器/披风不得把脚底锚点盖没；
+- 同一装备在不同方向的轮廓、光位、脚底位置一致。
+
+## 5. Manifest 契约
+
+角色图集沿用 `characters`：
+
+```json
+{
+  "id": "hero_warrior_v4_body",
+  "image": "hero_warrior_v4_body.png",
+  "frameWidth": 80,
+  "frameHeight": 96,
+  "directions": ["n", "e", "s", "w", "ne", "se", "sw", "nw"],
+  "frames": 36,
+  "kind": "hand-authored",
+  "animations": {
+    "idle": { "frames": [0, 1, 2, 3], "frameMs": 190, "loop": true },
+    "walk": { "frames": [4, 5, 6, 7, 8, 9], "frameMs": 110, "loop": true },
+    "run": { "frames": [10, 11, 12, 13, 14, 15], "frameMs": 85, "loop": true },
+    "attack": { "frames": [16, 17, 18, 19, 20, 21], "frameMs": 90, "loop": false },
+    "skill": { "frames": [22, 23, 24, 25, 26, 27], "frameMs": 110, "loop": false },
+    "hurt": { "frames": [28, 29], "frameMs": 140, "loop": false },
+    "death": { "frames": [30, 31, 32, 33, 34, 35], "frameMs": 140, "loop": false }
+  }
+}
+```
+
+外观段：
+
+```json
+{
+  "appearance": {
+    "layerOrder": { "s": ["cape", "body", "armor", "shield", "helm", "weapon"] },
+    "sets": {
+      "warrior_crimson": {
+        "body": "hero_warrior_v4_body",
+        "cape": "hero_warrior_v4_cape_crimson",
+        "armor": "hero_warrior_v4_armor_crimson",
+        "helm": "hero_warrior_v4_helm_crimson",
+        "shield": "hero_warrior_v4_shield_crimson"
+      }
+    },
+    "weapons": {
+      "warrior_greatsword": "hero_warrior_v4_wpn_greatsword"
+    }
+  }
+}
+```
+
+每个被引用的图集必须存在于 `characters`；帧表必须与 `body` 一致；缺失引用由
+契约测试拒绝。
+
+## 6. 内容与外观
+
+| 内容字段 | 位置 | 含义 |
+| --- | --- | --- |
+| `appearance` | 武器条目 | 武器图集 id（如 `warrior_greatsword`） |
+| `appearanceSet` | 护甲条目 | 护甲套装 id（如 `warrior_crimson`） |
+| `appearance.set` / `.weapon` | 职业条目 | 缺省外观 |
+
+- 服务端只把外观 id 放进公开 `PlayerState`：`appearanceSet`、
+  `weaponAppearance`；
+- 头盔/盾牌/披风当前由 `appearanceSet` 决定（ADR-072 §2.4）；
+- 客户端不得从背包推断他人外观，也不得把外观写回服务端。
+
+## 7. 构建与校验
+
+构建必须检查：
+
+1. 每个图层每个方向 36 帧文件齐全，尺寸 320×384；
+2. 透明背景，角色占画格比例在合理区间（不裁切、不超出）；
+3. 脚底锚点：最低不透明像素与画格底边的距离在容差内；
+4. 同一图层的所有方向使用同一光照/相机；
+5. 图集 2880×768，未用像素透明；
+6. 帧表连续、无重叠、无越界；
+7. 同一输入重复构建字节一致（GIT 脏检查或哈希）；
+8. manifest 引用全部可解析，图层帧表一致。
+
+建议在构建脚本中输出一份 `build-report.json`：图层、帧数、哈希、空帧数量、
+脚底偏移统计。报告进入 `docs/phase-reports/<slice>/`。
+
+## 8. 来源、许可与评审
+
+- 每个正式资产在 `content/assets/PROVENANCE.md` 记录：生成工具/版本、
+  模型/种子、prompt（如用 AI）、日期、修改、许可、批准人；
+- 不使用来源不明的第三方素材；传奇只作为方向与比例参考；
+- 未经真实游戏尺寸（1280×720 / 1600×1000）截图评审，不得批量扩展；
+- 评审清单见 `docs/ART_PIPELINE.md` §7。
+
+## 9. 命令（目标）
+
+```bash
+# 生成（Blender；预览只渲 s 方向）
+/opt/blender/blender -b -P scripts/art/blender/render_warrior.py -- --look crimson --preview
+# 正式渲染
+/opt/blender/blender -b -P scripts/art/blender/render_warrior.py -- --look all
+# 构建（确定性；图集 + 元数据 + 校验）
+pnpm exec tsx content/assets/buildCharacterV4.ts
+# manifest 变化后
+pnpm maps:compile
+```

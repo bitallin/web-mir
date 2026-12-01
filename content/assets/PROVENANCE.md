@@ -3,6 +3,31 @@
 > 生成阶段与构建阶段分离：Blender 脚本产出 `source/`，TypeScript 构建脚本
 > 产出 `generated/` 与 manifest 数据。所有资源均为项目原创，无第三方素材。
 
+## Alpha 0.6 美术生产体系：战士 v4（2026-12-01）
+
+- 生成：`scripts/art/blender/studio/`（scene/geometry/rig/clips/warrior/render）
+  + `scripts/art/blender/render_warrior.py`；
+- 工具：Blender 4.5.17 LTS，Cycles CUDA（RTX 4090），脚本建模 + 分段刚性
+  骨骼 + 36 帧姿势库；零外部付费 API；
+- 构建：`content/assets/buildCharacterV4.ts`（4× 降采样 + 饱和度 ×1.28 +
+  6 级明度分带 + 1px 墨线 + 36×8 打包 + 脚底锚点校准）；
+- 分件：body、cape（crimson/azure）、armor（crimson/azure）、helm
+  （crimson/azure）、weapon（greatsword/battleaxe）、shield
+  （crimson/azure）；
+- 运行时图集：每个分件 80×96，36 帧 × 8 方向，2880×768；
+- 合成回退：`hero_warrior_v4.png`（crimson + greatsword）、
+  `hero_warrior_v4_azure.png`；
+- 概念阶段：本机 ComfyUI（Qwen Image 2.1 Turbo）模型齐全，但模板库网络
+  被重置、MCP 文件系统与项目隔离，本轮未生成概念图；所有正式像素来自
+  Blender 脚本；
+- 修改：不手改 `generated/`；改脚本后重新渲染并 `pnpm assets:build:hero`。
+
+```bash
+/opt/blender/blender -b -P scripts/art/blender/render_warrior.py -- --all --samples 12
+pnpm assets:build:hero
+pnpm maps:compile
+```
+
 ## Alpha 0.5 视觉重构切片 2：世界美术（2026-11-30）
 
 地表、道具与建筑改为**确定性代码绘制**（ADR-070），构建产物仍是 PNG 图集；

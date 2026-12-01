@@ -67,6 +67,8 @@ test('bag shows quality and stat comparison, sorts gear first, and equips it', a
   browser,
 }) => {
   mkdirSync(ARTIFACT_DIR, { recursive: true });
+  const v4Dir = join(process.cwd(), 'docs', 'phase-reports', 'alpha-06', 'warrior-v4');
+  mkdirSync(v4Dir, { recursive: true });
   const { page } = await registerWorld(browser);
 
   await expect
@@ -144,4 +146,38 @@ test('bag shows quality and stat comparison, sorts gear first, and equips it', a
   ).toHaveCount(0);
   await expect(page.getByTestId('bag-stats')).toContainText('防御 10');
   await page.screenshot({ path: join(ARTIFACT_DIR, 'armor-equipped.png') });
+
+  // The server projected the committed armour into the public appearance;
+  // the scene composes the azure set without reloading the page (ADR-072).
+  await expect
+    .poll(
+      async () =>
+        page.evaluate(() => window.__webLegendDebug?.selfAppearance().appearanceSet ?? ''),
+      { timeout: 10_000 },
+    )
+    .toBe('warrior_azure');
+  const appearance = await page.evaluate(() => window.__webLegendDebug?.selfAppearance());
+  const layers = appearance?.layers ?? [];
+  expect(layers.map((layer) => layer.slot)).toContain('armor');
+  expect(layers.find((layer) => layer.slot === 'armor')?.textureKey).toContain('armor_azure');
+  expect(layers.find((layer) => layer.slot === 'helm')?.textureKey).toContain('helm_azure');
+  expect(layers.find((layer) => layer.slot === 'shield')?.textureKey).toContain('shield_azure');
+  expect(layers.find((layer) => layer.slot === 'weapon')?.textureKey).toContain(
+    'wpn_greatsword',
+  );
+  await page.screenshot({ path: join(v4Dir, 'equipment-1280.png') });
+  await page.evaluate(() => {
+    const id = 'audit-hide-hud';
+    if (document.getElementById(id)) return;
+    const style = document.createElement('style');
+    style.id = id;
+    style.textContent = '.shell > *:not(.canvas-layer) { visibility: hidden !important; }';
+    document.head.appendChild(style);
+  });
+  await page.screenshot({ path: join(v4Dir, 'equipment-canvas-1280.png') });
+  await page.evaluate(() => document.getElementById('audit-hide-hud')?.remove());
+  await page.setViewportSize({ width: 1600, height: 1000 });
+  await page.waitForTimeout(600);
+  await page.screenshot({ path: join(v4Dir, 'equipment-1600.png') });
+  await page.setViewportSize({ width: 1280, height: 720 });
 });

@@ -1,5 +1,6 @@
 import type {
   CharacterClip,
+  CharacterLayerSlot,
   CombatEvent,
   CombatTargetChanged,
   CommandAck,
@@ -26,6 +27,11 @@ export type PlayerAppearance = {
   row: number;
   /** Recent clip transitions, so a test need not catch a short one-shot. */
   history: CharacterClip[];
+  /** Public appearance ids the server projected (ADR-072). */
+  appearanceSet?: string;
+  weaponAppearance?: string;
+  /** Layered sprites in back-to-front order; absent for composed sheets. */
+  layers?: { slot: CharacterLayerSlot; textureKey: string; frame: string }[];
 };
 
 /** What the E2E diagnostics read back from a rendered monster. */

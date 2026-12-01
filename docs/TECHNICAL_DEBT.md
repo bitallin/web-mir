@@ -2335,3 +2335,24 @@ ADR-049、`packages/game-application/test/guildService.integration.test.ts`、
   保留一格不可达小岛作为稳定目标，测试坐标同步更新。
 - 本轮跑全量 `pnpm lint/typecheck/test/build`（876/876）与 E2E 子集 13/13；
   全量 E2E 未重跑。
+
+## 0.10 Alpha 0.6 美术生产体系：战士 v4（2026-12-01）
+
+证据见 `docs/phase-reports/alpha-06/warrior-v4/`、ADR-071/072。
+
+| 编号 | 状态 | 证据与影响 |
+| --- | --- | --- |
+| TD-CLI-44 | **关闭** | 运行时按 manifest `layerOrder` 合成六图层；`equipment.spec` 断言布甲换装后 armor/helm/shield 纹理切换 |
+| TD-CLI-45 | **关闭** | `PlayerState.appearanceSet`/`weaponAppearance` 由服务端从已提交装备派生；集成测试覆盖；双人真实浏览器用例另记 TD-CLI-57 |
+| TD-CLI-46 | 部分关闭 | v4 加长腿、缩小肩甲、闭合面甲、80×96；仍有程序化几何感，人类评审未完成 |
+| TD-CLI-49 | 部分关闭 | 死亡改为接地蜷缩 + 逐帧底部对齐；不是俯卧，贴边仍需实拍复核 |
+| TD-CLI-43 | **加剧** | 11 张 2880×768 RGBA 图集约 **97MB GPU**；未做按需加载/紧裁/压缩纹理；低端设备未实测 |
+| TD-CLI-55 | 新增（P3） | ComfyUI 模板库网络被重置，MCP 文件系统与项目隔离；概念阶段未产出图片，正式像素全部由 Blender 生成 |
+| TD-CLI-56 | 新增（P2） | 头盔/盾牌随护甲套装出现，不能独立更换；新增装备槽涉及内容/UI/属性/掉落 |
+| TD-CLI-57 | 新增（P2） | 双人换装真实浏览器用例未跑通（B 进入荒野后被刷点干扰/路径未达）；当前由服务端投影集成测试覆盖 |
+| TD-CLI-58 | 新增（P3） | v4 源图 143MB（3168×320×384 PNG）进 Git；推送体积大，后续可考虑按版本归档或 LFS |
+
+### 说明
+
+- 单测 880/880；E2E equipment 1/1、classes 5/5、combatSample 5/5；全量 E2E 未重跑。
+- 本切片的「关闭」只表示契约/代码链路成立，不代表人类美术评审通过。

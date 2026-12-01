@@ -44,9 +44,14 @@ content/assets/manifest.json          ← 资源事实（版本、帧、方向�
 
 - 每个 class 默认穿 `class_<classId>` 图集；
 - manifest 的 `classSheets` 可把某个职业指向已评审母版，例如
-  `"warrior": "hero_warrior", "mage": "hero_mage", "taoist": "hero_taoist"`；
+  `"warrior": "hero_warrior_v4", "mage": "hero_mage_v2", "taoist": "hero_taoist_v2"`；
 - 客户端不写任何 `class_warrior.png` 之类的 URL，`mapCatalog` 通过
-  `generatedImageUrl(character.image)` 解析。
+  `generatedImageUrl(character.image)` 解析；
+- manifest 的 `appearance` 声明六图层（`cape/body/armor/shield/weapon/helm`）
+  的套装、武器与按方向的绘制顺序；服务端公开 `appearanceSet` 与
+  `weaponAppearance`，客户端据此组合，不读他人背包（ADR-072）；
+- 任一图层缺失或加载失败 → 回退到 `classSheets` 的合成图集 → 再回退到
+  `player_placeholder`。
 
 **替换一个职业的图集**：
 

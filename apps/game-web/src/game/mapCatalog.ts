@@ -4,6 +4,7 @@ import {
   type AssetManifest,
   type AssetTile,
   type AssetTileset,
+  type CharacterLayerSlot,
   type MapRuntimeManifest,
 } from '@web-legend/contracts';
 import { MAP_MANIFESTS, STARTER_TOWN_MAP, findMapManifest } from '@web-legend/contracts/maps';
@@ -32,6 +33,14 @@ export type CharacterAsset = {
   imageUrl: string;
 };
 
+export type AppearanceBundle = {
+  layerOrder: NonNullable<AssetManifest['appearance']>['layerOrder'];
+  sets: NonNullable<AssetManifest['appearance']>['sets'];
+  weapons: NonNullable<AssetManifest['appearance']>['weapons'];
+  /** Every layer sheet, keyed by manifest character id. */
+  sheets: ReadonlyMap<string, CharacterAsset>;
+};
+
 export type MapBundle = {
   manifest: MapRuntimeManifest;
   tileset: AssetTileset;
@@ -42,6 +51,8 @@ export type MapBundle = {
   characters: ReadonlyMap<string, CharacterAsset>;
   /** Templates with an approved animated sheet; others keep the graphics body. */
   monsters: ReadonlyMap<string, CharacterAsset>;
+  /** Layered appearance sheets; absent on manifests that predate ADR-072. */
+  appearance: AppearanceBundle | undefined;
   /** Scene dressing sprites (trees, rocks, ruins) drawn by name. */
   propsTileset: AssetTileset;
   propsImageUrl: string;
@@ -80,6 +91,89 @@ function requireFallbackCharacter(): CharacterAsset {
     throw new Error('asset manifest has no player character');
   }
   return { key: 'characters', character, imageUrl: requireImage(character.image) };
+}
+
+/**
+ * Every sheet a layered appearance can reference. Loading them all keeps the
+ * first equipment swap instant; the manifest is small and sheets are shared by
+ * every actor wearing the same gear (ADR-072).
+ */
+function appearanceBundle(): AppearanceBundle | undefined {
+  const appearance = assetManifest.appearance;
+  if (appearance === undefined) {
+    return undefined;
+  }
+  const sheetIds = new Set<string>();
+  for (const set of Object.values(appearance.sets)) {
+    sheetIds.add(set.body);
+    for (const slot of ['cape', 'armor', 'shield', 'helm'] as const) {
+      const sheetId = set[slot];
+      if (sheetId !== undefined) {
+        sheetIds.add(sheetId);
+      }
+    }
+  }
+  for (const sheetId of Object.values(appearance.weapons)) {
+    sheetIds.add(sheetId);
+  }
+  const sheets = new Map<string, CharacterAsset>();
+  for (const sheetId of sheetIds) {
+    const character = assetManifest.characters[sheetId];
+    if (character === undefined) {
+      // The manifest schema already rejects this; keep the runtime guard so a
+      // stale hand-edited manifest fails loudly instead of rendering nothing.
+      throw new Error(`appearance references a missing character: ${sheetId}`);
+    }
+    sheets.set(sheetId, {
+      key: `appearance-${sheetId}`,
+      character,
+      imageUrl: requireImage(character.image),
+    });
+  }
+  return {
+    layerOrder: appearance.layerOrder,
+    sets: appearance.sets,
+    weapons: appearance.weapons,
+    sheets,
+  };
+}
+
+export function layerSheetsFor(
+  appearance: AppearanceBundle | undefined,
+  set: string,
+  weapon: string,
+): { base: CharacterAsset; layers: { slot: CharacterLayerSlot; asset: CharacterAsset }[] } | null {
+  if (appearance === undefined || set === '') {
+    return null;
+  }
+  const definition = appearance.sets[set];
+  if (definition === undefined) {
+    return null;
+  }
+  const base = appearance.sheets.get(definition.body);
+  if (base === undefined) {
+    return null;
+  }
+  const ids: Partial<Record<CharacterLayerSlot, string>> = { body: definition.body };
+  for (const slot of ['cape', 'armor', 'shield', 'helm'] as const) {
+    const sheetId = definition[slot];
+    if (sheetId !== undefined) {
+      ids[slot] = sheetId;
+    }
+  }
+  const weaponSheet = appearance.weapons[weapon];
+  if (weaponSheet !== undefined) {
+    ids.weapon = weaponSheet;
+  }
+  const layers: { slot: CharacterLayerSlot; asset: CharacterAsset }[] = [];
+  for (const slot of ['cape', 'body', 'armor', 'shield', 'weapon', 'helm'] as const) {
+    const sheetId = ids[slot];
+    const asset = sheetId === undefined ? undefined : appearance.sheets.get(sheetId);
+    if (asset !== undefined) {
+      layers.push({ slot, asset });
+    }
+  }
+  return layers.length > 0 ? { base, layers } : null;
 }
 
 /**
@@ -136,6 +230,7 @@ export function mapBundleFor(mapId: string): MapBundle {
     fallbackCharacter: requireFallbackCharacter(),
     characters: classCharacters(),
     monsters: monsterCharacters(),
+    appearance: appearanceBundle(),
     propsTileset: requirePropsTileset(),
     propsImageUrl: requireImage(requirePropsTileset().image),
     structuresTileset: requireStructuresTileset(),

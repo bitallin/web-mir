@@ -28,6 +28,9 @@ declare global {
         facing: number;
         row: number;
         history: string[];
+        appearanceSet?: string;
+        weaponAppearance?: string;
+        layers?: { slot: string; textureKey: string; frame: string }[];
       };
       selfId: () => string;
       selfUnitPosition: () => { x: number; y: number } | null;
@@ -39,6 +42,9 @@ declare global {
         facing: number;
         row: number;
         history: string[];
+        appearanceSet?: string;
+        weaponAppearance?: string;
+        layers?: { slot: string; textureKey: string; frame: string }[];
       } | null;
       monsterAppearance: (monsterId: string) => {
         textureKey: string;

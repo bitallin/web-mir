@@ -149,6 +149,9 @@ export type {
 
 export {
   CHARACTER_DIRECTIONS,
+  CHARACTER_LAYER_SLOTS,
+  assetAppearanceSchema,
+  assetAppearanceSetSchema,
   assetCharacterSchema,
   assetManifestSchema,
   assetMapEntrySchema,
@@ -158,8 +161,11 @@ export {
   characterAnimationsSchema,
   characterClipSchema,
   characterDirectionSchema,
+  characterLayerSlotSchema,
 } from './assets';
 export type {
+  AssetAppearance,
+  AssetAppearanceSet,
   AssetCharacter,
   AssetManifest,
   AssetTile,
@@ -168,6 +174,7 @@ export type {
   CharacterAnimations,
   CharacterClip,
   CharacterDirection,
+  CharacterLayerSlot,
 } from './assets';
 
 export {

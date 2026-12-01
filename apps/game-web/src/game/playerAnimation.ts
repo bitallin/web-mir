@@ -20,6 +20,8 @@ export type OneShot = {
 export type ClipState = {
   alive: boolean;
   moving: boolean;
+  /** Continuous movement long enough to break into the run cycle. */
+  running?: boolean;
   oneShot: OneShot | null;
 };
 
@@ -31,7 +33,10 @@ export function resolveClip(state: ClipState, nowMs: number): CharacterClip {
   if (state.oneShot !== null && nowMs < state.oneShot.endMs) {
     return state.oneShot.clip;
   }
-  return state.moving ? 'walk' : 'idle';
+  if (!state.moving) {
+    return 'idle';
+  }
+  return state.running === true ? 'run' : 'walk';
 }
 
 export function animationFor(

@@ -43,7 +43,8 @@
     "cert:dev": "bash infra/scripts/generate-cert.sh",
     "prod:deploy": "bash infra/scripts/deploy.sh",
     "prod:rollback": "bash infra/scripts/rollback.sh",
-    "assets:build": "tsx content/assets/buildTiles.ts && tsx content/assets/buildSprites.ts && tsx content/assets/buildProps.ts"
+    "assets:build": "tsx content/assets/buildTiles.ts && tsx content/assets/buildSprites.ts && tsx content/assets/buildProps.ts && tsx content/assets/buildCharacterV4.ts",
+    "assets:build:hero": "tsx content/assets/buildCharacterV4.ts"
   },
   "devDependencies": {
     "@eslint/js": "10.0.1",

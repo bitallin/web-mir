@@ -22,6 +22,12 @@ export const PlayerState = schema(
     connected: t.boolean().default(true),
     alive: t.boolean().default(true),
     colorIndex: t.uint8().default(0),
+    /**
+     * Public appearance ids only (ADR-072): never item instances, upgrades or
+     * stats. Empty means the client falls back to the composed class sheet.
+     */
+    appearanceSet: t.string().default(''),
+    weaponAppearance: t.string().default(''),
     hp: t.number().default(0),
     maxHp: t.number().default(1),
     mp: t.number().default(0),

@@ -1,0 +1,102 @@
+# 美术生产体系实施状态
+
+> 更新：2026-12-01
+> 关联：ADR-071/072、`ART_PIPELINE.md`、`ART_ASSET_SPEC.md`、
+> `ART_PRODUCTION_ROADMAP.md`
+> 原则：只记录真实产物与验证；未验证的标为“进行中/未验证”。
+
+## 1. 本轮已完成
+
+### 1.1 审查与设计
+
+- 审查了客户端渲染、资源加载、角色/装备组织、地图、特效、UI、ComfyUI 与
+  Blender MCP 的真实状态；
+- 研究并交叉核对了 Mir 1.5/3.0 源码常量：攻击 6 帧、死亡 4 帧、方向枚举、
+  武器按方向分前后、地图分层与对象排序；
+- 产出 ADR-071（生产体系与战士 v4）、ADR-072（公开外观投影 v1）、
+  `ART_PIPELINE.md`、`ART_ASSET_SPEC.md`、`ART_PRODUCTION_ROADMAP.md`；
+- 更新 `ART_BASELINE.md` §1.1/§10 与 `ART_DIRECTION.md` v1.1。
+
+### 1.2 工具能力（实测）
+
+- ComfyUI 本机运行 `127.0.0.1:83`，A100 80GB，Qwen Image 2.1 Turbo +
+  Qwen3-VL + VAE 齐全；
+- 模板库拉取被网络重置（`template_fetch_failed`），MCP 的文件系统与项目
+  不共享（只看到 `/data/nlp/ligen/text2image`），因此本轮未生成概念图；
+  不把 ComfyUI 模板当硬依赖；
+- Blender 4.5.17 LTS + Cycles CUDA 可用；Blender MCP 生成器
+  （Tripo/Meshy/Hunyuan/Hyper3D）全部关闭，不作为依赖；
+- 正式生产全部走脚本化 Blender，零外部付费 API。
+
+### 1.3 生产链路
+
+- 新增 `scripts/art/blender/studio/`：scene / geometry / rig / clips /
+  warrior / render，统一相机、灯光、骨架、36 帧姿势与分件渲染；
+- 新增 `scripts/art/blender/render_warrior.py`：预览（s 方向/关键帧）、
+  八方向检查、全量渲染；
+- 新增 `content/assets/buildCharacterV4.ts`：4× 降采样、分带、墨线、图集、
+  脚底锚点校准、`build-report.json` 与 manifest 更新；
+- 11 个分件：body、cape×2、armor×2、helm×2、weapon×2、shield×2；
+- 图集目标：每层 36×8 = 2880×768（80×96 帧）；合成回退图集 crimson/azure 各一张。
+
+### 1.4 契约与运行时
+
+- 契约：帧上限 36；新增 `run`/`skill` 片段；manifest `appearance`
+  （layerOrder/sets/weapons）与引用校验；
+- 内容：`appearance`（武器）、`appearanceSet`（护甲）、职业缺省外观；
+  战士武器/护甲已标注外观；
+- 服务端：公开 `PlayerState.appearanceSet` / `weaponAppearance`，从已提交
+  装备派生；装备/卸下事务提交后更新；
+- 客户端：`PlayerVisual` 支持六图层子容器、按方向排序、帧同步、缺失回退；
+  换装后重建角色视觉；`run` 在连续移动 320ms 后启用；技能攻击用 `skill`。
+
+## 2. 验证结果
+
+- 全量渲染完成：11 分件 × 8 方向 × 36 帧，全部 320×384；
+- 构建完成：11 张 2880×768 图集 + 2 张合成回退，`empty=0`，manifest
+  `alpha0.12.0`；四张地图重编译；
+- `pnpm lint/typecheck/test/build` 全绿，单测 **880/880**；
+- E2E：`equipment.spec` 1/1（布甲→azure 六图层切换）、`classes.spec` 5/5
+  （含战士行走）、`combatSample.spec` 5/5（含战士普攻）；
+- 真实浏览器截图：`docs/phase-reports/alpha-06/warrior-v4/`；
+- 服务端集成测试断言公开 `appearanceSet` / `weaponAppearance` 与装备事务
+  一致；
+- 未完成：人类美术评审；双人换装真实浏览器用例（B 进入荒野被刷点干扰，
+  暂由服务端投影测试覆盖）；低端设备纹理内存实测。
+
+## 3. 已知限制
+
+1. 头盔/盾牌随护甲套装出现，不能单独更换；新增装备槽是后续内容工作
+   （ADR-072 §2.4）；
+2. 法师/道士/怪物仍为 v2 母版，与新地景/战士 v4 有落差；
+3. 程序化几何在侧向与面部的细节仍有限，需要人工评审决定是否继续投入；
+4. 披风/武器/盾的遮挡是方向表近似，不是逐像素深度合成；
+5. ComfyUI 概念阶段受网络/文件系统隔离阻塞，未产出概念图；
+6. 构建期会把最低脚部像素对齐画格底边；死亡改为紧凑跪倒/蜷缩（不是
+   俯卧），并对每帧做底部对齐，避免尸体浮空或裁掉下半身；斜向仍可能
+   贴边，需实拍复核（TD-CLI-49 仍未关闭）。
+
+## 4. 复现命令
+
+```bash
+# 方向检查（8 方向 × 关键帧）
+/opt/blender/blender -b -P scripts/art/blender/render_warrior.py -- \
+  --preview --directions all --frames 0,16,22 --samples 6
+
+# 正式全量
+/opt/blender/blender -b -P scripts/art/blender/render_warrior.py -- --all --samples 12
+
+# 构建（图集 + manifest + 报告）
+pnpm assets:build:hero
+
+# manifest/图集变化后
+pnpm maps:compile
+```
+
+## 5. 下一步
+
+1. 产品负责人评审战士 v4 的真实游戏画面（80×96、1280/1600）；
+2. 纹理内存与低端设备实测（TD-CLI-43）；
+3. 双人换装真实浏览器用例（TD-CLI-57）；
+4. 怪物母版（slime/wolf/guard，攻击前摇）；
+5. 法师/道士 v4；头盔/盾牌独立装备槽；技能级特效。

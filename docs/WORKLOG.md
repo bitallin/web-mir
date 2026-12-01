@@ -7381,3 +7381,67 @@ Alpha 0.4 的世界由「草地棋盘格 + 直路 + 网格撒树 + 蓝色方块�
 - 建筑只有正/右侧面，无可进入内部；城镇 NPC 仍以简单色块/图标呈现。
 - E2E 子集 13/13 通过（foundation / combat / classes / combatSample，含双人
   打怪、传送、八方向与三职业动作）；全量 E2E 未重跑。
+
+## 2026-12-01 Alpha 0.6 美术生产体系切片 1：战士 v4 与六图层外观
+
+### 目标
+
+把「Blender→2D」从单张合成图升级为可长期扩展的专业生产体系：标准骨架、
+36 帧动作表、六图层分件、确定性构建、服务端公开外观摘要与运行时合成；以
+战士作为端到端样板。
+
+### 改动
+
+- 设计：ADR-071（生产体系与战士 v4）、ADR-072（公开外观投影 v1）、
+  `ART_PIPELINE.md`、`ART_ASSET_SPEC.md`、`ART_PRODUCTION_ROADMAP.md`、
+  `ART_PRODUCTION_STATUS.md`；更新 `ART_DIRECTION.md` v1.1、`ART_BASELINE.md`
+  （源码常量核对与 80×96 帧）。
+- Blender studio：`scripts/art/blender/studio/{scene,geometry,rig,clips,warrior,render}.py`
+  + `render_warrior.py`；单一相机/灯光/骨架、36 帧姿势库、11 个分件；
+  death 改紧凑接地蜷缩；巨剑/战斧缩短以适配画格。
+- 构建：`content/assets/buildCharacterV4.ts`（4× 降采样、6 级明度分带、
+  1px 墨线、2880×768 图集、脚底/死亡锚点校准、`build-report.json`、
+  manifest 更新并清理陈旧条目）。
+- 契约：帧上限 36；`run`/`skill`；manifest `appearance`
+  （layerOrder/sets/weapons）与引用校验。
+- 内容：武器 `appearance`、护甲 `appearanceSet`、职业缺省外观；战士
+  武器/护甲标注；内容校验拒绝错槽位。
+- 服务端：`PlayerState.appearanceSet`/`weaponAppearance`，从已提交装备派生；
+  装备/卸下后更新；集成测试覆盖。
+- 客户端：`PlayerVisual` 六图层子容器、按方向排序、`run` 阈值、`skill`
+  片段、换装重建；mapCatalog 加载外观图集；E2E 断言自见换装。
+- 资源：manifest `alpha0.12.0`；四张地图重编译。
+
+### 命令与结果
+
+| 命令 | 结果 |
+| --- | --- |
+| `/opt/blender/blender -b -P scripts/art/blender/render_warrior.py -- --all --samples 12` | 3168 帧（11×8×36），全部 320×384，937s |
+| `pnpm assets:build:hero` | 11 张 2880×768 图集 + 2 张合成回退，`empty=0` |
+| `pnpm maps:compile` | 4 张地图重编译 |
+| `pnpm lint` / `pnpm typecheck` | 通过 |
+| `pnpm test` | **880/880**（111 文件） |
+| `pnpm build` | 通过 |
+| `pnpm test:e2e tests/e2e/equipment.spec.ts` | 1/1（布甲→azure 六图层） |
+| `pnpm test:e2e tests/e2e/classes.spec.ts tests/e2e/combatSample.spec.ts` | 10/10 |
+| 服务端外观集成测试 | 1/1 |
+
+### 问题与处理
+
+1. 首轮 64×96 下死亡帧与挥砍超框：加宽运行时帧到 80×96（高度不变），
+   缩短武器，死亡改接地蜷缩并逐帧底部对齐；全量重渲后 0 个空帧。
+2. 33 字符武器 id 触发 manifest 32 字符上限：改为 `wpn_*`，构建脚本清理
+   陈旧角色条目。
+3. 死亡帧在 2:1 投影下仍可能贴边；已从 64 提升到 80 宽并实拍复核。
+4. 双人换装 E2E 未跑通：B 进入荒野后被刷点攻击/路径未达，先由服务端
+   集成测试覆盖公开外观字段；不作为本轮门禁。
+5. ComfyUI 模板库网络重置、MCP 文件系统隔离，未生成概念图；正式像素
+   全部来自 Blender 脚本。
+
+### 未验证 / 风险
+
+- 人类美术评审未完成；v4 仍是程序化几何母版，不宣称商业成品。
+- 纹理内存 11×2880×768 ≈ 97MB，低端设备未实测（TD-CLI-43 加剧）。
+- 头盔/盾牌随护甲套装，不能独立更换。
+- 全量 E2E 未重跑（仅相关 3 个 spec）。
+- 死亡为紧凑蜷缩而非俯卧（TD-CLI-49 未关闭）。

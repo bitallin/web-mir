@@ -214,6 +214,12 @@ function validateItems(bundle: ContentBundle, issues: ContentIssue[]): void {
     }
 
     const expectedSlot = item.kind === 'weapon' ? 'weapon' : item.kind === 'armor' ? 'armor' : null;
+    if (item.appearance !== undefined && item.kind !== 'weapon') {
+      issue(issues, 'error', `${path}.appearance`, 'appearance 只用于武器外观');
+    }
+    if (item.appearanceSet !== undefined && item.kind !== 'armor') {
+      issue(issues, 'error', `${path}.appearanceSet`, 'appearanceSet 只用于护甲套装');
+    }
     if (expectedSlot === null) {
       if (item.equipSlot !== undefined) {
         issue(issues, 'error', `${path}.equipSlot`, `${item.kind} 不能装备`);

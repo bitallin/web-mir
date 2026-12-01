@@ -111,6 +111,9 @@ export type PlayerView = {
   classId: string;
   level: number;
   colorIndex: number;
+  /** Public appearance ids only (ADR-072); empty means composed fallback. */
+  appearanceSet: string;
+  weaponAppearance: string;
   hp: number;
   maxHp: number;
   mp: number;
@@ -1377,6 +1380,8 @@ export class WorldClient {
         classId: player.classId,
         level: player.level,
         colorIndex: player.colorIndex,
+        appearanceSet: player.appearanceSet,
+        weaponAppearance: player.weaponAppearance,
         hp: player.hp,
         maxHp: player.maxHp,
         mp: player.mp,

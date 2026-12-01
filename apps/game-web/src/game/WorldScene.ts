@@ -1,9 +1,11 @@
 import Phaser from 'phaser';
 import {
+  CHARACTER_DIRECTIONS,
   PLAYER_SPEED_UNITS_PER_SECOND,
   TILE_UNITS,
   type CharacterAnimations,
   type CharacterClip,
+  type CharacterLayerSlot,
   type CombatEvent,
   type CombatTargetChanged,
   type CommandAck,
@@ -18,6 +20,8 @@ import {
   assetManifest,
   ITEM_ICON_ATLAS_URL,
   ITEM_ICON_TEXTURE_KEY,
+  layerSheetsFor,
+  type AppearanceBundle,
   type CharacterAsset,
   type MapBundle,
 } from './mapCatalog';
@@ -105,11 +109,19 @@ class PlayerVisual {
   readonly nameText: Phaser.GameObjects.Text;
   readonly sprite: Phaser.GameObjects.Sprite;
   readonly isSelf: boolean;
+  readonly appearanceSet: string;
+  readonly weaponAppearance: string;
   private readonly hpBar: Phaser.GameObjects.Graphics;
   private readonly partyRing: Phaser.GameObjects.Graphics;
   private partyMember = false;
   private readonly character: CharacterAsset;
   private readonly animations: CharacterAnimations;
+  /** Null for composed sheets; layered actors draw into this sub-container. */
+  private readonly spriteStack: Phaser.GameObjects.Container | null;
+  private readonly layerSprites = new Map<CharacterLayerSlot, Phaser.GameObjects.Sprite>();
+  private readonly layerOrder: AppearanceBundle['layerOrder'] | null;
+  private layerRow = -1;
+  private moveElapsed = 0;
   /** Labels sit just above the sheet's own frame, whatever its resolution. */
   private readonly labelOffsetY: number;
   private readonly hpBarOffsetY: number;
@@ -141,12 +153,19 @@ class PlayerVisual {
     colorIndex: number,
     isSelf: boolean,
     character: CharacterAsset,
+    appearance: AppearanceBundle | undefined,
+    appearanceSet: string,
+    weaponAppearance: string,
   ) {
     this.isSelf = isSelf;
-    this.character = character;
-    this.animations = character.character.animations ?? FALLBACK_ANIMATIONS;
-    this.labelOffsetY = -(character.character.frameHeight + 10);
-    this.hpBarOffsetY = -(character.character.frameHeight + 4);
+    this.appearanceSet = appearanceSet;
+    this.weaponAppearance = weaponAppearance;
+    const layered = layerSheetsFor(appearance, appearanceSet, weaponAppearance);
+    const base = layered?.base ?? character;
+    this.character = base;
+    this.animations = base.character.animations ?? FALLBACK_ANIMATIONS;
+    this.labelOffsetY = -(base.character.frameHeight + 10);
+    this.hpBarOffsetY = -(base.character.frameHeight + 4);
     const color = PLAYER_COLORS[colorIndex % PLAYER_COLORS.length] ?? PLAYER_COLORS[0] ?? 0x9fc4e0;
 
     const shadow = scene.add.graphics();
@@ -155,11 +174,29 @@ class PlayerVisual {
     shadow.fillStyle(0x05070a, 0.18);
     shadow.fillEllipse(0, -2, 48, 16);
 
-    this.sprite = scene.add.sprite(0, 0, character.key, '2:0').setOrigin(0.5, 1);
-    // Only the shared placeholder is tinted; class sheets carry their own palette.
-    if (character.character.animations === undefined) {
-      this.sprite.setTint(color);
-      this.baseTint = color;
+    if (layered === null) {
+      this.spriteStack = null;
+      this.layerOrder = null;
+      this.sprite = scene.add.sprite(0, 0, character.key, '2:0').setOrigin(0.5, 1);
+      // Only the shared placeholder is tinted; class sheets carry their own palette.
+      if (character.character.animations === undefined) {
+        this.sprite.setTint(color);
+        this.baseTint = color;
+      }
+    } else {
+      this.spriteStack = scene.add.container(0, 0);
+      this.layerOrder = appearance?.layerOrder ?? null;
+      for (const { slot, asset } of layered.layers) {
+        const layer = scene.add.sprite(0, 0, asset.key, '2:0').setOrigin(0.5, 1);
+        this.layerSprites.set(slot, layer);
+        this.spriteStack.add(layer);
+      }
+      const body = this.layerSprites.get('body');
+      if (body === undefined) {
+        throw new Error('layered appearance has no body sprite');
+      }
+      this.sprite = body;
+      this.applyLayerOrder(2);
     }
 
     this.nameText = scene.add
@@ -180,13 +217,27 @@ class PlayerVisual {
     this.container = scene.add.container(0, 0, [
       this.partyRing,
       shadow,
-      this.sprite,
+      this.spriteStack ?? this.sprite,
       this.nameText,
       this.hpBar,
     ]);
     this.setDisplayName(displayName);
     this.drawHpBar();
     this.drawPartyRing();
+  }
+
+  /** Rebuilds the back-to-front order for one atlas row (ADR-071/072). */
+  private applyLayerOrder(row: number): void {
+    if (this.spriteStack === null || this.layerOrder === null) {
+      return;
+    }
+    const direction = CHARACTER_DIRECTIONS[((row % 8) + 8) % 8] ?? 's';
+    for (const slot of this.layerOrder[direction]) {
+      const sprite = this.layerSprites.get(slot);
+      if (sprite !== undefined) {
+        this.spriteStack.bringToTop(sprite);
+      }
+    }
   }
 
   /**
@@ -294,10 +345,20 @@ class PlayerVisual {
     this.container.setDepth(this.current.y);
 
     this.elapsed += deltaMs;
+    if (this.moving && this.alive) {
+      this.moveElapsed += deltaMs;
+    } else {
+      this.moveElapsed = 0;
+    }
     // `alive` is the authoritative snapshot state. A sticky local death flag
     // would never clear for onlookers, because respawn events are private.
+    const running =
+      this.moving &&
+      this.alive &&
+      this.moveElapsed >= 320 &&
+      this.animations.run !== undefined;
     const clip = resolveClip(
-      { alive: this.alive, moving: this.moving, oneShot: this.oneShot },
+      { alive: this.alive, moving: this.moving, running, oneShot: this.oneShot },
       this.elapsed,
     );
     if (clip === this.clip) {
@@ -313,10 +374,21 @@ class PlayerVisual {
     const animation = animationFor(this.animations, clip);
     const frame = animation === undefined ? 0 : frameIndexFor(animation, this.clipElapsed);
     const row = directionRowFor(this.facing, this.character.character.directions);
-    this.sprite.setFrame(`${String(row)}:${String(frame)}`);
+    if (row !== this.layerRow) {
+      this.layerRow = row;
+      this.applyLayerOrder(row);
+    }
+    const frameName = `${String(row)}:${String(frame)}`;
+    if (this.layerSprites.size > 0) {
+      for (const sprite of this.layerSprites.values()) {
+        sprite.setFrame(frameName);
+      }
+    } else {
+      this.sprite.setFrame(frameName);
+    }
   }
 
-  playAttack(kind: 'attack' | 'cast' = 'attack'): void {
+  playAttack(kind: 'attack' | 'cast' | 'skill' = 'attack'): void {
     this.startOneShot(kind);
     this.container.scene.tweens.add({
       targets: this.container,
@@ -340,17 +412,22 @@ class PlayerVisual {
 
   /** Phaser 4 uses an explicit tint mode instead of `setTintFill`. */
   private flash(): void {
-    const sprite = this.sprite;
-    sprite.setTint(0xffffff).setTintMode(Phaser.TintModes.FILL);
+    const sprites =
+      this.layerSprites.size > 0 ? [...this.layerSprites.values()] : [this.sprite];
+    for (const sprite of sprites) {
+      sprite.setTint(0xffffff).setTintMode(Phaser.TintModes.FILL);
+    }
     this.container.scene.time.delayedCall(90, () => {
-      if (!sprite.active) {
-        return;
+      for (const sprite of sprites) {
+        if (!sprite.active) {
+          continue;
+        }
+        if (this.baseTint === null) {
+          sprite.clearTint();
+          continue;
+        }
+        sprite.setTint(this.baseTint).setTintMode(Phaser.TintModes.MULTIPLY);
       }
-      if (this.baseTint === null) {
-        sprite.clearTint();
-        return;
-      }
-      sprite.setTint(this.baseTint).setTintMode(Phaser.TintModes.MULTIPLY);
     });
   }
 
@@ -372,6 +449,14 @@ class PlayerVisual {
   }
 
   appearance(): PlayerAppearance {
+    const layers =
+      this.layerSprites.size === 0
+        ? undefined
+        : [...this.layerSprites.entries()].map(([slot, sprite]) => ({
+            slot,
+            textureKey: sprite.texture.key,
+            frame: sprite.frame.name,
+          }));
     return {
       textureKey: this.character.key,
       clip: this.clip,
@@ -379,6 +464,9 @@ class PlayerVisual {
       facing: this.facing,
       row: directionRowFor(this.facing, this.character.character.directions),
       history: [...this.clipHistory],
+      appearanceSet: this.appearanceSet,
+      weaponAppearance: this.weaponAppearance,
+      ...(layers === undefined ? {} : { layers }),
     };
   }
 
@@ -386,8 +474,15 @@ class PlayerVisual {
     if (!this.alive) {
       return;
     }
-    const duration = Math.max(oneShotMs(this.animations, clip), MIN_ONE_SHOT_MS);
-    this.oneShot = { clip, endMs: this.elapsed + duration };
+    // A sheet that predates `skill` keeps its cast/attack clip as a fallback.
+    const resolved: CharacterClip =
+      animationFor(this.animations, clip) !== undefined
+        ? clip
+        : clip === 'skill' && animationFor(this.animations, 'cast') !== undefined
+          ? 'cast'
+          : 'attack';
+    const duration = Math.max(oneShotMs(this.animations, resolved), MIN_ONE_SHOT_MS);
+    this.oneShot = { clip: resolved, endMs: this.elapsed + duration };
   }
 
   destroy(): void {
@@ -476,6 +571,9 @@ export class WorldScene extends Phaser.Scene implements WorldSceneHandle {
     for (const monster of this.bundle.monsters.values()) {
       this.load.image(monster.key, monster.imageUrl);
     }
+    for (const sheet of this.bundle.appearance?.sheets.values() ?? []) {
+      this.load.image(sheet.key, sheet.imageUrl);
+    }
     this.load.image('props', this.bundle.propsImageUrl);
     this.load.image('structures', this.bundle.structuresImageUrl);
     const icons = assetManifest.itemIcons;
@@ -495,6 +593,9 @@ export class WorldScene extends Phaser.Scene implements WorldSceneHandle {
     }
     for (const monster of this.bundle.monsters.values()) {
       this.registerCharacterFrames(monster);
+    }
+    for (const sheet of this.bundle.appearance?.sheets.values() ?? []) {
+      this.registerCharacterFrames(sheet);
     }
 
     const camera = this.cameras.main;
@@ -605,6 +706,18 @@ export class WorldScene extends Phaser.Scene implements WorldSceneHandle {
       seen.add(player.playerId);
       let visual = this.visuals.get(player.playerId);
       const isSelf = player.playerId === this.selfId;
+      const appearanceSet = player.appearanceSet ?? '';
+      const weaponAppearance = player.weaponAppearance ?? '';
+      // Equipment appearance is server-projected; rebuild the actor when it
+      // changes so A's new armour is visible on B's screen (ADR-072).
+      if (
+        visual !== undefined &&
+        (visual.appearanceSet !== appearanceSet || visual.weaponAppearance !== weaponAppearance)
+      ) {
+        visual.destroy();
+        this.visuals.delete(player.playerId);
+        visual = undefined;
+      }
       if (visual === undefined) {
         visual = new PlayerVisual(
           this,
@@ -612,6 +725,9 @@ export class WorldScene extends Phaser.Scene implements WorldSceneHandle {
           player.colorIndex,
           isSelf,
           this.characterFor(player.classId),
+          this.bundle.appearance,
+          appearanceSet,
+          weaponAppearance,
         );
         this.visuals.set(player.playerId, visual);
       }
@@ -835,7 +951,9 @@ export class WorldScene extends Phaser.Scene implements WorldSceneHandle {
   applyCombatEvent(event: CombatEvent): void {
     switch (event.kind) {
       case 'attack': {
-        this.visualFor(event.sourceId)?.playAttack(event.skillId === undefined ? 'attack' : 'cast');
+        this.visualFor(event.sourceId)?.playAttack(
+          event.skillId === undefined ? 'attack' : 'skill',
+        );
         const source = this.entityPosition(event.sourceId);
         const target = this.entityPosition(event.targetId);
         if (source !== null && target !== null) {

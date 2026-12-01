@@ -510,6 +510,60 @@ describe.runIf(databaseUrl !== undefined)('world_map economy', () => {
     expect(reloaded.attack).toBe(18);
   });
 
+  it('projects committed equipment into the public appearance fields', async () => {
+    const actor = await wildsActor();
+    const [armor] = await db
+      .insert(itemInstances)
+      .values({
+        templateId: 'cloth_armor',
+        characterId: actor.character.id,
+        container: 'inventory',
+        slotIndex: 6,
+        quantity: 1,
+      })
+      .returning();
+    expect(armor).toBeDefined();
+
+    const room = await createWorld(actor.ticket);
+    const inventories: InventorySnapshot[] = [];
+    const results: AssetResult[] = [];
+    room.onMessage('inventory.snapshot', (payload: unknown) => {
+      inventories.push(inventorySnapshotSchema.parse(payload));
+    });
+    room.onMessage('asset.result', (payload: unknown) => {
+      results.push(assetResultSchema.parse(payload));
+    });
+
+    await waitUntil(
+      () =>
+        inventories.some((snapshot) => snapshot.items.some((item) => item.itemId === armor!.id)),
+      5_000,
+      'starter armor in the bag',
+    );
+    // The class default is public before any armour is committed.
+    expect(room.state.players.get(actor.character.id)?.appearanceSet).toBe('warrior_crimson');
+    expect(room.state.players.get(actor.character.id)?.weaponAppearance).toBe(
+      'warrior_greatsword',
+    );
+
+    room.send('inventory.equip', {
+      protocolVersion: PROTOCOL_VERSION,
+      commandId: randomUUID(),
+      clientSequence: 0,
+      itemId: armor!.id,
+    });
+    await waitUntil(() => results.length > 0, 5_000, 'armor equip result');
+    await waitUntil(
+      () => room.state.players.get(actor.character.id)?.appearanceSet === 'warrior_azure',
+      5_000,
+      'public armor appearance update',
+    );
+    // Only appearance ids are public, never the item instance or its stats.
+    expect(room.state.players.get(actor.character.id)?.weaponAppearance).toBe(
+      'warrior_greatsword',
+    );
+  });
+
   it('enhances an item over the socket and carries the level into equipped stats', async () => {
     const actor = await wildsActor({ gold: 500 });
     const [sword] = await db

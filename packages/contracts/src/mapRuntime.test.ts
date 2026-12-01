@@ -278,7 +278,7 @@ describe('asset manifest', () => {
 
   it('maps a class to an override sheet and rejects dangling references', () => {
     const manifest = assetManifestSchema.parse(rawAssetManifest);
-    expect(manifest.classSheets?.warrior).toBe('hero_warrior_v3');
+    expect(manifest.classSheets?.warrior).toBe('hero_warrior_v4');
     expect(manifest.classSheets?.mage).toBe('hero_mage_v2');
     expect(manifest.classSheets?.taoist).toBe('hero_taoist_v2');
     const broken = {
@@ -326,19 +326,19 @@ describe('asset manifest', () => {
     expect(assetManifestSchema.safeParse(broken).success).toBe(false);
   });
 
-  it('accepts a 32-column sheet and rejects frame numbers past it', () => {
+  it('accepts a 36-column sheet and rejects frame numbers past it', () => {
     const manifest = assetManifestSchema.parse(rawAssetManifest);
     const hero = manifest.characters.hero_warrior_v3;
     if (hero === undefined) {
       throw new Error('hero_warrior_v3 is missing');
     }
-    // The widest allowed sheet (ADR-069) parses.
+    // The widest allowed sheet (ADR-071: idle/walk/run/attack/skill/hurt/death).
     expect(
       assetManifestSchema.safeParse({
         ...manifest,
         characters: {
           ...manifest.characters,
-          hero_warrior_v3: { ...hero, frames: 32 },
+          hero_warrior_v3: { ...hero, frames: 36 },
         },
       }).success,
     ).toBe(true);
@@ -347,7 +347,7 @@ describe('asset manifest', () => {
       ...manifest,
       characters: {
         ...manifest.characters,
-        hero_warrior_v3: { ...hero, frames: 33 },
+        hero_warrior_v3: { ...hero, frames: 37 },
       },
     };
     expect(assetManifestSchema.safeParse(tooWide).success).toBe(false);
@@ -358,11 +358,53 @@ describe('asset manifest', () => {
         ...manifest.characters,
         hero_warrior_v3: {
           ...hero,
-          animations: { ...hero.animations, idle: { frames: [32], frameMs: 100, loop: true } },
+          animations: { ...hero.animations, idle: { frames: [36], frameMs: 100, loop: true } },
         },
       },
     };
     expect(assetManifestSchema.safeParse(outOfRange).success).toBe(false);
+  });
+
+  it('resolves layered appearance sheets and rejects missing references', () => {
+    const manifest = assetManifestSchema.parse(rawAssetManifest);
+    const order = ['cape', 'body', 'armor', 'shield', 'helm', 'weapon'];
+    const appearance = {
+      layerOrder: {
+        n: order,
+        e: order,
+        s: order,
+        w: order,
+        ne: order,
+        se: order,
+        sw: order,
+        nw: order,
+      },
+      sets: {
+        test_set: { body: 'hero_warrior_v3' },
+      },
+      weapons: { test_weapon: 'hero_warrior_v3' },
+    };
+    expect(
+      assetManifestSchema.safeParse({ ...manifest, appearance }).success,
+    ).toBe(true);
+    expect(
+      assetManifestSchema.safeParse({
+        ...manifest,
+        appearance: {
+          ...appearance,
+          sets: { test_set: { body: 'missing_sheet' } },
+        },
+      }).success,
+    ).toBe(false);
+    expect(
+      assetManifestSchema.safeParse({
+        ...manifest,
+        appearance: {
+          ...appearance,
+          layerOrder: { ...appearance.layerOrder, n: ['body', 'body', 'body', 'body', 'body', 'body'] },
+        },
+      }).success,
+    ).toBe(false);
   });
 
   it('maps every baseline item and kind inside the icon atlas', () => {

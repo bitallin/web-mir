@@ -31,6 +31,24 @@ describe('base content bundle', () => {
     expect(result.issues.filter((issue) => issue.severity === 'error')).toEqual([]);
   });
 
+  it('declares the warrior appearance set and weapon sheet', () => {
+    expect(BASE_CONTENT_BUNDLE.classes.warrior.appearance).toEqual({
+      set: 'warrior_crimson',
+      weapon: 'warrior_greatsword',
+    });
+    expect(BASE_CONTENT_BUNDLE.items.cloth_armor?.appearanceSet).toBe('warrior_azure');
+    expect(BASE_CONTENT_BUNDLE.items.warrior_sword?.appearance).toBe('warrior_greatsword');
+
+    const broken = clone(BASE_CONTENT_BUNDLE);
+    const armor = broken.items.cloth_armor;
+    if (armor === undefined) {
+      throw new Error('cloth_armor is missing');
+    }
+    armor.appearance = 'wrong_slot';
+    const result = validateContentBundle(broken);
+    expect(result.valid).toBe(false);
+  });
+
   it('produces a checksum that ignores object key order', () => {
     const shuffled: unknown = {
       lootTables: BASE_CONTENT_BUNDLE.lootTables,

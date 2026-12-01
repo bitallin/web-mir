@@ -147,6 +147,7 @@ import {
   type GuildMemberView,
   type GuildPresence,
   type GuildView,
+  type CharacterClass,
   type InventorySnapshot,
   type LevelUp,
   type MapMonsterSpawn,
@@ -1077,6 +1078,9 @@ export class WorldMapRoom extends Room<{ state: WorldStateInstance }> {
     player.classId = auth.classId;
     player.level = combatPlayer.level;
     player.colorIndex = colorIndexFor(auth.characterId);
+    const appearance = this.appearanceFor(auth.classId, snapshot);
+    player.appearanceSet = appearance.set;
+    player.weaponAppearance = appearance.weapon;
     player.hp = combatPlayer.hp;
     player.maxHp = combatPlayer.maxHp;
     player.mp = combatPlayer.mp;
@@ -4691,6 +4695,47 @@ export class WorldMapRoom extends Room<{ state: WorldStateInstance }> {
     );
   }
 
+  /**
+   * Public appearance follows the committed equipment, never the client
+   * (ADR-072). v1 only has warrior layer sheets; other classes keep the
+   * composed class sheet until their masters land.
+   */
+  private appearanceFor(
+    classId: CharacterClass,
+    snapshot: InventorySnapshot,
+  ): { set: string; weapon: string } {
+    const fallback = this.content.bundle.classes[classId]?.appearance;
+    if (classId !== 'warrior') {
+      return { set: '', weapon: '' };
+    }
+    const armorTemplateId = snapshot.equipment.armor?.templateId;
+    const weaponTemplateId = snapshot.equipment.weapon?.templateId;
+    const set =
+      (armorTemplateId === undefined
+        ? undefined
+        : this.content.bundle.items[armorTemplateId]?.appearanceSet) ??
+      fallback?.set ??
+      '';
+    const weapon =
+      (weaponTemplateId === undefined
+        ? undefined
+        : this.content.bundle.items[weaponTemplateId]?.appearance) ??
+      fallback?.weapon ??
+      '';
+    return { set, weapon };
+  }
+
+  private updateAppearance(playerId: string, snapshot: InventorySnapshot): void {
+    const statePlayer = this.state.players.get(playerId);
+    const classId = this.combat.getPlayer(playerId)?.classId;
+    if (statePlayer === undefined || classId === undefined) {
+      return;
+    }
+    const appearance = this.appearanceFor(classId, snapshot);
+    statePlayer.appearanceSet = appearance.set;
+    statePlayer.weaponAppearance = appearance.weapon;
+  }
+
   private handleInventoryEquip(client: Client, raw: unknown): void {
     const parsed = inventoryEquipSchema.safeParse(raw);
     if (!parsed.success) {
@@ -4714,6 +4759,7 @@ export class WorldMapRoom extends Room<{ state: WorldStateInstance }> {
           level: outcome.snapshot.level,
           stats: outcome.stats,
         });
+        this.updateAppearance(session.playerId, outcome.snapshot);
         this.sendProfile(session.client, session.playerId);
       },
     );
@@ -4742,6 +4788,7 @@ export class WorldMapRoom extends Room<{ state: WorldStateInstance }> {
           level: outcome.snapshot.level,
           stats: outcome.stats,
         });
+        this.updateAppearance(session.playerId, outcome.snapshot);
         this.sendProfile(session.client, session.playerId);
       },
     );

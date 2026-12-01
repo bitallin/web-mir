@@ -1,0 +1,77 @@
+{
+  "actor": "hero_warrior_v4",
+  "frame": [
+    80,
+    96
+  ],
+  "columns": 36,
+  "source": [
+    320,
+    384
+  ],
+  "anchor": {
+    "lowestRow": 347,
+    "shiftY": 36
+  },
+  "layers": [
+    {
+      "id": "hero_warrior_v4_body",
+      "empty": 0,
+      "lowest": 95
+    },
+    {
+      "id": "hero_warrior_v4_cape_crimson",
+      "empty": 0,
+      "lowest": 95
+    },
+    {
+      "id": "hero_warrior_v4_cape_azure",
+      "empty": 0,
+      "lowest": 87
+    },
+    {
+      "id": "hero_warrior_v4_armor_crimson",
+      "empty": 0,
+      "lowest": 95
+    },
+    {
+      "id": "hero_warrior_v4_armor_azure",
+      "empty": 0,
+      "lowest": 95
+    },
+    {
+      "id": "hero_warrior_v4_helm_crimson",
+      "empty": 0,
+      "lowest": 75
+    },
+    {
+      "id": "hero_warrior_v4_helm_azure",
+      "empty": 0,
+      "lowest": 75
+    },
+    {
+      "id": "hero_warrior_v4_wpn_greatsword",
+      "empty": 0,
+      "lowest": 92
+    },
+    {
+      "id": "hero_warrior_v4_wpn_battleaxe",
+      "empty": 0,
+      "lowest": 93
+    },
+    {
+      "id": "hero_warrior_v4_shield_crimson",
+      "empty": 0,
+      "lowest": 93
+    },
+    {
+      "id": "hero_warrior_v4_shield_azure",
+      "empty": 0,
+      "lowest": 93
+    }
+  ],
+  "composed": [
+    "hero_warrior_v4",
+    "hero_warrior_v4_azure"
+  ]
+}
