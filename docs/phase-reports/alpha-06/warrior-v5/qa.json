@@ -25,7 +25,7 @@
       "clips": {
         "idle": {
           "unique": 4,
-          "minimumChange": 7,
+          "minimumChange": 6,
           "anchor": 95
         },
         "walk": {
@@ -35,7 +35,7 @@
         },
         "run": {
           "unique": 6,
-          "minimumChange": 35,
+          "minimumChange": 40,
           "anchor": 95
         },
         "attack": {
@@ -45,17 +45,17 @@
         },
         "skill": {
           "unique": 6,
-          "minimumChange": 42,
+          "minimumChange": 43,
           "anchor": 95
         },
         "hurt": {
           "unique": 2,
-          "minimumChange": 61,
+          "minimumChange": 57,
           "anchor": 95
         },
         "death": {
           "unique": 6,
-          "minimumChange": 25,
+          "minimumChange": 9,
           "anchor": 95
         }
       }
@@ -86,32 +86,32 @@
         },
         "walk": {
           "unique": 6,
-          "minimumChange": 79,
+          "minimumChange": 83,
           "anchor": 95
         },
         "run": {
           "unique": 6,
-          "minimumChange": 88,
+          "minimumChange": 112,
           "anchor": 95
         },
         "attack": {
           "unique": 6,
-          "minimumChange": 50,
+          "minimumChange": 49,
           "anchor": 95
         },
         "skill": {
           "unique": 6,
-          "minimumChange": 58,
+          "minimumChange": 53,
           "anchor": 95
         },
         "hurt": {
           "unique": 2,
-          "minimumChange": 72,
+          "minimumChange": 75,
           "anchor": 95
         },
         "death": {
           "unique": 6,
-          "minimumChange": 36,
+          "minimumChange": 33,
           "anchor": 95
         }
       }
@@ -137,17 +137,17 @@
       "clips": {
         "idle": {
           "unique": 4,
-          "minimumChange": 7,
+          "minimumChange": 6,
           "anchor": 95
         },
         "walk": {
           "unique": 6,
-          "minimumChange": 40,
+          "minimumChange": 84,
           "anchor": 95
         },
         "run": {
           "unique": 6,
-          "minimumChange": 39,
+          "minimumChange": 63,
           "anchor": 95
         },
         "attack": {
@@ -157,17 +157,17 @@
         },
         "skill": {
           "unique": 6,
-          "minimumChange": 37,
+          "minimumChange": 36,
           "anchor": 95
         },
         "hurt": {
           "unique": 2,
-          "minimumChange": 76,
+          "minimumChange": 70,
           "anchor": 95
         },
         "death": {
           "unique": 6,
-          "minimumChange": 38,
+          "minimumChange": 9,
           "anchor": 95
         }
       }
@@ -198,32 +198,32 @@
         },
         "walk": {
           "unique": 6,
-          "minimumChange": 71,
+          "minimumChange": 73,
           "anchor": 95
         },
         "run": {
           "unique": 6,
-          "minimumChange": 80,
+          "minimumChange": 97,
           "anchor": 95
         },
         "attack": {
           "unique": 6,
-          "minimumChange": 39,
+          "minimumChange": 40,
           "anchor": 95
         },
         "skill": {
           "unique": 6,
-          "minimumChange": 51,
+          "minimumChange": 49,
           "anchor": 95
         },
         "hurt": {
           "unique": 2,
-          "minimumChange": 74,
+          "minimumChange": 80,
           "anchor": 95
         },
         "death": {
           "unique": 6,
-          "minimumChange": 35,
+          "minimumChange": 36,
           "anchor": 95
         }
       }
@@ -248,22 +248,22 @@
       "clips": {
         "idle": {
           "unique": 4,
-          "minimumChange": 12,
+          "minimumChange": 9,
           "anchor": 95
         },
         "walk": {
           "unique": 6,
-          "minimumChange": 56,
+          "minimumChange": 58,
           "anchor": 95
         },
         "run": {
           "unique": 6,
-          "minimumChange": 68,
+          "minimumChange": 82,
           "anchor": 95
         },
         "attack": {
           "unique": 6,
-          "minimumChange": 42,
+          "minimumChange": 40,
           "anchor": 95
         },
         "skill": {
@@ -273,12 +273,12 @@
         },
         "hurt": {
           "unique": 2,
-          "minimumChange": 88,
+          "minimumChange": 85,
           "anchor": 95
         },
         "death": {
           "unique": 6,
-          "minimumChange": 37,
+          "minimumChange": 22,
           "anchor": 95
         }
       }
@@ -304,37 +304,37 @@
       "clips": {
         "idle": {
           "unique": 4,
-          "minimumChange": 14,
+          "minimumChange": 11,
           "anchor": 95
         },
         "walk": {
           "unique": 6,
-          "minimumChange": 58,
+          "minimumChange": 70,
           "anchor": 95
         },
         "run": {
           "unique": 6,
-          "minimumChange": 60,
+          "minimumChange": 80,
           "anchor": 95
         },
         "attack": {
           "unique": 6,
-          "minimumChange": 46,
+          "minimumChange": 48,
           "anchor": 95
         },
         "skill": {
           "unique": 6,
-          "minimumChange": 53,
+          "minimumChange": 49,
           "anchor": 95
         },
         "hurt": {
           "unique": 2,
-          "minimumChange": 67,
+          "minimumChange": 62,
           "anchor": 95
         },
         "death": {
           "unique": 6,
-          "minimumChange": 35,
+          "minimumChange": 28,
           "anchor": 95
         }
       }
@@ -360,37 +360,37 @@
       "clips": {
         "idle": {
           "unique": 4,
-          "minimumChange": 14,
+          "minimumChange": 12,
           "anchor": 95
         },
         "walk": {
           "unique": 6,
-          "minimumChange": 74,
+          "minimumChange": 91,
           "anchor": 95
         },
         "run": {
           "unique": 6,
-          "minimumChange": 74,
+          "minimumChange": 97,
           "anchor": 95
         },
         "attack": {
           "unique": 6,
-          "minimumChange": 44,
+          "minimumChange": 40,
           "anchor": 95
         },
         "skill": {
           "unique": 6,
-          "minimumChange": 32,
+          "minimumChange": 38,
           "anchor": 95
         },
         "hurt": {
           "unique": 2,
-          "minimumChange": 101,
+          "minimumChange": 103,
           "anchor": 95
         },
         "death": {
           "unique": 6,
-          "minimumChange": 38,
+          "minimumChange": 29,
           "anchor": 95
         }
       }
@@ -415,7 +415,7 @@
       "clips": {
         "idle": {
           "unique": 4,
-          "minimumChange": 9,
+          "minimumChange": 7,
           "anchor": 95
         },
         "walk": {
@@ -425,17 +425,17 @@
         },
         "run": {
           "unique": 6,
-          "minimumChange": 50,
+          "minimumChange": 79,
           "anchor": 95
         },
         "attack": {
           "unique": 6,
-          "minimumChange": 42,
+          "minimumChange": 37,
           "anchor": 95
         },
         "skill": {
           "unique": 6,
-          "minimumChange": 46,
+          "minimumChange": 56,
           "anchor": 95
         },
         "hurt": {
@@ -445,7 +445,7 @@
         },
         "death": {
           "unique": 6,
-          "minimumChange": 31,
+          "minimumChange": 22,
           "anchor": 95
         }
       }

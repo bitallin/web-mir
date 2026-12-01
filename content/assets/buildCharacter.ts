@@ -413,16 +413,39 @@ function buildFrame(
   dy: number,
 ): { image: Image; clipped: boolean } {
   const source = loadSource(spec.group, direction, column);
-  const lowest = lowestOpaqueRow(source);
-  // Death frames lie flat and would lose their lower body under the standing
-  // foot shift; clamp those frames to their own bottom instead.
-  const frameDy = column >= 30 ? Math.min(dy, SOURCE_HEIGHT - 1 - lowest) : dy;
-  // Report, don't silently clip: a low lunge can pass the idle anchor.
-  const clipped = column < 30 && lowest + frameDy > SOURCE_HEIGHT - 1;
-  const frame = downsample(shift(source, frameDy), SCALE);
+  const clipped = lowestOpaqueRow(source) + dy > SOURCE_HEIGHT - 1;
+  const frame = downsample(shift(source, dy), SCALE);
   celShade(frame, spec.levels, spec.saturation);
   outline(frame, spec.ink);
   return { image: frame, clipped };
+}
+
+/** Feet reference: body and both greaves, never a swinging weapon or cape. */
+const ANCHOR_GROUPS = ['body', 'armor_crimson', 'armor_azure'] as const;
+
+/**
+ * One shift per frame, shared by every layer. Anchoring on idle alone clipped
+ * 42% of walk/run frames (a toe dipped up to 13 source px below the idle foot);
+ * anchoring each frame on its own lowest keeps contact without desyncing the
+ * six layers, and the body's bob still reads relative to the planted foot.
+ */
+function computeShifts(): Record<string, number[]> {
+  const shifts: Record<string, number[]> = {};
+  for (const direction of DIRECTIONS) {
+    shifts[direction] = [];
+    for (let column = 0; column < COLUMNS; column += 1) {
+      const lowest = Math.max(
+        ...ANCHOR_GROUPS.map((group) =>
+          lowestOpaqueRow(decodePng(readFileSync(framePath(group, direction, column)))),
+        ),
+      );
+      if (lowest < 0) {
+        throw new Error(`body ${direction}_${String(column)} is empty`);
+      }
+      shifts[direction]?.push(SOURCE_HEIGHT - 1 - lowest);
+    }
+  }
+  return shifts;
 }
 
 function atlasPath(id: string): string {
@@ -431,17 +454,15 @@ function atlasPath(id: string): string {
 
 function writeAtlas(
   spec: LayerSpec,
-  shifts: Record<string, number>,
+  shifts: Record<string, number[]>,
 ): { id: string; empty: number; lowest: number; clipped: number } {
   const atlas = new Raster(COLUMNS * FRAME_WIDTH, DIRECTIONS.length * FRAME_HEIGHT);
   let empty = 0;
   let lowest = -1;
   let clipped = 0;
   for (const [row, direction] of DIRECTIONS.entries()) {
-    // Per-direction shift: one global shift left the diagonal rows 1px off the
-    // frame bottom, which is a visible foot drift when the player turns.
-    const dy = shifts[direction] ?? 0;
     for (let column = 0; column < COLUMNS; column += 1) {
+      const dy = shifts[direction]?.[column] ?? 0;
       const built = buildFrame(spec, direction, column, dy);
       const frame = built.image;
       if (built.clipped) {
@@ -571,27 +592,19 @@ function updateManifest(): void {
 
 function main(): void {
   mkdirSync(GENERATED, { recursive: true });
-  // The anchor is the lowest foot pixel across the body and both greaves; a
-  // body-only measurement would clip the sabatons after the shift. Each
-  // direction gets its own shift so turning never lifts the feet.
-  const shifts: Record<string, number> = {};
-  for (const direction of DIRECTIONS) {
-    const lowest = Math.max(
-      ...['body', 'armor_crimson', 'armor_azure'].map((group) =>
-        lowestOpaqueRow(decodePng(readFileSync(framePath(group, direction, 0)))),
-      ),
-    );
-    if (lowest < 0) {
-      throw new Error(`body idle ${direction} frame is empty`);
-    }
-    shifts[direction] = SOURCE_HEIGHT - 1 - lowest;
-  }
+  const shifts = computeShifts();
+  const anchorSummary = Object.fromEntries(
+    Object.entries(shifts).map(([direction, values]) => [
+      direction,
+      { idle: values[0] ?? 0, min: Math.min(...values), max: Math.max(...values) },
+    ]),
+  );
   const report: Record<string, unknown> = {
     actor: PREFIX,
     frame: [FRAME_WIDTH, FRAME_HEIGHT],
     columns: COLUMNS,
     source: [SOURCE_WIDTH, SOURCE_HEIGHT],
-    anchor: { perDirection: shifts },
+    anchor: anchorSummary,
     layers: [] as unknown[],
     composed: [] as string[],
   };

@@ -30,7 +30,7 @@
 ### 0.3 验证（已回填）
 
 - `pnpm art:qa`：v5 **PASS**（s 方向亮度中值 49→73、色相簇 3→5、walk 最小
-  块级运动 0→40、walk 唯一帧 3/6→6/6）；v4 基线 32 项失败；
+  块级运动 0→84、walk 唯一帧 3/6→6/6）；v4 基线 32 项失败；
 - 全量渲染 3168 帧 / 968 秒（8 spp，RTX 4090 单卡）；
 - `pnpm lint/typecheck/build` 通过；`pnpm test` **880/880**；E2E
   `classes/equipment/combatSample` **11/11**；

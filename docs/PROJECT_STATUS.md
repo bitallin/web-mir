@@ -15,7 +15,7 @@
   0.9、手写 walk/run 关键姿势、矢状面过顶下劈、世界光修正；`buildCharacter.ts
   --actor v4|v5` 与逐方向脚底锚点；新增 `pnpm art:qa`（比例/明度/色相/运动/
   锚点）与 `pnpm art:sheet`。门禁：s 方向亮度中值 49→73、色相簇 3→5、walk
-  唯一帧 3/6→6/6、walk 最小块级运动 0→40；全量 3168 帧 968 秒；单测
+  唯一帧 3/6→6/6、walk 最小块级运动 0→84；全量 3168 帧 968 秒；单测
   880/880、E2E classes/equipment/combatSample 11/11。manifest `alpha0.13.0`
   （v4 保留回滚）。证据：`docs/phase-reports/alpha-06/warrior-v5/`、ADR-073。
 - **上一新切片（2026-12-01，AI 美术设施实测）**：ComfyUI 概念阶段打通并固化。

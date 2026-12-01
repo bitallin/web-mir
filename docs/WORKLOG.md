@@ -7642,7 +7642,7 @@ Alpha 0.4 的世界由「草地棋盘格 + 直路 + 网格撒树 + 蓝色方块�
 | --- | --- |
 | `render_warrior.py -- --all --samples 8 --out .../hero_warrior_v5` | 3168 帧 / 968 秒 |
 | `pnpm assets:build:hero` | 11 张 2880×768 + 2 合成回退，empty=0，manifest alpha0.13.0 |
-| `pnpm art:qa` | v5 PASS；s：79% 高、63% 宽、亮度 18/73/178、5 色相簇；idle 7 / walk 40 / run 39 |
+| `pnpm art:qa` | v5 PASS；s：79% 高、63% 宽、亮度 18/73/178、5 色相簇；idle 6 / walk 84 / run 63 |
 | `pnpm art:qa --actor hero_warrior_v4` | 32 项失败（基线 `qa-v4.json`） |
 | `pnpm test` | 880/880 |
 | `playwright test classes equipment combatSample` | 11/11 |
@@ -7655,6 +7655,8 @@ Alpha 0.4 的世界由「草地棋盘格 + 直路 + 网格撒树 + 蓝色方块�
   通过）；改为 4×4 块覆盖率后，v4 idle=1 / walk=0，缺陷才真正暴露；
 - 高光裁剪到纯白让钢腿看起来像铬管，构建期把顶带压到 0.92 并保留色调；
 - `pnpm format:check` 在 54 个既有文件失败（与本切片无关，记 TD-CLI-66）。
+- 二轮全量测试命中 1 个已知拍卖时序偶发（`auction.integration.test.ts` 等待
+  `system.notice` 超时）；单文件重跑 5/5 通过，与美术改动无关。
 
 ### 未验证 / 风险
 
