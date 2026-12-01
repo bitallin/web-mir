@@ -110,8 +110,10 @@ cape → body → armor → shield → weapon → helm（按方向重排）
 所有职业共用 `hero_base_v1_body`，职业差异只来自 `armor` / `shield` /
 `weapon` / `helm` / `cape` 图层。
 
-- 内容：皮肤、基础短裤与腰带、中性短发、五官、裸手/裸脚；无盔甲、武器、
-  披风、头盔、靴子或手套；
+- 内容（CLASSIC 方向）：古铜肤色、深蓝缠腰布/腰带、短发包 + 发髻、五官、
+  裸手/裸脚；无盔甲、武器、披风、头盔、靴子或手套；
+- 构建：4× 降采样、5 级明度、24 色锁定、硬 alpha、3×3 中值（跳过头部）、
+  1px 墨线；不使用全屏 Bayer 抖动，避免皮肤出现沙粒噪声；
 - 尺寸：8 方向 × 36 帧，运行时 `80×96`，源渲染 `320×384`；
 - 骨架、相机、帧表与脚底锚点必须与 `hero_warrior_v5_body` 一致，旧装备层
   才能继续绑定；
@@ -123,7 +125,10 @@ cape → body → armor → shield → weapon → helm（按方向重排）
   不再被 `classSheets` 引用；
 - 源工程 `scripts/art/blender/studio/base.py`，渲染
   `blender -b -P scripts/art/blender/render_base.py -- --all`，构建
-  `pnpm assets:build:base`，门禁 `pnpm art:qa:base`。
+  `pnpm assets:build:base`，门禁 `pnpm art:qa:base`；
+- 方向候选 HEAVY / LEAN / RETRO 保留在 `studio/base_*.py`，
+  `render_base.py -- --variant <name>` 可重渲；它们不是正式资产，不进入
+  manifest，选择记录见 `docs/phase-reports/alpha-06/base-variants/`。
 
 ## 5. Manifest 契约
 

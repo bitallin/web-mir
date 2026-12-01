@@ -7867,3 +7867,60 @@ Phaser 4.2.1、Blender 母版 → 确定性构建、80×96 运行时帧与 `art:
 
 - 产品负责人评审 base 的 1×/3× contact sheet 与实机截图；
 - 把旧战士套装 body 切到 `hero_base_v1_body`，再建法师/道士装备层。
+
+## 2026-12-01 · 基础角色风格返工与四方向选择
+
+### 目标
+
+用户指出上一版 base“完全不像 1.76 传奇”。本轮不再微调单版，而是做
+CLASSIC / HEAVY / LEAN / RETRO 四个可渲染方向，渲染 8 方向全集后由产品挑选。
+
+### 实际改动
+
+- `base.py` 重做为 Mir 体格：宽肩厚肢、大头、发髻、深蓝缠腰布、古铜肤色、
+  眉/眼/鼻/口；去掉现代平角裤、蓝色碗盖头与胸肌球；
+- 新增 `base_heavy.py`、`base_lean.py`、`base_retro.py`，`render_base.py`
+  支持 `--variant`；`buildCharacter.ts` 支持候选 `--variant` 与
+  `--no-manifest`，候选构建不写 manifest；
+- 构建加入 24 色锁定、硬 alpha、3×3 中值（跳过头部保留五官）、1px 墨线；
+  肤色压到 3 级，去掉全屏 Bayer 抖动；
+- `qaAtlas.ts` 恢复 base 的 78% 身高下限，只保留北向死亡运动阈值例外；
+- 四方向各渲染 8×36 并构建，生成 compare/silhouette/face 对比；
+  **产品选择 CLASSIC**；
+- 候选源图与图集移出 `content/`，候选模块保留；对比图与阶段报告入库；
+- 选定 CLASSIC 后写回 manifest，重跑 `art:qa:base` 与相关 E2E。
+
+### 命令与结果
+
+| 命令 | 结果 |
+| --- | --- |
+| `render_base.py -- --all` × 4 | 每套 8×36，约 92–99 秒 |
+| `buildCharacter.ts --actor base` | CLASSIC 36×8 图集，empty=0 |
+| `buildCharacter.ts --variant heavy/lean/retro` | 候选图集，不写 manifest |
+| `pnpm art:qa:base` | PASS：南向 79%、亮度 138、色相簇 3 |
+| `playwright classes/combatSample` | 10/10 |
+| `pnpm test`（上轮基线） | 880/880；本轮改动仅构建/美术与报告 |
+
+### 问题与处理
+
+- 独立刘海盒在额头形成“黑布条”，改成贴头骨的 hair shell，并把发际线
+  提高到 `cut_z=0.40`；
+- 6 个相近肤色 + 全屏 Bayer 抖动让皮肤像沙粒，压到 3 个肤色并关闭抖动；
+- 3×3 中值把 1–2px 的眼睛擦掉，改为跳过 `y < 34` 的头部区域；
+- 初版胸肌球像女性胸部，改成单块宽而扁的 chest shelf；
+- 候选图集与正式 manifest 隔离，避免挑选阶段污染运行时。
+
+### 未验证 / 风险
+
+- HEAVY / LEAN / RETRO 只做构建与目视，没有跑 `art:qa`；
+- 仍是 Blender 母版 + 像素化构建，不是手绘逐像素；更接近原作需要像素母版切片；
+- 逐帧人类美术评审未做；
+- 只装备武器的服务端路径仍无独立 E2E；
+- 首次组合门禁中的 `pnpm test` 出现一次失败，未捕获用例名；随后连续两次
+  单独重跑均为 880/880，暂按偶发波动记录，需继续观察。
+
+### 下一步
+
+- 用 CLASSIC 与 `warrior_crimson/azure` 做装备叠加评审，确认领口/手腕/脚踝；
+- 把旧战士套装 body 切到 `hero_base_v1_body`；
+- 再建法师/道士装备层。

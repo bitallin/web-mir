@@ -11,13 +11,16 @@
 - **版本/阶段**：Alpha 0.6「美术生产体系」切片 3——共享基础裸身已交付
   （ADR-074；`pnpm art:qa:base` PASS；**人类美术评审仍未完成**）。方向仍为
   **Classic Mir · Modern Quality**（ADR-067/071/073/074）。
-- **最新切片（2026-12-01，共享基础裸身）**：新增 `hero_base_v1_body`
-  （8 方向 × 36 帧，`80×96`，仅皮肤 + 基础短裤/腰带 + 中性短发；无盔甲、
-  武器、披风、头盔、靴子或手套）；`classSheets` 三职业统一切到 base，无装备
-  默认裸身；新增 `base_underwear` 外观集、`--actor base` 构建与
-  `art:qa:base` 门禁；服务端无装备不再回退职业套装，武器可单独挂在裸身。
-  manifest `alpha0.14.0`；单测 880/880、相关 E2E 10/10；证据
-  `docs/phase-reports/alpha-06/base-body/`、ADR-074。
+- **最新切片（2026-12-01，共享基础裸身 · Classic Mir）**：新增
+  `hero_base_v1_body`（8 方向 × 36 帧，`80×96`；古铜肤色、深蓝缠腰布/腰带、
+  短发包 + 发髻；无盔甲、武器、披风、头盔、靴子或手套）。先出
+  CLASSIC/HEAVY/LEAN/RETRO 四方向 8 方向全集对比，产品选择 **CLASSIC**；
+  构建加入 24 色锁定、硬 alpha、3×3 中值与 1px 墨线。`classSheets` 三职业
+  统一切到 base，无装备默认裸身；新增 `base_underwear` 外观集、`--actor base`
+  构建与 `art:qa:base` 门禁；服务端无装备不再回退职业套装，武器可单独挂在
+  裸身。QA：南向高 79%、亮度中值 138、色相簇 3；manifest `alpha0.14.0`；
+  单测 880/880、相关 E2E 10/10；证据
+  `docs/phase-reports/alpha-06/base-body/` 与 `base-variants/`、ADR-074。
 - **上一新切片（2026-12-01，战士 v5）**：钢/绯红/金/皮革材质分区、头 + 盔缩放
   0.9、手写 walk/run 关键姿势、矢状面过顶下劈、世界光修正；`buildCharacter.ts
   --actor v4|v5` 与逐方向脚底锚点；新增 `pnpm art:qa`（比例/明度/色相/运动/
@@ -64,7 +67,7 @@
   法师/道士装备层。
 - **已知缺口**：头盔/盾牌随护甲套装，不能单独更换（ADR-072 §2.4）；法师/道士
   无装备层，怪物部分仍为 v2 母版；旧战士套装仍绑定 `hero_warrior_v5_body`；
-  base 侧向体深较薄；树冠程序化（TD-CLI-51）；
+  base 仍是渲染母版而非手绘像素；树冠程序化（TD-CLI-51）；
   建筑无内部；死亡为紧凑跪倒/蜷缩而非俯卧（TD-CLI-49）；ComfyUI 只有
   Qwen 2.1 Turbo 一个模型，无分层/ControlNet/放大/LoRA（TD-CLI-59）；
   概念图尚未走人类评审（TD-CLI-60）；全量 E2E 未重跑（仅相关 3 个 spec）。

@@ -21,13 +21,16 @@ ADR-072 让服务端按已提交装备投影外观，但 `classSheets` 仍把战
 ### 2.1 一个共享的 base body
 
 - 新增正式资产 `hero_base_v1_body`：8 方向 × 36 帧，`80×96` 运行时帧；
-- 内容只有皮肤、基础短裤/腰带、中性短发与五官；**不含**盔甲、头盔、披风、
-  武器、靴子或手套；
+- 内容只有古铜肤色、深蓝缠腰布/腰带、短发包 + 发髻与五官；**不含**盔甲、
+  头盔、披风、武器、靴子或手套；
+- 风格在 CLASSIC / HEAVY / LEAN / RETRO 四方向中选定 **CLASSIC**；构建采用
+  24 色锁定、硬 alpha、3×3 中值与 1px 墨线，不再使用全屏 Bayer 抖动；
 - 与 `hero_warrior_v5_body` 使用同一骨架、同一相机、同一帧表与脚底锚点，
   现有装备层可直接绑定；
 - 源工程为 `scripts/art/blender/studio/base.py`，渲染入口
   `scripts/art/blender/render_base.py`，构建入口
-  `tsx content/assets/buildCharacter.ts --actor base`。
+  `tsx content/assets/buildCharacter.ts --actor base`；HEAVY / LEAN / RETRO
+  仅作为候选模块保留，不进入 manifest。
 
 ### 2.2 默认外观与职业解耦
 

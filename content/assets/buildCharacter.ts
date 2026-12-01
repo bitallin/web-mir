@@ -26,11 +26,18 @@ import { Raster, encodePng } from './raster';
 const ROOT = resolve(fileURLToPath(new URL('.', import.meta.url)), '..', '..');
 const argv = process.argv.slice(2);
 const ACTOR = argv.includes('--actor') ? (argv[argv.indexOf('--actor') + 1] ?? '') : 'v5';
-const BASE = ACTOR === 'base';
-if (!BASE && !/^v\d+$/.test(ACTOR)) {
-  throw new Error(`unknown --actor ${ACTOR}; expected v4, v5 or base`);
+const VARIANT = argv.includes('--variant') ? (argv[argv.indexOf('--variant') + 1] ?? '') : '';
+if (VARIANT !== '' && !/^[a-z0-9-]+$/.test(VARIANT)) {
+  throw new Error(`invalid --variant ${VARIANT}`);
 }
-const PREFIX = BASE ? 'hero_base_v1' : `hero_warrior_${ACTOR}`;
+const NO_MANIFEST = argv.includes('--no-manifest');
+const CANDIDATE = VARIANT !== '' || NO_MANIFEST;
+const BASE = ACTOR === 'base' || VARIANT !== '';
+if (!BASE && !/^v\d+$/.test(ACTOR)) {
+  throw new Error(`unknown --actor ${ACTOR}; expected v4, v5, base or --variant <name>`);
+}
+const PREFIX =
+  VARIANT !== '' ? `hero_base_${VARIANT}` : BASE ? 'hero_base_v1' : `hero_warrior_${ACTOR}`;
 const MANIFEST_VERSION = BASE ? 'alpha0.14.0' : ACTOR === 'v5' ? 'alpha0.13.0' : 'alpha0.12.0';
 const SOURCE = join(ROOT, 'content', 'assets', 'source', PREFIX);
 const GENERATED = join(ROOT, 'content', 'assets', 'generated');
@@ -58,13 +65,55 @@ const ANIMATIONS = {
   death: { frames: [30, 31, 32, 33, 34, 35], frameMs: 140, loop: false },
 } as const;
 
+type Rgb = readonly [number, number, number];
+
 type LayerSpec = {
   group: string;
   id: string;
   ink: [number, number, number];
   levels: number;
   saturation: number;
+  /** Base body uses a locked Mir palette and binary alpha instead of the
+   *  smooth 3D render's gradients. Other layers keep the v5 treatment. */
+  palette?: readonly Rgb[];
+  hardAlpha?: boolean;
+  dither?: number;
+  median?: boolean;
 };
+
+/**
+ * Locked base-body palette: ink, hair, skin, dark navy cloth and leather.
+ * Quantising to this after the render is what turns the 3D pass into readable
+ * 1.76 pixel clusters; the 4x4 ordered dither only breaks band edges.
+ */
+const BASE_PALETTE: readonly Rgb[] = [
+  // ink and hair
+  [22, 16, 18],
+  [16, 12, 10],
+  [40, 28, 22],
+  [62, 44, 32],
+  // skin: three Mir-like tones, not a six-step gradient
+  [92, 56, 36],
+  [136, 86, 54],
+  [182, 126, 84],
+  // dark navy cloth (classic / lean)
+  [34, 42, 60],
+  [50, 64, 88],
+  [70, 88, 116],
+  // dark leather cloth (heavy / retro)
+  [64, 44, 30],
+  [88, 62, 42],
+  [112, 84, 58],
+  // neutral grey cloth (lean)
+  [46, 44, 40],
+  [68, 66, 60],
+  [92, 90, 82],
+  // belt and mouth
+  [78, 46, 30],
+  [42, 26, 18],
+  [70, 34, 26],
+  [210, 170, 130],
+];
 
 // v5 tones down the blanket saturation and uses five bands: v4's 1.28x and six
 // bands flattened the steel/gold/crimson separation the render now carries.
@@ -76,7 +125,19 @@ const INK_WARM: [number, number, number] = MODERN ? [22, 16, 18] : [14, 11, 12];
 const INK_COOL: [number, number, number] = MODERN ? [16, 18, 26] : [10, 12, 18];
 
 const LAYERS: readonly LayerSpec[] = BASE
-  ? [{ group: 'body', id: id('body'), ink: INK_WARM, levels: LEVELS, saturation: SATURATION }]
+  ? [
+      {
+        group: 'body',
+        id: id('body'),
+        ink: INK_WARM,
+        levels: LEVELS,
+        saturation: SATURATION,
+        palette: BASE_PALETTE,
+        hardAlpha: true,
+        dither: 0,
+        median: true,
+      },
+    ]
   : [
       { group: 'body', id: id('body'), ink: INK_WARM, levels: LEVELS, saturation: SATURATION },
       {
@@ -356,7 +417,115 @@ function celShade(image: Image, levels: number, saturation: number): void {
   }
 }
 
-function outline(image: Image, ink: [number, number, number]): void {
+// Bayer 4x4: a deterministic, tile-stable way to break palette band edges
+// into the clustered dither that reads as hand-made pixel art.
+const BAYER4 = [
+  [0, 8, 2, 10],
+  [12, 4, 14, 6],
+  [3, 11, 1, 9],
+  [15, 7, 13, 5],
+] as const;
+
+function hardenAlpha(image: Image): void {
+  for (let index = 0; index < image.data.length; index += 4) {
+    if ((image.data[index + 3] ?? 0) >= 128) {
+      image.data[index + 3] = 255;
+      continue;
+    }
+    image.data[index] = 0;
+    image.data[index + 1] = 0;
+    image.data[index + 2] = 0;
+    image.data[index + 3] = 0;
+  }
+}
+
+/**
+ * 3x3 median on mid/high-value pixels only. Cycles' per-pixel noise made the
+ * four skin tones flip around; a median consolidates them into clusters while
+ * the luminance guard keeps 1px eyes, ink and the mouth untouched.
+ */
+function median3(image: Image): void {
+  const source = new Uint8Array(image.data);
+  const { width, height } = image;
+  for (let y = 0; y < height; y += 1) {
+    for (let x = 0; x < width; x += 1) {
+      const index = (y * width + x) * 4;
+      if ((source[index + 3] ?? 0) === 0) {
+        continue;
+      }
+      const luminance =
+        0.299 * (source[index] ?? 0) +
+        0.587 * (source[index + 1] ?? 0) +
+        0.114 * (source[index + 2] ?? 0);
+      if (luminance < 55 || y < 34) {
+        // Keep the head/face out of the median: at 80x96 the eyes, nose and
+        // mouth are 1-2 px and a 3x3 pass erases them.
+        continue;
+      }
+      const reds: number[] = [];
+      const greens: number[] = [];
+      const blues: number[] = [];
+      for (let oy = -1; oy <= 1; oy += 1) {
+        for (let ox = -1; ox <= 1; ox += 1) {
+          const nx = x + ox;
+          const ny = y + oy;
+          if (nx < 0 || ny < 0 || nx >= width || ny >= height) {
+            continue;
+          }
+          const neighbour = (ny * width + nx) * 4;
+          if ((source[neighbour + 3] ?? 0) === 0) {
+            continue;
+          }
+          reds.push(source[neighbour] ?? 0);
+          greens.push(source[neighbour + 1] ?? 0);
+          blues.push(source[neighbour + 2] ?? 0);
+        }
+      }
+      if (reds.length < 5) {
+        continue;
+      }
+      reds.sort((a, b) => a - b);
+      greens.sort((a, b) => a - b);
+      blues.sort((a, b) => a - b);
+      const middle = reds.length >> 1;
+      image.data[index] = reds[middle] ?? 0;
+      image.data[index + 1] = greens[middle] ?? 0;
+      image.data[index + 2] = blues[middle] ?? 0;
+    }
+  }
+}
+
+function quantize(image: Image, palette: readonly Rgb[], dither: number): void {
+  for (let y = 0; y < image.height; y += 1) {
+    for (let x = 0; x < image.width; x += 1) {
+      const index = (y * image.width + x) * 4;
+      if ((image.data[index + 3] ?? 0) === 0) {
+        continue;
+      }
+      const offset = dither > 0 ? ((BAYER4[y % 4]?.[x % 4] ?? 0) / 16 - 0.5) * dither : 0;
+      const r = Math.max(0, Math.min(255, (image.data[index] ?? 0) + offset));
+      const g = Math.max(0, Math.min(255, (image.data[index + 1] ?? 0) + offset));
+      const b = Math.max(0, Math.min(255, (image.data[index + 2] ?? 0) + offset));
+      let best: Rgb = palette[0] ?? [0, 0, 0];
+      let bestDistance = Number.POSITIVE_INFINITY;
+      for (const colour of palette) {
+        const dr = r - colour[0];
+        const dg = g - colour[1];
+        const db = b - colour[2];
+        const distance = dr * dr + dg * dg + db * db;
+        if (distance < bestDistance) {
+          bestDistance = distance;
+          best = colour;
+        }
+      }
+      image.data[index] = best[0];
+      image.data[index + 1] = best[1];
+      image.data[index + 2] = best[2];
+    }
+  }
+}
+
+function outline(image: Image, ink: [number, number, number], alpha = 235): void {
   const { width, height, data } = image;
   const copy = new Uint8Array(data);
   const solid = (x: number, y: number): boolean => {
@@ -381,7 +550,7 @@ function outline(image: Image, ink: [number, number, number]): void {
         data[index] = ink[0];
         data[index + 1] = ink[1];
         data[index + 2] = ink[2];
-        data[index + 3] = 235;
+        data[index + 3] = alpha;
       }
     }
   }
@@ -432,8 +601,17 @@ function buildFrame(
   const source = loadSource(spec.group, direction, column);
   const clipped = lowestOpaqueRow(source) + dy > SOURCE_HEIGHT - 1;
   const frame = downsample(shift(source, dy), SCALE);
+  if (spec.hardAlpha === true) {
+    hardenAlpha(frame);
+  }
   celShade(frame, spec.levels, spec.saturation);
-  outline(frame, spec.ink);
+  if (spec.median === true) {
+    median3(frame);
+  }
+  if (spec.palette !== undefined) {
+    quantize(frame, spec.palette, spec.dither ?? 0);
+  }
+  outline(frame, spec.ink, spec.hardAlpha === true ? 255 : 235);
   return { image: frame, clipped };
 }
 
@@ -592,6 +770,11 @@ function characterEntry(id: string): Record<string, unknown> {
 }
 
 function updateManifest(): void {
+  // Candidate variants are selection artifacts: build the atlas and report,
+  // never mutate the shipped manifest.
+  if (CANDIDATE) {
+    return;
+  }
   const manifest = JSON.parse(readFileSync(MANIFEST, 'utf8')) as Record<string, unknown>;
   const characters = manifest.characters as Record<string, Record<string, unknown>>;
   const currentIds = new Set([

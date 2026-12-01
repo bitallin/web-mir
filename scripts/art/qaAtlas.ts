@@ -200,9 +200,9 @@ function colourClusters(image: Image): { clusters: number; hues: number[]; neutr
 
 function main(): void {
   const { actor, json } = parseArgs();
-  // The shared base body has no helm, cape or greaves: its top is the head,
-  // not a helmet crest, and its death fall has no cloth to add block changes.
-  // Keep the same gates, with those two measured exceptions documented here.
+  // The shared base body has no cape or greaves, so its death fall has no
+  // cloth to add block changes. That one measured exception is documented here;
+  // height, value, colour, motion and anchors use the same gates as v5.
   const baseActor = actor.startsWith('hero_base_');
   const manifest = JSON.parse(readFileSync(MANIFEST, 'utf8')) as {
     characters: Record<string, CharacterEntry>;
@@ -289,11 +289,8 @@ function main(): void {
 
     // Only south is gated for proportion/value; the other rows are recorded.
     if (direction === 's') {
-      const minimumHeight = baseActor ? 0.72 : 0.78;
-      if (height < minimumHeight || height > 0.92) {
-        failures.push(
-          `s: silhouette height ${(height * 100).toFixed(0)}% outside ${(minimumHeight * 100).toFixed(0)}-92%`,
-        );
+      if (height < 0.78 || height > 0.92) {
+        failures.push(`s: silhouette height ${(height * 100).toFixed(0)}% outside 78-92%`);
       }
       if (width < 0.35 || width > 0.82) {
         failures.push(`s: silhouette width ${(width * 100).toFixed(0)}% outside 35-82%`);

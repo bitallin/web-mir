@@ -11,44 +11,44 @@
   ],
   "anchor": {
     "n": {
-      "idle": 42,
+      "idle": 41,
       "min": 0,
       "max": 53
     },
     "e": {
-      "idle": 42,
-      "min": 33,
-      "max": 66
+      "idle": 40,
+      "min": 27,
+      "max": 64
     },
     "s": {
-      "idle": 37,
-      "min": 26,
-      "max": 99
+      "idle": 33,
+      "min": 21,
+      "max": 98
     },
     "w": {
-      "idle": 43,
-      "min": 25,
-      "max": 65
+      "idle": 41,
+      "min": 19,
+      "max": 61
     },
     "ne": {
-      "idle": 41,
-      "min": 6,
-      "max": 60
+      "idle": 39,
+      "min": 2,
+      "max": 59
     },
     "se": {
-      "idle": 39,
-      "min": 26,
-      "max": 90
+      "idle": 35,
+      "min": 22,
+      "max": 88
     },
     "sw": {
-      "idle": 37,
-      "min": 26,
-      "max": 85
+      "idle": 33,
+      "min": 22,
+      "max": 83
     },
     "nw": {
-      "idle": 44,
-      "min": 4,
-      "max": 60
+      "idle": 42,
+      "min": 0,
+      "max": 59
     }
   },
   "layers": [
