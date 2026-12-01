@@ -33,8 +33,17 @@
       "workflow": "ref",
       "reference": "town-gate-day",
       "seed": 9,
-      "prompt": "Same town gate and plaza at dusk, warmer low light, lantern glow beginning, keep the exact layout and camera",
-      "use": "验证参考图构图保持能力与时段变体（同一布局的黄昏版）"
+      "prompt": "A game concept of the same walled Chinese town at night, seen from the same high three-quarter top-down angle: the same square stone gatehouse with its double-tier tiled roof and arched passage, the same crenellated stone walls, the same packed-dirt plaza, now lit by warm hanging lanterns under the eaves and warm windows in the timber houses, cool blue moonlight on the stone, long soft shadows, no people, clear night sky",
+      "use": "参考图编辑：同一布局改时段（夜），验证编辑能力"
+    },
+    {
+      "id": "class-taoist-v4-sprite",
+      "workflow": "t2i",
+      "seed": 12,
+      "width": 768,
+      "height": 1152,
+      "prompt": "A full body taoist priest game character sprite, dark blue robe with wide sleeves, wooden staff with hanging charm, standing front view, isolated on a transparent background, clean cut-out edges, no shadow, no ground, painterly 2D game art",
+      "use": "道士 v4 母版参考：竖构图 + 透明背景（RGBA）精灵候选"
     }
   ]
 }

@@ -2,7 +2,7 @@
 
 > 日期：2026-12-01
 > 关联：`docs/AI_ART_PIPELINE.md`、ADR-071、`docs/ART_PIPELINE.md`
-> 状态：ComfyUI 概念阶段已跑通并固化为脚本；参考图编辑能力部分可用；
+> 状态：ComfyUI 概念阶段已跑通并固化为脚本；编辑与透明背景实测可用；
 > 人类美术评审未完成。
 
 ## 1. 范围
@@ -24,9 +24,11 @@
 | 模型     | `qwen_image_2.1_turbo_bf16`、`qwen3vl_8b_bf16`、`qwen_image_2.1_vae_bf16`                                                   |
 | 缺失     | checkpoint / LoRA / ControlNet / upscale / layered 模型                                                                     |
 | 节点     | `/object_info` 共 1091 个类，含 `TextEncodeQwenImage21`、`EmptyQwenImageLayeredLatentImage`、`QwenImageDiffsynthControlnet` |
-| 文生图   | 1024²，8–11 秒/张                                                                                                           |
+| 文生图   | 1024²，7–11 秒/张（含 `QwenImage21Cache`）                                                                                  |
 | 图生图   | 0.85 起始 sigma，5.1 秒/张，构图保持                                                                                        |
-| 参考图   | 点号键 `images.image_1` 后参考图生效；指令遵循不稳定                                                                        |
+| 参考图   | 点号键 `images.image_1`；同一主城改夜晚，门楼/城墙/广场保持                                                                 |
+| 编辑提示 | 描述目标画面 → 正常改写；写「保持布局不变」→ 倾向原样重建（v1.0 误判根因）                                                  |
+| 透明输出 | 768×1152 角色精灵为 PNG RGBA；alpha 0 占 36.5%，边缘抗锯齿                                                                  |
 | MCP 模板 | `search_templates` 有缓存目录；工作流 JSON 拉取 `ECONNRESET`，`generate_image`/`run_template` 不可用                        |
 
 ### 2.2 Blender MCP
@@ -49,13 +51,14 @@
 COMFYUI_URL=http://10.30.0.23:8783 pnpm art:concepts
 ```
 
-| 概念                     | 模式   | 耗时  | 文件                                                                  |
-| ------------------------ | ------ | ----- | --------------------------------------------------------------------- |
-| `town-gate-day`          | t2i    | 9.0s  | [PNG](../../../../content/assets/concepts/town-gate-day.png)          |
-| `wilds-ruins-dusk`       | t2i    | 8.0s  | [PNG](../../../../content/assets/concepts/wilds-ruins-dusk.png)       |
-| `class-mage-v4`          | t2i    | 8.0s  | [PNG](../../../../content/assets/concepts/class-mage-v4.png)          |
-| `monster-forest-wolf-v3` | t2i    | 8.0s  | [PNG](../../../../content/assets/concepts/monster-forest-wolf-v3.png) |
-| `town-gate-dusk-variant` | 参考图 | 15.0s | [PNG](../../../../content/assets/concepts/town-gate-dusk-variant.png) |
+| 概念                     | 模式   | 尺寸     | 耗时  | 文件                                                                          |
+| ------------------------ | ------ | -------- | ----- | ----------------------------------------------------------------------------- |
+| `town-gate-day`          | t2i    | 1024²    | 7.0s  | [PNG](../../../../content/assets/concepts/town-gate-day.png)                  |
+| `wilds-ruins-dusk`       | t2i    | 1024²    | 7.0s  | [PNG](../../../../content/assets/concepts/wilds-ruins-dusk.png)               |
+| `class-mage-v4`          | t2i    | 1024²    | 7.0s  | [PNG](../../../../content/assets/concepts/class-mage-v4.png)                  |
+| `monster-forest-wolf-v3` | t2i    | 1024²    | 7.0s  | [PNG](../../../../content/assets/concepts/monster-forest-wolf-v3.png)         |
+| `town-gate-dusk-variant` | 参考图 | 1024²    | 16.1s | [PNG](../../../../content/assets/concepts/town-gate-dusk-variant.png)         |
+| `class-taoist-v4-sprite` | t2i    | 768×1152 | 7.0s  | [PNG](../../../../content/assets/concepts/class-taoist-v4-sprite.png)（RGBA） |
 
 溯源：`content/assets/concepts/manifest.json`（prompt、seed、模型、工作流与
 图像 SHA-256）。
@@ -64,7 +67,8 @@ COMFYUI_URL=http://10.30.0.23:8783 pnpm art:concepts
 
 1. 概念阶段不再是阻塞项；**不要再搭建第二套图像服务**，用现有 ComfyUI 直连；
 2. 正式资产路径不变：Blender 母版 → 确定性构建 → 图集；
-3. 参考图「保布局改内容」与透明分层仍缺模型，列入 TD-CLI-59；
+3. 编辑与透明背景均可用（v1.0 误判，见 `docs/AI_ART_PIPELINE.md` §11 修订
+   记录）；仍缺分层检查点、ControlNet、放大与 LoRA（TD-CLI-59）；
 4. 概念图尚未驱动任何 Blender 母版，下一步用 `class-mage-v4` 与
    `monster-forest-wolf-v3` 开工并在阶段报告记录映射（TD-CLI-60）。
 

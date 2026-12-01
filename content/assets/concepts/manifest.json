@@ -11,12 +11,33 @@
       "textEncoder": "qwen3vl_8b_bf16.safetensors",
       "vae": "qwen_image_2.1_vae_bf16.safetensors"
     },
-    "workflowSha256": "341e688ac8e1a9f157a9b10a545721a60a65c94fd2c2a3a083387945e3a31cdc",
-    "promptId": "f617b13d-278f-486b-a46f-14f8ca67982e",
-    "durationMs": 8023,
-    "generatedAt": "2026-12-01T04:54:49.158Z",
-    "imageSha256": "b204ab3751952d2a373312633b84311bb9c2ae303700fccfc9e18fe2f7736459",
-    "bytes": 1079287
+    "workflowSha256": "d0ca7d4954de3dfaf546c0fab7643310c8d827dc9c01fca4e62c55946fbc574e",
+    "promptId": "526794d1-74da-40e6-a3f7-99d98555dbf9",
+    "durationMs": 7022,
+    "generatedAt": "2026-12-01T05:06:43.656Z",
+    "imageSha256": "de0c41fd24a0d53ae568440db73481846b35d507de49d8c6809f1696614add7d",
+    "hasAlpha": true,
+    "bytes": 1079472
+  },
+  {
+    "id": "class-taoist-v4-sprite",
+    "file": "content/assets/concepts/class-taoist-v4-sprite.png",
+    "workflow": "t2i",
+    "prompt": "A full body taoist priest game character sprite, dark blue robe with wide sleeves, wooden staff with hanging charm, standing front view, isolated on a transparent background, clean cut-out edges, no shadow, no ground, painterly 2D game art",
+    "seed": 12,
+    "use": "道士 v4 母版参考：竖构图 + 透明背景（RGBA）精灵候选",
+    "models": {
+      "diffusion": "qwen_image_2.1_turbo_bf16.safetensors",
+      "textEncoder": "qwen3vl_8b_bf16.safetensors",
+      "vae": "qwen_image_2.1_vae_bf16.safetensors"
+    },
+    "workflowSha256": "d0ca7d4954de3dfaf546c0fab7643310c8d827dc9c01fca4e62c55946fbc574e",
+    "promptId": "1e744acb-2e57-4082-9920-04dbf64107f0",
+    "durationMs": 7019,
+    "generatedAt": "2026-12-01T05:07:13.929Z",
+    "imageSha256": "4ae89756ffb20071bf78029a4a3107a8f3b38ec5e70bcf7a1cebd16ea0b1f17e",
+    "hasAlpha": true,
+    "bytes": 791456
   },
   {
     "id": "monster-forest-wolf-v3",
@@ -30,12 +51,13 @@
       "textEncoder": "qwen3vl_8b_bf16.safetensors",
       "vae": "qwen_image_2.1_vae_bf16.safetensors"
     },
-    "workflowSha256": "341e688ac8e1a9f157a9b10a545721a60a65c94fd2c2a3a083387945e3a31cdc",
-    "promptId": "f39252f8-7dfc-49f4-ba8a-39ebb7f8282a",
-    "durationMs": 8026,
-    "generatedAt": "2026-12-01T04:54:57.194Z",
-    "imageSha256": "60e5ed1fc5e154e6c8a7c8c37ac4156920c969ef2256f2bf9ed842757577dc06",
-    "bytes": 1249405
+    "workflowSha256": "d0ca7d4954de3dfaf546c0fab7643310c8d827dc9c01fca4e62c55946fbc574e",
+    "promptId": "250353fe-a496-40d9-81e2-e2c6e4fb410c",
+    "durationMs": 7024,
+    "generatedAt": "2026-12-01T05:06:50.717Z",
+    "imageSha256": "f5358d96f4655768bbf2469f177184e31c63a537d1e4f272a414441fedb3fa70",
+    "hasAlpha": true,
+    "bytes": 1249590
   },
   {
     "id": "town-gate-day",
@@ -49,32 +71,34 @@
       "textEncoder": "qwen3vl_8b_bf16.safetensors",
       "vae": "qwen_image_2.1_vae_bf16.safetensors"
     },
-    "workflowSha256": "341e688ac8e1a9f157a9b10a545721a60a65c94fd2c2a3a083387945e3a31cdc",
-    "promptId": "6c6972fd-fbf9-4a88-9e2e-e8b8ec27473e",
-    "durationMs": 9039,
-    "generatedAt": "2026-12-01T04:54:33.053Z",
-    "imageSha256": "9f7572822e290421e9e3f07561bc1418a573bb2a0d26a32308425bc9907ccddd",
-    "bytes": 2534701
+    "workflowSha256": "d0ca7d4954de3dfaf546c0fab7643310c8d827dc9c01fca4e62c55946fbc574e",
+    "promptId": "faac5907-bc77-4b1b-8b60-6c472325dff4",
+    "durationMs": 7030,
+    "generatedAt": "2026-12-01T05:06:29.539Z",
+    "imageSha256": "10051208abfc1d4563d947b4d039985f661e6ec32e2ae261ad372a56fecd2b84",
+    "hasAlpha": true,
+    "bytes": 2534886
   },
   {
     "id": "town-gate-dusk-variant",
     "file": "content/assets/concepts/town-gate-dusk-variant.png",
     "workflow": "ref",
-    "prompt": "Same town gate and plaza at dusk, warmer low light, lantern glow beginning, keep the exact layout and camera",
+    "prompt": "A game concept of the same walled Chinese town at night, seen from the same high three-quarter top-down angle: the same square stone gatehouse with its double-tier tiled roof and arched passage, the same crenellated stone walls, the same packed-dirt plaza, now lit by warm hanging lanterns under the eaves and warm windows in the timber houses, cool blue moonlight on the stone, long soft shadows, no people, clear night sky",
     "seed": 9,
     "reference": "town-gate-day",
-    "use": "验证参考图构图保持能力与时段变体（同一布局的黄昏版）",
+    "use": "参考图编辑：同一布局改时段（夜），验证编辑能力",
     "models": {
       "diffusion": "qwen_image_2.1_turbo_bf16.safetensors",
       "textEncoder": "qwen3vl_8b_bf16.safetensors",
       "vae": "qwen_image_2.1_vae_bf16.safetensors"
     },
-    "workflowSha256": "3ffcaa77f65cc8ac167d5486163d768a6128bc142ec17de1308ae4c5d37dbc10",
-    "promptId": "2e21fdee-5db5-41eb-812e-683038bb607a",
-    "durationMs": 15044,
-    "generatedAt": "2026-12-01T04:55:12.287Z",
-    "imageSha256": "f961c242271ce253686ef303aa5bbff4593cc2facbba9ea160798ebd88c66473",
-    "bytes": 2053002
+    "workflowSha256": "6db81373452d6247e754822e062c8f861832ce1b0f71491fcfce9c9a503779fa",
+    "promptId": "4cc3edd5-8080-482b-b785-bb0709c7b925",
+    "durationMs": 16107,
+    "generatedAt": "2026-12-01T05:07:06.899Z",
+    "imageSha256": "aa8d551d9ced8a81e27ab50e6e7988e2b89224f97e409af9653d313b52228402",
+    "hasAlpha": true,
+    "bytes": 1749032
   },
   {
     "id": "wilds-ruins-dusk",
@@ -88,11 +112,12 @@
       "textEncoder": "qwen3vl_8b_bf16.safetensors",
       "vae": "qwen_image_2.1_vae_bf16.safetensors"
     },
-    "workflowSha256": "341e688ac8e1a9f157a9b10a545721a60a65c94fd2c2a3a083387945e3a31cdc",
-    "promptId": "b0a6f4bd-1a23-47ef-a4b6-40271272fb05",
-    "durationMs": 8027,
-    "generatedAt": "2026-12-01T04:54:41.124Z",
-    "imageSha256": "66501a9a46a39bd14b09d758add7e458568210ccc29e3386fd6642161b9bb5be",
-    "bytes": 1751055
+    "workflowSha256": "d0ca7d4954de3dfaf546c0fab7643310c8d827dc9c01fca4e62c55946fbc574e",
+    "promptId": "34d6642e-a3a7-4b3f-b0a8-1bb86e6239a9",
+    "durationMs": 7024,
+    "generatedAt": "2026-12-01T05:06:36.603Z",
+    "imageSha256": "e658066dd1b1d4cea4e59df7fd0b7c1f1086b8a6bc22eb152ac95c8ca1f5526c",
+    "hasAlpha": true,
+    "bytes": 1751240
   }
 ]

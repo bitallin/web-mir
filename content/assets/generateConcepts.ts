@@ -30,6 +30,9 @@ interface ConceptSpec {
   seed: number;
   /** Concept id whose PNG is uploaded as the reference image. */
   reference?: string;
+  /** Portrait/tall frames for sprite references; omit for the square default. */
+  width?: number;
+  height?: number;
   /** What this concept is for, in one line. */
   use: string;
 }
@@ -52,6 +55,7 @@ interface ManifestEntry {
   durationMs: number;
   generatedAt: string;
   imageSha256: string;
+  hasAlpha: boolean;
   bytes: number;
 }
 
@@ -117,6 +121,9 @@ async function main(args: string[]): Promise<void> {
       seed: spec.seed,
       prefix: `web-legend-${spec.id}`,
       ...(referenceName === undefined ? {} : { referenceName }),
+      ...(spec.width === undefined || spec.height === undefined
+        ? {}
+        : { width: spec.width, height: spec.height }),
     });
 
     const outcome = await client.run(prepared);
@@ -141,6 +148,8 @@ async function main(args: string[]): Promise<void> {
       durationMs: outcome.durationMs,
       generatedAt: new Date().toISOString(),
       imageSha256: sha256(bytes),
+      // PNG IHDR colour type 6 means an alpha channel survived the decode.
+      hasAlpha: bytes[25] === 6,
       bytes: bytes.length,
     });
     process.stdout.write(

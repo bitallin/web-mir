@@ -2357,18 +2357,18 @@ ADR-049、`packages/game-application/test/guildService.integration.test.ts`、
 - 单测 880/880；E2E equipment 1/1、classes 5/5、combatSample 5/5；全量 E2E 未重跑。
 - 本切片的「关闭」只表示契约/代码链路成立，不代表人类美术评审通过。
 
-## 0.11 Alpha 0.6 AI 美术设施实测（2026-12-01）
+## 0.12 Alpha 0.6 AI 美术设施实测（2026-12-01）
 
 证据见 `docs/phase-reports/alpha-06/ai-art-pipeline/`、`docs/AI_ART_PIPELINE.md`。
 
-| 编号      | 状态             | 证据与影响                                                                                                                                                                         |
-| --------- | ---------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| TD-CLI-55 | **关闭（改道）** | 模板库仍不可达，但不再是依赖：直连 `COMFYUI_URL` 提交仓库内工作流，8–11 秒出 1024² 概念图；`pnpm art:concepts` 5/5 成功                                                            |
-| TD-CLI-59 | 新增（P2）       | ComfyUI 只有 Qwen 2.1 Turbo 一个模型：无编辑/分层检查点，无 ControlNet、放大与 LoRA；参考图条件生成「保布局按指令改内容」在 cfg 1/2.5/4 下都近似重建原图，透明背景与分层输出不可用 |
-| TD-CLI-60 | 新增（P2）       | 概念图未经人类评审，也未驱动任何 Blender 母版；概念→几何/配色没有可追溯映射，`class-mage-v4`/`monster-forest-wolf-v3` 尚未被使用                                                   |
-| TD-CLI-61 | 新增（P3）       | ComfyUI 与仓库不在同一主机：MCP 的 `run_workflow`/`generate_image` 读不到仓库工作流，只能直连 HTTP；迁移或改端口时需同步 `COMFYUI_URL`                                             |
-| TD-CLI-62 | 新增（P3）       | 概念 PNG 1024² 每张 1.0–2.5MB 进 Git，批量生成会膨胀仓库（与 TD-CLI-58 同类）；需要「只提交评审通过的」或转码策略                                                                  |
-| TD-CLI-63 | 新增（P3）       | Blender MCP 实例默认启用 8 张 RTX 4090，Cycles 直接 CUDA OOM；交互渲染必须固定单卡，正式渲染走 headless                                                                            |
+| 编号      | 状态             | 证据与影响                                                                                                                                                                                    |
+| --------- | ---------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| TD-CLI-55 | **关闭（改道）** | 模板库仍不可达，但不再是依赖：直连 `COMFYUI_URL` 提交仓库内工作流，7–11 秒出 1024² 概念图；`pnpm art:concepts` 6/6 成功                                                                       |
+| TD-CLI-59 | 新增（P2）       | ComfyUI 只有 Qwen 2.1 Turbo 一个模型：无分层检查点、ControlNet、放大与 LoRA。编辑与透明背景**可用**（描述目标画面即保留布局改写；768×1152 输出 RGBA）；缺的是分层、姿态约束、放大与风格一致性 |
+| TD-CLI-60 | 新增（P2）       | 概念图未经人类评审，也未驱动任何 Blender 母版；概念→几何/配色没有可追溯映射，`class-mage-v4`/`monster-forest-wolf-v3` 尚未被使用                                                              |
+| TD-CLI-61 | 新增（P3）       | ComfyUI 与仓库不在同一主机：MCP 的 `run_workflow`/`generate_image` 读不到仓库工作流，只能直连 HTTP；迁移或改端口时需同步 `COMFYUI_URL`                                                        |
+| TD-CLI-62 | 新增（P3）       | 概念 PNG 1024² 每张 1.0–2.5MB 进 Git，批量生成会膨胀仓库（与 TD-CLI-58 同类）；需要「只提交评审通过的」或转码策略                                                                             |
+| TD-CLI-63 | 新增（P3）       | Blender MCP 实例默认启用 8 张 RTX 4090，Cycles 直接 CUDA OOM；交互渲染必须固定单卡，正式渲染走 headless                                                                                       |
 
 ### 说明
 
@@ -2376,4 +2376,7 @@ ADR-049、`packages/game-application/test/guildService.integration.test.ts`、
   文档与概念产物。
 - `pnpm typecheck`/`lint` 通过；全量 `test`/`build` 未跑（无运行时改动）。
 - 概念图只作参考，不进 manifest、不被运行时引用；`content/assets/concepts/manifest.json`
-  记录 prompt/seed/模型/哈希。
+  记录 prompt/seed/模型/哈希/是否带 alpha。
+- 首轮把「编辑不可用 / 透明不可用」写进了 TD-CLI-59，后按官方模型卡复测纠正：
+  模型支持编辑与 RGBA，失败原因是提示词写成「保持布局不变」触发原样重建。
+  修订见 `docs/AI_ART_PIPELINE.md` §11。

@@ -12,13 +12,16 @@
   外观投影与运行时六图层合成已交付（**人类美术评审未完成**）。方向仍为
   **Classic Mir · Modern Quality**（ADR-067/071）。
 - **最新切片（2026-12-01，AI 美术设施实测）**：ComfyUI 概念阶段打通并固化。
-  直连 HTTP（`COMFYUI_URL=http://10.30.0.23:8783`）提交仓库内工作流，8–11 秒
+  直连 HTTP（`COMFYUI_URL=http://10.30.0.23:8783`）提交仓库内工作流，7–11 秒
   产出 1024² 概念图；新增 `content/assets/comfy/`（客户端、图变换、两份已验证
-  工作流）、`pnpm art:concepts`、`content/assets/concepts/`（5 张概念 +
+  工作流）、`pnpm art:concepts`、`content/assets/concepts/`（6 张概念 +
   `manifest.json` 溯源）；`docs/AI_ART_PIPELINE.md` 记录能力矩阵、已验证配方
-  与失败配方。Blender MCP 实测：单卡 0.81 秒/帧（320×384/16spp），8 卡全开
-  OOM，正式渲染仍走 headless。参考图「保布局改内容」与透明分层缺模型
-  （TD-CLI-59）。证据：`docs/phase-reports/alpha-06/ai-art-pipeline/`。
+  与失败配方。**编辑与透明背景均实测可用**：参考图 + 描述目标画面可保留布局
+  改时段；竖构图 768×1152 直接输出 PNG RGBA。提示词写成「保持布局不变」会让
+  模型原样重建（v1.0 误判根因）。Blender MCP 实测：单卡 0.81 秒/帧
+  （320×384/16spp），8 卡全开 OOM，正式渲染仍走 headless。仍缺分层检查点、
+  ControlNet、放大与 LoRA（TD-CLI-59）。证据：
+  `docs/phase-reports/alpha-06/ai-art-pipeline/`。
 - **本轮里程碑（2026-12-01，战士 v4）**：Blender 4.5 studio（单一相机/骨架/
   36 帧姿势库）+ 11 个分件（body、cape×2、armor×2、helm×2、weapon×2、
   shield×2）；运行时帧加宽到 **80×96**（源 320×384，图集 2880×768）；
@@ -42,9 +45,8 @@
 - **已知缺口**：头盔/盾牌随护甲套装，不能单独更换（ADR-072 §2.4）；法师/道士/
   怪物仍为 v2 母版（概念图已就位，尚未驱动母版）；树冠程序化（TD-CLI-51）；
   建筑无内部；死亡为紧凑跪倒/蜷缩而非俯卧（TD-CLI-49）；ComfyUI 只有
-  Qwen 2.1 Turbo 一个模型，无编辑/分层/ControlNet/放大/LoRA，参考图指令
-  编辑不稳定（TD-CLI-59）；概念图尚未走人类评审（TD-CLI-60）；全量 E2E
-  未重跑（仅相关 3 个 spec）。
+  Qwen 2.1 Turbo 一个模型，无分层/ControlNet/放大/LoRA（TD-CLI-59）；
+  概念图尚未走人类评审（TD-CLI-60）；全量 E2E 未重跑（仅相关 3 个 spec）。
 - **上一切片（Alpha 0.4 体验切片 1）**：世界/角色/HUD 品质基线 + Blender→2D
   资产管线已完成。Alpha 0.3 S15-A“拍卖行竞价与到期自动
   结算”及以下功能切片已完成。S1 组队、

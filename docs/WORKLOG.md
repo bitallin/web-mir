@@ -7555,3 +7555,50 @@ Alpha 0.4 的世界由「草地棋盘格 + 直路 + 网格撒树 + 蓝色方块�
 - 透明背景、分层输出、ControlNet、放大、LoRA 均无模型，未验证。
 - 概念 PNG 1024² 每张 1–2.5MB 进 Git，批量生成会膨胀仓库（TD-CLI-62）。
 - 本轮只跑 typecheck/lint，未跑全量 `pnpm test`/`build`（未改运行时代码）。
+
+## 2026-12-01 AI 美术设施实测（修订）：编辑与透明背景可用
+
+### 目标
+
+用户指出官方 `Qwen-Image-2.1-Turbo` 模型卡声明支持图像编辑。复核首轮
+「编辑不可用 / 透明不可用」的结论，纠正错误并把可用能力补进管线。
+
+### 改动
+
+- 复测编辑：`TextEncodeQwenImage21` + 点号键参考图 + 描述**目标画面**的提示词
+  → 保留主城布局，改写为夜晚（月光、灯笼、无人）。改写成「keep the exact
+  layout」时模型倾向原样重建——这才是首轮失败的原因，不是模型不支持。
+- 新增前缀 KV 缓存节点 `QwenImage21Cache` 到两份工作流：编辑 14.3 秒 → 8.0 秒，
+  文生图稳定在 7 秒/张。
+- 新增竖构图与透明背景：`prepareShot` 支持 `width`/`height`（注入
+  `EmptySD3LatentImage`）；实测 768×1152 输出 PNG RGBA（alpha 0 占 36.5%）。
+- 概念清单扩到 6 张：新增 `class-taoist-v4-sprite`（768×1152 RGBA），
+  `town-gate-dusk-variant` 用编辑配方重生成；全部重新生成以匹配新工作流哈希。
+- 文档纠正：`AI_ART_PIPELINE.md` v1.1（含 §11 修订记录）、阶段报告、
+  `PROJECT_STATUS.md`、`TECHNICAL_DEBT.md` §0.12、`PROVENANCE.md`。
+
+### 命令与结果
+
+| 命令                                                  | 结果                                               |
+| ----------------------------------------------------- | -------------------------------------------------- |
+| `node edit3.mjs`（detailed / detailed_cache / brief） | 三组都成功：编辑保留布局改夜晚；缓存 8.0s vs 14.3s |
+| `node alpha.mjs`（透明骑士）                          | PNG colorType 6（RGBA），alpha 0 占 36.5%          |
+| `node aspect.mjs 768 1152`                            | 768×1152 RGBA 道士精灵，7 秒                       |
+| `pnpm art:concepts -- --force`                        | 6/6 成功（7.0s ×4、16.1s、7.0s）                   |
+| `pnpm typecheck` / `eslint content/assets`            | 通过                                               |
+
+### 问题与处理
+
+- 首轮误判的根因是提示词写法与编码器选择叠加：用旧 `TextEncodeQwenImageEdit*`
+  确实无效，但 2.1 的正确入口是 `TextEncodeQwenImage21` 的 `images` 输入；
+  之后再叠加「保持布局不变」的措辞，才得到「输出≈输入」的假象。
+- 教训：能力判断不能只靠一次失败试验，先读官方模型卡与节点契约。
+
+### 提交
+
+见随后 `feat(art): support reference editing and transparent sprites` 提交。
+
+### 未验证 / 风险
+
+- 编辑与透明出图仍无人类美术评审；跨张一致性、八方向帧未解决。
+- `QwenImage21Cache` 与无缓存输出并非逐位一致（视觉一致），未量化差异。

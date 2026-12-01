@@ -5,7 +5,9 @@
       "unet_name": "qwen_image_2.1_turbo_bf16.safetensors",
       "weight_dtype": "default"
     },
-    "_meta": { "title": "Load diffusion model" }
+    "_meta": {
+      "title": "Load diffusion model"
+    }
   },
   "2": {
     "class_type": "CLIPLoader",
@@ -14,12 +16,18 @@
       "type": "qwen_image",
       "device": "default"
     },
-    "_meta": { "title": "Load text encoder" }
+    "_meta": {
+      "title": "Load text encoder"
+    }
   },
   "3": {
     "class_type": "VAELoader",
-    "inputs": { "vae_name": "qwen_image_2.1_vae_bf16.safetensors" },
-    "_meta": { "title": "Load VAE" }
+    "inputs": {
+      "vae_name": "qwen_image_2.1_vae_bf16.safetensors"
+    },
+    "_meta": {
+      "title": "Load VAE"
+    }
   },
   "4": {
     "class_type": "TextEncodeQwenImage21",
@@ -30,34 +38,48 @@
       "negative_prompt": "",
       "resolution": 1024
     },
-    "_meta": { "title": "Prompt (image size follows resolution)" }
+    "_meta": {
+      "title": "Prompt (image size follows resolution)"
+    }
   },
   "5": {
     "class_type": "ManualSigmas",
     "inputs": {
       "sigmas": "1.0, 0.978453, 0.95418, 0.926626, 0.89508, 0.845148, 0.704534, 0.414568, 0"
     },
-    "_meta": { "title": "Turbo 8-step schedule (trailing 0 required)" }
+    "_meta": {
+      "title": "Turbo 8-step schedule (trailing 0 required)"
+    }
   },
   "6": {
     "class_type": "RandomNoise",
-    "inputs": { "noise_seed": 0 },
-    "_meta": { "title": "Seed" }
+    "inputs": {
+      "noise_seed": 0
+    },
+    "_meta": {
+      "title": "Seed"
+    }
   },
   "7": {
     "class_type": "KSamplerSelect",
-    "inputs": { "sampler_name": "euler" },
-    "_meta": { "title": "Sampler" }
+    "inputs": {
+      "sampler_name": "euler"
+    },
+    "_meta": {
+      "title": "Sampler"
+    }
   },
   "8": {
     "class_type": "CFGGuider",
     "inputs": {
-      "model": ["1", 0],
+      "model": ["13", 0],
       "positive": ["4", 0],
       "negative": ["4", 1],
       "cfg": 1
     },
-    "_meta": { "title": "CFG 1 (turbo)" }
+    "_meta": {
+      "title": "CFG 1 (turbo)"
+    }
   },
   "9": {
     "class_type": "SamplerCustomAdvanced",
@@ -68,16 +90,39 @@
       "sigmas": ["5", 0],
       "latent_image": ["4", 2]
     },
-    "_meta": { "title": "Sample" }
+    "_meta": {
+      "title": "Sample"
+    }
   },
   "10": {
     "class_type": "VAEDecode",
-    "inputs": { "samples": ["9", 0], "vae": ["3", 0] },
-    "_meta": { "title": "Decode" }
+    "inputs": {
+      "samples": ["9", 0],
+      "vae": ["3", 0]
+    },
+    "_meta": {
+      "title": "Decode"
+    }
   },
   "11": {
     "class_type": "SaveImage",
-    "inputs": { "images": ["10", 0], "filename_prefix": "web-legend" },
-    "_meta": { "title": "Save" }
+    "inputs": {
+      "images": ["10", 0],
+      "filename_prefix": "web-legend"
+    },
+    "_meta": {
+      "title": "Save"
+    }
+  },
+  "13": {
+    "class_type": "QwenImage21Cache",
+    "inputs": {
+      "model": ["1", 0],
+      "device": "auto",
+      "dtype": "default"
+    },
+    "_meta": {
+      "title": "Prefix KV cache (reuses text + reference context)"
+    }
   }
 }

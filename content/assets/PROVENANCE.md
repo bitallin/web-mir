@@ -11,8 +11,10 @@
   `qwen_image_2.1_turbo_bf16` + `qwen3vl_8b_bf16` + `qwen_image_2.1_vae_bf16`；
 - 生成：`pnpm art:concepts`（`content/assets/generateConcepts.ts`，工作流在
   `content/assets/comfy/workflows/`），直连 HTTP，本地推理，零外部付费 API；
-- 溯源：每张图的 prompt、seed、模型、工作流 SHA-256、耗时与图像 SHA-256 见
-  `content/assets/concepts/manifest.json`；
+- 溯源：每张图的 prompt、seed、模型、工作流 SHA-256、耗时、图像 SHA-256 与
+  是否带 alpha 见 `content/assets/concepts/manifest.json`；
+- 其中 `town-gate-dusk-variant` 由参考图编辑产出（保留主城布局改夜晚），
+  `class-taoist-v4-sprite` 为 768×1152 竖构图、原生 RGBA 透明背景；
 - 使用边界：概念图只用于剪影/主色/材质语言参考，正式像素仍由 Blender 母版
   经确定性构建产出。
 

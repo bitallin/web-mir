@@ -22,6 +22,9 @@ export interface Shot {
   prefix: string;
   /** Input name returned by the upload endpoint; only for reference-driven graphs. */
   referenceName?: string;
+  /** Output size; omit to follow the encoder's square `resolution`. */
+  width?: number;
+  height?: number;
 }
 
 function findNode(graph: ComfyGraph, classType: string): [string, ComfyNode] {
@@ -52,6 +55,18 @@ export function prepareShot(graph: ComfyGraph, shot: Shot): ComfyGraph {
     // contract is a dotted key (`images.image_1`); nesting under `images` is
     // accepted by /prompt but the node then runs with no reference at all.
     encoder.inputs['images.image_1'] = [loadId, 0];
+  }
+
+  if (shot.width !== undefined && shot.height !== undefined) {
+    // The encoder's latent is square (its `resolution`). Sprites need a
+    // portrait frame, so swap in an explicit empty latent.
+    const [, sampler] = findNode(next, 'SamplerCustomAdvanced');
+    next['90'] = {
+      class_type: 'EmptySD3LatentImage',
+      inputs: { width: shot.width, height: shot.height, batch_size: 1 },
+      _meta: { title: 'Output size' },
+    };
+    sampler.inputs.latent_image = ['90', 0];
   }
 
   return next;
