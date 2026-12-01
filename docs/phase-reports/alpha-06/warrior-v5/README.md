@@ -112,9 +112,9 @@
 ## 4. 复现
 
 ```bash
-# 全量渲染（8 方向 × 36 帧 × 11 分件，约 20 分钟）
+# 全量渲染（8 方向 × 36 帧 × 11 分件；实测 3168 帧 / 968 秒）
 BLENDER_GPU_INDEX=3 /opt/blender/blender -b -P scripts/art/blender/render_warrior.py -- \
-  --all --samples 16 --out content/assets/source/hero_warrior_v5
+  --all --samples 8 --out content/assets/source/hero_warrior_v5
 # 构建 + 门禁 + 评审图
 pnpm assets:build:hero
 pnpm art:qa -- --json docs/phase-reports/alpha-06/warrior-v5/qa.json
