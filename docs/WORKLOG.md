@@ -7966,6 +7966,9 @@ CLASSIC / HEAVY / LEAN / RETRO 四个可渲染方向，渲染 8 方向全集后�
 | `pnpm lint` / `pnpm typecheck` / `pnpm build` | 通过 |
 | `pnpm exec playwright test tests/e2e/equipment.spec.ts` | 2/2 |
 | `pnpm maps:compile` | 4 张地图更新 |
+| 重启开发栈 84–87 | 新代码与新内容加载，页面无错误 |
+| 发布并激活 `2026.12.01.1` | draft 200 / validate 0 issue / publish 201 / activate 200，checksum `991b9ea2…` |
+| 8584 真实 Chromium 法师流程 | `mage_robe` + `mage_staff`，四图层，金币 50→10，无页面错误 |
 
 ### 问题与处理
 
@@ -7982,8 +7985,6 @@ CLASSIC / HEAVY / LEAN / RETRO 四个可渲染方向，渲染 8 方向全集后�
 
 ### 未验证 / 风险
 
-- 开发栈 84–87 仍是 2026-11-30 的旧代码与旧 Release：发布并激活新内容与
-  8584 人工试玩都需要重启开发栈，本轮未获得重启授权，因此未做；
 - 人类美术评审未完成；长袍所有等级共用一套，尖帽不可单独更换；
 - 死亡姿态仍是缩成一团；袍摆刚性蒙皮，不是布料模拟（TD-CLI-70）；
 - 道士装备层未建（TD-CLI-71）；纹理内存继续上升（TD-CLI-43）；

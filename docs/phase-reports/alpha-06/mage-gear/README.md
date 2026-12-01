@@ -34,6 +34,7 @@ pnpm maps:compile
 | `pnpm test` | 881/881 |
 | `pnpm lint` / `typecheck` / `build` | 通过 |
 | E2E `equipment.spec.ts` | 2/2（战士既有 + 法师新增） |
+| 8584 真实 Chromium | PASS：`mage_robe` + `mage_staff`，四图层，无页面错误 |
 
 `qa.json` 保存逐方向的高度、宽度、明度与运动读数。
 
@@ -41,8 +42,19 @@ pnpm maps:compile
 
 - `contact-sheet-s-1x.png` / `contact-sheet-s-3x.png`：全部八个片段；
 - `contact-sheet-n-1x.png`：背面；
-- `mage-armored-1280.png`：真实浏览器 1280×720，布甲 + 法杖；
-- `mage-armored-canvas-1280.png`：隐藏 HUD 后的裸画布，便于看角色本身。
+- `mage-armored-1280.png`：E2E 真实浏览器 1280×720，布甲 + 法杖；
+- `mage-armored-canvas-1280.png`：隐藏 HUD 后的裸画布，便于看角色本身；
+- `ingame-dev-1280.png` / `ingame-dev-canvas-1280.png`：开发栈 84–87 重启、
+  发布并激活 `2026.12.01.1` 之后的 8584 实测截图（四图层、无页面错误）。
+
+## 内容发布
+
+- Release `2026.12.01.1`（checksum `991b9ea2910b…`，变更 10）：
+  `classes.mage.appearance` 与九件法师武器的 `appearance`；
+- 发布前需重启 Control API 加载含 `appearance` 的 class schema（旧进程会以
+  “Unrecognized key: appearance” 拒绝 classes 草稿）；
+- 激活后 Game Server 5 秒内刷新，日志确认新版本；
+- 旧 Room 保留旧内容，需回到角色或刷新页面进入新 Room。
 
 ## 已知限制
 
