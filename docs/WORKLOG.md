@@ -7996,3 +7996,36 @@ CLASSIC / HEAVY / LEAN / RETRO 四个可渲染方向，渲染 8 方向全集后�
   门禁写法；
 - 法师护甲/武器按品质换色或另建母版；
 - 产品负责人评审 base/法师/战士的 1×/3× 与实机画面。
+
+## 2026-12-03 · 删除四个项目级 Skills
+
+### 目标
+
+- 移除与第三方 2D 资产 Skills 并存的四个 Web Legend 项目级技能。
+
+### 改动
+
+- 删除 `.claude/skills/` 下 `wl-art-direction`、`wl-game-asset-pipeline`、
+  `wl-game-experience-review`、`wl-visual-game-qa` 四个目录，共 16 个文件
+  （每个 `SKILL.md` + 3 个 `references/`）。
+- `docs/PROJECT_STATUS.md` 同步：会话入口记录本次清理，文档地图改为
+  「第三方 2D 资产 Skills（17 个）」。
+
+### 命令与结果
+
+| 命令 | 结果 |
+| --- | --- |
+| `git rm -r` 四个技能目录 | 16 个文件删除 |
+| `git status --porcelain .claude/skills` | 全部为 `D`，无残留 |
+
+### 问题与遗留
+
+- `docs/ART_DIRECTION.md`（第 90/184/191 行）与
+  `docs/skills-research/04_PROJECT_SKILLS_CATALOG.md` 仍指向已删除的技能文件；
+  历史档（WORKLOG、ADR、phase-reports）按追加式规则保留原引用。
+- `content/assets/buildSprites.ts:9` 与 `scripts/art/blender/render_hero.py:4`
+  的注释提到技能名，仅为注释，不影响运行。
+
+### 下一步
+
+- 决定是否清理上述活链接，或把仍有价值的内容迁入 `docs/ART_DIRECTION.md`。

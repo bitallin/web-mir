@@ -1,6 +1,6 @@
 # Web Legend 项目状态
 
-> 更新日期：2026-12-01
+> 更新日期：2026-12-03
 > 维护规则：每个重要任务或阶段结束后更新；阶段门禁未通过不得标记完成。
 > **本文件是新会话恢复项目上下文的唯一权威入口。**
 
@@ -8,6 +8,11 @@
 
 ### 当前状态
 
+- **仓库清理（2026-12-03）**：删除项目级 Skills `wl-art-direction`、
+  `wl-game-asset-pipeline`、`wl-game-experience-review`、`wl-visual-game-qa`
+  （共 16 个文件）；第三方 17 个 2D 资产 Skills 保留。历史 WORKLOG/ADR/阶段
+  报告中的引用保持原样；`docs/ART_DIRECTION.md` 与 `docs/skills-research/`
+  中的活链接待项目负责人决定是否清理。
 - **版本/阶段**：Alpha 0.6「美术生产体系」切片 4——法师装备层与按职业外观
   投影已交付（ADR-075；`pnpm art:qa:mage` PASS；**人类美术评审仍未完成**）。
   方向仍为 **Classic Mir · Modern Quality**（ADR-067/071/073/074/075）。
@@ -220,7 +225,7 @@
 | `skills-research/`             | 开源 GameDev Skills 评估与项目级体系 |
 | `ART_DIRECTION.md`             | 视觉基线（2:1、八方向、调色板、HUD） |
 | `PRESENTATION_ARCHITECTURE.md` | 素材/特效/UI 的可替换边界与回退规则  |
-| `.claude/skills/`              | 第一批 4 个项目级 Skills             |
+| `.claude/skills/`              | 第三方 2D 资产 Skills（17 个）       |
 
 ## 0. Alpha 0.2 切片 1：主城杂货商与经济闭环（2026-11-25）
 
